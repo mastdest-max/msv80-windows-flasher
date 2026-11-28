@@ -17,16 +17,24 @@ import base64
 import hashlib
 import socket
 import struct
+import sys
 
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 LISTEN = ("127.0.0.1", 8770)
+MAX_PAYLOAD = 1024 * 1024  # 1 MiB
 
 
-def accept_key(request: bytes) -> bytes:
+def accept_key(request: bytes):
     key = ""
+    upgrade = False
     for line in request.decode("latin1", "replace").split("\r\n"):
-        if line.lower().startswith("sec-websocket-key:"):
+        lower = line.lower()
+        if lower.startswith("sec-websocket-key:"):
             key = line.split(":", 1)[1].strip()
+        elif lower.startswith("upgrade:") and "websocket" in lower:
+            upgrade = True
+    if not key or not upgrade:
+        return None
     digest = hashlib.sha1((key + GUID).encode()).digest()
     accept = base64.b64encode(digest).decode()
     return (
@@ -48,19 +56,28 @@ def frame(data: bytes, opcode: int) -> bytes:
     return head + data
 
 
-async def read_frame(reader: asyncio.StreamReader) -> tuple[int, bytes]:
+async def read_frame(reader: asyncio.StreamReader):
     first, second = await reader.readexactly(2)
+    fin = (first & 0x80) != 0
     opcode = first & 0x0F
+    masked = (second & 0x80) != 0
     length = second & 0x7F
     if length == 126:
         length = struct.unpack("!H", await reader.readexactly(2))[0]
     elif length == 127:
-        length = struct.unpack("!Q", await reader.readexactly(8))[0]
-    mask = await reader.readexactly(4) if second & 0x80 else b""
+        raw = await reader.readexactly(8)
+        high, low = struct.unpack("!II", raw)
+        if high != 0 or low > MAX_PAYLOAD:
+            raise ValueError("payload too large")
+        length = low
+    if length > MAX_PAYLOAD:
+        raise ValueError("payload too large")
+    if not masked:
+        raise ValueError("unmasked client frame")
+    mask = await reader.readexactly(4)
     payload = await reader.readexactly(length) if length else b""
-    if mask:
-        payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
-    return opcode, payload
+    payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+    return opcode, fin, payload
 
 
 async def pipe_tcp(tcp: asyncio.StreamReader, web: asyncio.StreamWriter) -> None:
@@ -73,22 +90,60 @@ async def pipe_tcp(tcp: asyncio.StreamReader, web: asyncio.StreamWriter) -> None
 
 
 async def pipe_web(web_reader: asyncio.StreamReader, web_writer: asyncio.StreamWriter, tcp: asyncio.StreamWriter) -> None:
+    pending_opcode = None
+    parts = []
+    total = 0
     while True:
-        opcode, payload = await read_frame(web_reader)
-        if opcode == 0x8:
-            return
-        if opcode == 0x9:
-            web_writer.write(frame(payload, 0xA))
-            await web_writer.drain()
+        opcode, fin, payload = await read_frame(web_reader)
+        if opcode in (0x8, 0x9, 0xA):
+            if not fin:
+                raise ValueError("fragmented control frame")
+            if opcode == 0x8:
+                try:
+                    web_writer.write(frame(payload, 0x8))
+                    await web_writer.drain()
+                except (ConnectionError, OSError):
+                    pass
+                return
+            if opcode == 0x9:
+                web_writer.write(frame(payload, 0xA))
+                await web_writer.drain()
             continue
-        if opcode in (0x1, 0x2, 0x0) and payload:
-            tcp.write(payload)
-            await tcp.drain()
+        if opcode == 0x0:
+            if pending_opcode is None:
+                raise ValueError("unexpected continuation")
+            total += len(payload)
+            if total > MAX_PAYLOAD:
+                raise ValueError("payload too large")
+            parts.append(payload)
+            if fin:
+                data = b"".join(parts)
+                pending_opcode = None
+                parts = []
+                total = 0
+                if data:
+                    tcp.write(data)
+                    await tcp.drain()
+            continue
+        if opcode in (0x1, 0x2):
+            if pending_opcode is not None:
+                raise ValueError("new message before prior finished")
+            if fin:
+                if payload:
+                    tcp.write(payload)
+                    await tcp.drain()
+            else:
+                pending_opcode = opcode
+                parts = [payload]
+                total = len(payload)
+                if total > MAX_PAYLOAD:
+                    raise ValueError("payload too large")
+            continue
 
 
 busy = asyncio.Lock()
-worked: int | None = None
-closed_ports: set[int] = set()
+worked = None  # type: ignore[var-annotated]
+closed_ports = set()  # type: ignore[var-annotated]
 told_wifi = False
 
 
@@ -97,12 +152,31 @@ def unreachable(err: OSError) -> bool:
     return win in (1231, 1232) or err.errno in (51, 64, 65, 101, 113)
 
 
-async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, targets: list[tuple[str, int]]) -> None:
+def enable_keepalive(tcp_writer: asyncio.StreamWriter) -> None:
+    sock = tcp_writer.get_extra_info("socket")
+    if sock is None:
+        return
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    except OSError:
+        pass
+    try:
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    except OSError:
+        pass
+
+
+async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, targets) -> None:
     global worked, told_wifi
     tcp_writer = None
     try:
         request = await reader.readuntil(b"\r\n\r\n")
-        writer.write(accept_key(request))
+        response = accept_key(request)
+        if response is None:
+            writer.write(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+            await writer.drain()
+            return
+        writer.write(response)
         await writer.drain()
         async with busy:
             order = sorted(targets, key=lambda item: 0 if item[1] == worked else 1)
@@ -112,16 +186,14 @@ async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, tar
                     continue
                 try:
                     tcp_reader, tcp_writer = await asyncio.wait_for(asyncio.open_connection(host, port), 3)
-                    sock = tcp_writer.get_extra_info("socket")
-                    if sock is not None:
-                        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                    enable_keepalive(tcp_writer)
                     worked = port
                     told_wifi = False
-                    print(f"Adapter open at {host}:{port}")
+                    print("Adapter open at {}:{}".format(host, port))
                     break
                 except ConnectionRefusedError:
                     closed_ports.add(port)
-                    print(f"Port {port} is closed on this adapter. It will not be tried again.")
+                    print("Port {} is closed on this adapter. It will not be tried again.".format(port))
                     tcp_reader = None
                     tcp_writer = None
                 except OSError as err:
@@ -134,7 +206,7 @@ async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, tar
                             print("Turn off Connect automatically on your home Wi-Fi, join the adapter again, and press Connect.")
                             print("Leave the scanner plugged in.")
                     else:
-                        print(f"No adapter at {host}:{port} ({err})")
+                        print("No adapter at {}:{} ({})".format(host, port, err))
             if tcp_reader is None or tcp_writer is None:
                 writer.write(frame(b"The adapter port did not answer. Join its Wi-Fi and leave this running.", 1))
                 await writer.drain()
@@ -158,7 +230,7 @@ async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, tar
             except OSError:
                 pass
             tcp_writer = None
-    except (asyncio.IncompleteReadError, ConnectionError, OSError):
+    except (asyncio.IncompleteReadError, ConnectionError, OSError, ValueError):
         pass
     finally:
         if tcp_writer is not None:
@@ -176,10 +248,23 @@ async def main() -> None:
     parser.add_argument("--ports", default="23,35000")
     args = parser.parse_args()
     targets = [(args.host, int(port)) for port in args.ports.split(",") if port]
-    server = await asyncio.start_server(lambda r, w: handle(r, w, targets), LISTEN[0], LISTEN[1])
-    print(f"Bridge on {LISTEN[0]}:{LISTEN[1]}. Press Connect xHP Wi-Fi in Chrome. Ctrl+C to stop.")
-    async with server:
-        await server.serve_forever()
+    try:
+        server = await asyncio.start_server(lambda r, w: handle(r, w, targets), LISTEN[0], LISTEN[1])
+    except OSError as err:
+        if getattr(err, "errno", None) in (98, 48, 10048) or getattr(err, "winerror", None) == 10048:
+            print(
+                "Port {}:{} is already in use. Close the other bridge and try again.".format(LISTEN[0], LISTEN[1]),
+                file=sys.stderr,
+            )
+            raise SystemExit(2)
+        print("Could not listen on {}:{} ({})".format(LISTEN[0], LISTEN[1], err), file=sys.stderr)
+        raise SystemExit(2)
+    print("Bridge on {}:{}. Press Connect xHP Wi-Fi in Chrome. Ctrl+C to stop.".format(LISTEN[0], LISTEN[1]))
+    try:
+        async with server:
+            await server.serve_forever()
+    except asyncio.CancelledError:
+        pass
 
 
 if __name__ == "__main__":
@@ -187,3 +272,4 @@ if __name__ == "__main__":
         asyncio.run(main())
     except KeyboardInterrupt:
         print("\nBridge stopped.")
+        raise SystemExit(0)

@@ -7,12 +7,25 @@ const TCP_PORTS = [35000, 23];
 type TcpOpened = { readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> };
 type TcpHandle = { opened: Promise<TcpOpened>; close: () => Promise<void> | void };
 
+type MsvDesktopApi = {
+  xhp?: boolean;
+  version?: string;
+  platform?: string;
+  xhpBridgeStatus?: () => Promise<{ listening: boolean; error?: string }>;
+};
+
 const BRIDGE = "ws://127.0.0.1:8770";
 const BLOCKED =
   "This window cannot open the adapter port by itself. On the website, run python3 xhp-bridge.py, join the adapter Wi-Fi, then press Connect again.";
+const WRITE_BACKPRESSURE = 64 * 1024;
 
 export function desktopXhp(): boolean {
-  return typeof window !== "undefined" && Boolean((window as Window & { msvDesktop?: { xhp?: boolean } }).msvDesktop?.xhp);
+  return typeof window !== "undefined" && Boolean((window as Window & { msvDesktop?: MsvDesktopApi }).msvDesktop?.xhp);
+}
+
+function desktopApi(): MsvDesktopApi | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as Window & { msvDesktop?: MsvDesktopApi }).msvDesktop;
 }
 
 function tcpConstructors(): Array<(host: string, port: number) => TcpHandle> {
@@ -41,10 +54,58 @@ function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T>
   });
 }
 
+function waitBufferedAmount(socket: WebSocket, limit: number): Promise<void> {
+  if (socket.bufferedAmount <= limit) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const tick = () => {
+      if (socket.readyState !== WebSocket.OPEN) {
+        reject(new Error("The adapter socket is not open."));
+        return;
+      }
+      if (socket.bufferedAmount <= limit) {
+        resolve();
+        return;
+      }
+      if (Date.now() - started > 15000) {
+        reject(new Error("The adapter socket write buffer stayed full."));
+        return;
+      }
+      setTimeout(tick, 16);
+    };
+    tick();
+  });
+}
+
 function streamsFromWebSocket(socket: WebSocket): TcpOpened & { close: () => Promise<void> } {
+  let streamClosed = false;
+  let readerController: ReadableStreamDefaultController<Uint8Array> | null = null;
+
+  const finishClose = () => {
+    if (streamClosed) return;
+    streamClosed = true;
+    try {
+      readerController?.close();
+    } catch {
+      /* already closed */
+    }
+  };
+
+  const failClose = (err: Error) => {
+    if (streamClosed) return;
+    streamClosed = true;
+    try {
+      readerController?.error(err);
+    } catch {
+      /* already closed */
+    }
+  };
+
   const reader = new ReadableStream<Uint8Array>({
     start(controller) {
+      readerController = controller;
       socket.onmessage = (event) => {
+        if (streamClosed) return;
         const data = event.data;
         if (typeof data === "string") {
           if (data === "ok") return;
@@ -53,29 +114,73 @@ function streamsFromWebSocket(socket: WebSocket): TcpOpened & { close: () => Pro
         if (data instanceof ArrayBuffer) controller.enqueue(new Uint8Array(data));
         else if (ArrayBuffer.isView(data)) controller.enqueue(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
       };
-      socket.onclose = () => controller.close();
-      socket.onerror = () => controller.error(new Error("The adapter socket closed."));
+      socket.onclose = () => finishClose();
+      socket.onerror = () => failClose(new Error("The adapter socket closed."));
     },
     cancel() {
-      socket.close();
+      try {
+        socket.close();
+      } catch {
+        /* ignore */
+      }
     },
   });
   const writer = new WritableStream<Uint8Array>({
-    write(chunk) {
+    async write(chunk) {
+      if (socket.readyState !== WebSocket.OPEN) {
+        throw new Error("The adapter socket is not open.");
+      }
+      await waitBufferedAmount(socket, WRITE_BACKPRESSURE);
+      if (socket.readyState !== WebSocket.OPEN) {
+        throw new Error("The adapter socket is not open.");
+      }
       socket.send(chunk);
     },
     close() {
-      socket.close();
+      try {
+        socket.close();
+      } catch {
+        /* ignore */
+      }
     },
   });
   return {
     readable: reader,
     writable: writer,
-    close: () => {
-      socket.close();
-      return Promise.resolve();
-    },
+    close: () =>
+      new Promise((resolve) => {
+        if (socket.readyState === WebSocket.CLOSED) {
+          finishClose();
+          resolve();
+          return;
+        }
+        const timer = setTimeout(() => {
+          finishClose();
+          resolve();
+        }, 1500);
+        const done = () => {
+          clearTimeout(timer);
+          finishClose();
+          resolve();
+        };
+        socket.addEventListener("close", done, { once: true });
+        try {
+          socket.close();
+        } catch {
+          done();
+        }
+      }),
   };
+}
+
+async function assertDesktopBridge(): Promise<void> {
+  if (!desktopXhp()) return;
+  const statusFn = desktopApi()?.xhpBridgeStatus;
+  if (typeof statusFn !== "function") return;
+  const status = await statusFn();
+  if (status.listening) return;
+  const reason = status.error?.trim() || "port 8770 is not listening";
+  throw new Error(`The xHP bridge is not ready (${reason}).`);
 }
 
 function openBridge(): Promise<TcpOpened & { close: () => Promise<void> }> {
@@ -152,13 +257,17 @@ export function xhpWifiPort(log: (line: string) => void): SerialPortLike {
     async open() {
       log(desktopXhp() ? "Opening the xHP adapter from this Windows app." : "Opening the adapter through the local bridge.");
       try {
+        await assertDesktopBridge();
         const opened = await openBridge();
         readable = opened.readable;
         writable = opened.writable;
         closer = opened.close;
         log("xHP adapter port is open.");
         return;
-      } catch {
+      } catch (err) {
+        if (desktopXhp() && err instanceof Error && err.message.startsWith("The xHP bridge is not ready")) {
+          throw err;
+        }
         /* The bridge is what gives Chrome the raw port. */
       }
       if (tcpConstructors().length > 0) {
@@ -182,6 +291,7 @@ export function xhpWifiPort(log: (line: string) => void): SerialPortLike {
       await closer?.();
       readable = null;
       writable = null;
+      closer = null;
     },
     async setSignals() {},
     direct: true,
