@@ -10,7 +10,7 @@ function readArg(name) {
 
 contextBridge.exposeInMainWorld("msvDesktop", {
   xhp: true,
-  version: readArg("msv-desktop-version") || "1.2.0",
+  version: readArg("msv-desktop-version") || "1.2.1",
   platform: process.platform,
   xhpBridgeStatus() {
     return ipcRenderer.invoke(CHANNEL);
@@ -39,6 +39,30 @@ contextBridge.exposeInMainWorld("msvDesktop", {
     },
     fetchUpdates() {
       return ipcRenderer.invoke("assistant:fetch-updates");
+    },
+    githubStatus() {
+      return ipcRenderer.invoke("assistant:github-status");
+    },
+    githubSetToken(token) {
+      return ipcRenderer.invoke("assistant:github-set-token", token);
+    },
+    githubClearToken() {
+      return ipcRenderer.invoke("assistant:github-clear-token");
+    },
+    fileIssue(input) {
+      return ipcRenderer.invoke("assistant:file-issue", input);
+    },
+    githubHistory() {
+      return ipcRenderer.invoke("assistant:github-history");
+    },
+    githubFlushQueue() {
+      return ipcRenderer.invoke("assistant:github-flush-queue");
+    },
+    githubSetMode(mode) {
+      return ipcRenderer.invoke("assistant:github-set-mode", mode);
+    },
+    githubSetLimit(limit) {
+      return ipcRenderer.invoke("assistant:github-set-limit", limit);
     },
   },
 });

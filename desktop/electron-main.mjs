@@ -15,6 +15,24 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import { resolveStaticPath } from "./static-path.mjs";
 import { createXhpBridge } from "./xhp-bridge.mjs";
+import {
+  DEFAULT_NEW_ISSUE_LIMIT,
+  GITHUB_REPO_SLUG,
+  RateLimiter,
+  assertNoTokenLeak,
+  createApiGate,
+  createCommentBatcher,
+  createDedupeStore,
+  createGitHubClient,
+  createPendingQueue,
+  guardOwnSender,
+  isAllowedIssueUrl,
+  pushHistory,
+  redactForIssue,
+  validateIssueInput,
+  validateNewIssueLimit,
+  validateTokenFormat,
+} from "./github-issues.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const dist = join(here, "dist");
@@ -43,6 +61,13 @@ let logPath = "";
 
 /** @type {ReturnType<typeof createXhpBridge> | null} */
 let xhpBridge = null;
+
+/** @type {ReturnType<typeof setInterval> | null} */
+let githubFlushTimer = null;
+/** @type {ReturnType<typeof createCommentBatcher> | null} */
+let githubBatcher = null;
+/** @type {ReturnType<typeof createApiGate> | null} */
+let githubApiGate = null;
 
 function logLine(message) {
   const line = `[${new Date().toISOString()}] ${message}\n`;
@@ -210,6 +235,23 @@ function shutdownResources() {
   shuttingDown = true;
   logLine("Shutting down.");
 
+  if (githubFlushTimer) {
+    clearInterval(githubFlushTimer);
+    githubFlushTimer = null;
+  }
+
+  // Best-effort flush of pending comment aggregates (non-blocking).
+  try {
+    void flushPendingCommentBatches({ bestEffort: true });
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (githubBatcher) githubBatcher.clearAllTimers();
+  } catch {
+    /* ignore */
+  }
+
   if (xhpBridge) {
     try {
       void xhpBridge.stop();
@@ -283,7 +325,11 @@ const ASSISTANT_ISSUE_PREFIX = "https://github.com/mastdest-max/msv80-windows-fl
 const ASSISTANT_UPDATES_URL =
   "https://raw.githubusercontent.com/mastdest-max/msv80-windows-flasher/main/assistant/knowledge-updates.json";
 const ASSISTANT_MAX_JSON = 2 * 1024 * 1024;
+const ASSISTANT_STATE_MAX = 512 * 1024;
 const XAI_CHAT_URL = "https://api.x.ai/v1/chat/completions";
+
+/** Only the tools array from the renderer is accepted — never arbitrary functions. */
+const ASSISTANT_TOOL_NAME = "file_github_issue";
 
 function assistantDir() {
   const dir = join(app.getPath("userData"), "assistant");
@@ -299,19 +345,247 @@ function knowledgePath() {
   return join(assistantDir(), "knowledge.json");
 }
 
+function githubTokenPath() {
+  return join(assistantDir(), "github-token.bin");
+}
+
+function githubSettingsPath() {
+  return join(assistantDir(), "settings.json");
+}
+
+function githubRatePath() {
+  return join(assistantDir(), "github-rate.json");
+}
+
+function githubDedupePath() {
+  return join(assistantDir(), "github-dedupe.json");
+}
+
+function githubPendingPath() {
+  return join(assistantDir(), "github-pending.json");
+}
+
+function githubHistoryPath() {
+  return join(assistantDir(), "issue-history.json");
+}
+
+function githubBatchPath() {
+  return join(assistantDir(), "github-batch.json");
+}
+
 function isOwnSender(event) {
-  try {
-    if (!mainWindow || mainWindow.isDestroyed()) return false;
-    return event.sender === mainWindow.webContents;
-  } catch {
-    return false;
-  }
+  return guardOwnSender(event, mainWindow);
 }
 
 function atomicWriteJson(file, text) {
+  const capped = typeof text === "string" && text.length > ASSISTANT_STATE_MAX ? text.slice(0, ASSISTANT_STATE_MAX) : text;
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmp, text, "utf8");
+  writeFileSync(tmp, capped, "utf8");
   renameSync(tmp, file);
+}
+
+function readJsonFile(file, fallback) {
+  try {
+    if (!existsSync(file)) return fallback;
+    const raw = readFileSync(file, "utf8");
+    if (raw.length > ASSISTANT_STATE_MAX) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function loadGithubSettings() {
+  const data = readJsonFile(githubSettingsPath(), { mode: "ask", newIssueLimit: DEFAULT_NEW_ISSUE_LIMIT });
+  const mode = data && (data.mode === "off" || data.mode === "ask" || data.mode === "auto") ? data.mode : "ask";
+  const limitResult = validateNewIssueLimit(
+    data && Object.prototype.hasOwnProperty.call(data, "newIssueLimit")
+      ? data.newIssueLimit
+      : DEFAULT_NEW_ISSUE_LIMIT,
+  );
+  return {
+    mode,
+    newIssueLimit: limitResult.ok ? limitResult.limit : DEFAULT_NEW_ISSUE_LIMIT,
+  };
+}
+
+function saveGithubSettings(settings) {
+  const mode = settings.mode || "ask";
+  const limitResult = validateNewIssueLimit(
+    Object.prototype.hasOwnProperty.call(settings, "newIssueLimit")
+      ? settings.newIssueLimit
+      : DEFAULT_NEW_ISSUE_LIMIT,
+  );
+  const newIssueLimit = limitResult.ok ? limitResult.limit : DEFAULT_NEW_ISSUE_LIMIT;
+  atomicWriteJson(githubSettingsPath(), JSON.stringify({ mode, newIssueLimit }));
+}
+
+function loadRateLimiter() {
+  const settings = loadGithubSettings();
+  return new RateLimiter(readJsonFile(githubRatePath(), {}), { newIssueLimit: settings.newIssueLimit });
+}
+
+function saveRateLimiter(rate) {
+  atomicWriteJson(githubRatePath(), JSON.stringify(rate.toJSON()));
+}
+
+function loadDedupe() {
+  return createDedupeStore(readJsonFile(githubDedupePath(), {}));
+}
+
+function saveDedupe(dedupe) {
+  atomicWriteJson(githubDedupePath(), JSON.stringify(dedupe.toJSON()));
+}
+
+function loadPending() {
+  return createPendingQueue(readJsonFile(githubPendingPath(), []));
+}
+
+function savePending(pending) {
+  atomicWriteJson(githubPendingPath(), JSON.stringify(pending.toJSON()));
+}
+
+function loadHistory() {
+  const data = readJsonFile(githubHistoryPath(), []);
+  return Array.isArray(data) ? data.slice(-50) : [];
+}
+
+function saveHistory(history) {
+  atomicWriteJson(githubHistoryPath(), JSON.stringify(Array.isArray(history) ? history.slice(-50) : []));
+}
+
+function readGithubToken() {
+  if (!existsSync(githubTokenPath())) return "";
+  if (!safeStorage.isEncryptionAvailable()) return "";
+  try {
+    return safeStorage.decryptString(readFileSync(githubTokenPath()));
+  } catch {
+    return "";
+  }
+}
+
+function ensureGithubBatcher() {
+  if (githubBatcher) return githubBatcher;
+  const state = readJsonFile(githubBatchPath(), {});
+  githubBatcher = createCommentBatcher(state);
+  githubBatcher.setFlushHandler((fingerprint) => {
+    void flushOneCommentBatch(fingerprint).catch(() => {});
+  });
+  return githubBatcher;
+}
+
+function ensureGithubApiGate() {
+  if (!githubApiGate) githubApiGate = createApiGate();
+  return githubApiGate;
+}
+
+function persistBatcher() {
+  if (!githubBatcher) return;
+  try {
+    atomicWriteJson(githubBatchPath(), JSON.stringify(githubBatcher.toJSON()));
+  } catch {
+    /* ignore */
+  }
+}
+
+function githubStores() {
+  return {
+    rate: loadRateLimiter(),
+    dedupe: loadDedupe(),
+    pending: loadPending(),
+    batcher: ensureGithubBatcher(),
+  };
+}
+
+function persistStores(stores) {
+  saveRateLimiter(stores.rate);
+  saveDedupe(stores.dedupe);
+  savePending(stores.pending);
+  persistBatcher();
+}
+
+async function flushOneCommentBatch(fingerprint) {
+  const token = readGithubToken();
+  if (!token) return { ok: false, status: "error", error: "No token." };
+  const stores = githubStores();
+  const client = createGitHubClient({
+    token,
+    version: app.getVersion(),
+    apiGate: ensureGithubApiGate(),
+  });
+  const result = await client.flushComment(fingerprint, stores);
+  persistStores(stores);
+  if (result.status === "commented") {
+    const history = pushHistory(loadHistory(), {
+      at: Date.now(),
+      title: `Comment batch (${result.occurrenceCount ?? "?"} occurrences)`,
+      status: "commented",
+      number: result.number,
+      url: result.url,
+      occurrenceCount: result.occurrenceCount,
+    });
+    saveHistory(history);
+  }
+  return result;
+}
+
+async function flushPendingCommentBatches(opts = {}) {
+  const batcher = ensureGithubBatcher();
+  const fps = batcher.pendingFingerprints();
+  if (fps.length === 0) return { ok: true, flushed: 0 };
+  if (opts.bestEffort) {
+    // Fire-and-forget on quit — do not await network.
+    for (const fp of fps) {
+      void flushOneCommentBatch(fp).catch(() => {});
+    }
+    persistBatcher();
+    return { ok: true, flushed: 0 };
+  }
+  let flushed = 0;
+  for (const fp of fps) {
+    const result = await flushOneCommentBatch(fp);
+    if (result.status === "commented") flushed += 1;
+  }
+  return { ok: true, flushed };
+}
+
+async function flushGithubQueue() {
+  const token = readGithubToken();
+  if (!token) return { ok: true, flushed: 0 };
+  await flushPendingCommentBatches();
+  const stores = githubStores();
+  const due = stores.pending.due();
+  if (due.length === 0) return { ok: true, flushed: 0 };
+  const client = createGitHubClient({
+    token,
+    version: app.getVersion(),
+    apiGate: ensureGithubApiGate(),
+  });
+  let flushed = 0;
+  let history = loadHistory();
+  for (const item of due) {
+    const result = await client.fileIssue(item, stores);
+    if (result.status === "created" || result.status === "commented") {
+      flushed += 1;
+      history = pushHistory(history, {
+        at: Date.now(),
+        title: item.title,
+        status: result.status,
+        number: result.number,
+        url: result.url,
+        category: item.category,
+        initiatedBy: item.initiatedBy,
+        occurrenceCount: result.occurrenceCount,
+      });
+    } else if (result.status === "queued" || result.status === "paused-safety" || result.status === "rate-limited") {
+      stores.pending.markFailed(item.fingerprint);
+    } else if (result.status === "error" && /401|403|404/.test(result.error || "")) {
+      break;
+    }
+  }
+  persistStores(stores);
+  saveHistory(history);
+  return { ok: true, flushed };
 }
 
 function registerAssistantIpc() {
@@ -371,16 +645,30 @@ function registerAssistantIpc() {
     const messages = args && Array.isArray(args.messages) ? args.messages : null;
     if (!messages || messages.length === 0) return { error: "No messages to send." };
 
+    // Only forward the known file_github_issue tool schema — never arbitrary tools.
+    let toolsPayload = undefined;
+    if (args && Array.isArray(args.tools) && args.tools.length > 0) {
+      const only = args.tools.filter(
+        (t) => t && t.type === "function" && t.function && t.function.name === ASSISTANT_TOOL_NAME,
+      );
+      if (only.length) toolsPayload = only.slice(0, 1);
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60_000);
     try {
+      const body = { model, temperature: 0.2, messages };
+      if (toolsPayload) {
+        body.tools = toolsPayload;
+        body.tool_choice = "auto";
+      }
       const response = await fetch(XAI_CHAT_URL, {
         method: "POST",
         headers: {
           "content-type": "application/json",
           authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({ model, temperature: 0.2, messages }),
+        body: JSON.stringify(body),
         signal: controller.signal,
       });
       if (response.status === 401) return { error: "xAI rejected the API key (401)." };
@@ -389,9 +677,20 @@ function registerAssistantIpc() {
         return { error: `xAI HTTP ${response.status}` };
       }
       const data = await response.json();
-      const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-      if (!content) return { error: "xAI returned an empty reply." };
-      return { content: String(content) };
+      const message = data && data.choices && data.choices[0] && data.choices[0].message;
+      if (!message) return { error: "xAI returned an empty reply." };
+      const content = message.content ? String(message.content) : "";
+      const toolCalls = Array.isArray(message.tool_calls)
+        ? message.tool_calls
+            .map((c) => ({
+              id: c.id,
+              name: c.function && c.function.name ? String(c.function.name) : "",
+              arguments: c.function && c.function.arguments != null ? c.function.arguments : {},
+            }))
+            .filter((c) => c.name === ASSISTANT_TOOL_NAME)
+        : [];
+      if (!content && toolCalls.length === 0) return { error: "xAI returned an empty reply." };
+      return { content, toolCalls: toolCalls.length ? toolCalls : undefined };
     } catch (err) {
       if (err && err.name === "AbortError") return { error: "xAI request timed out after 60s." };
       return { error: err instanceof Error ? err.message : "Network error talking to xAI." };
@@ -428,7 +727,7 @@ function registerAssistantIpc() {
 
   ipcMain.handle("assistant:open-external", async (event, target) => {
     if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
-    if (typeof target !== "string" || !target.startsWith(ASSISTANT_ISSUE_PREFIX)) {
+    if (typeof target !== "string" || !isAllowedIssueUrl(target)) {
       return { ok: false, error: "Only MSV Bench GitHub issue URLs are allowed." };
     }
     try {
@@ -457,6 +756,182 @@ function registerAssistantIpc() {
       clearTimeout(timer);
     }
   });
+
+  ipcMain.handle("assistant:github-status", (event) => {
+    if (!isOwnSender(event)) {
+      return { hasToken: false, encryptionAvailable: false, repo: GITHUB_REPO_SLUG };
+    }
+    const encryptionAvailable = safeStorage.isEncryptionAvailable();
+    let hasToken = false;
+    try {
+      hasToken = existsSync(githubTokenPath()) && statSync(githubTokenPath()).size > 0;
+    } catch {
+      hasToken = false;
+    }
+    const rate = loadRateLimiter();
+    const pending = loadPending();
+    pending.prune();
+    const settings = loadGithubSettings();
+    const gate = ensureGithubApiGate().status();
+    return {
+      hasToken,
+      encryptionAvailable,
+      mode: settings.mode,
+      today: { filed: rate.todayCount(), limit: settings.newIssueLimit },
+      queued: pending.size() + ensureGithubBatcher().pendingFingerprints().length,
+      repo: GITHUB_REPO_SLUG,
+      pause: gate.paused
+        ? { status: gate.status, resumeAt: gate.resumeAt }
+        : null,
+    };
+  });
+
+  ipcMain.handle("assistant:github-set-token", async (event, token) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    if (!safeStorage.isEncryptionAvailable()) {
+      return { ok: false, error: "Windows secure storage is not available; the token was not saved." };
+    }
+    const checked = validateTokenFormat(token);
+    if (!checked.ok) return { ok: false, error: checked.error };
+    try {
+      const encrypted = safeStorage.encryptString(checked.token);
+      writeFileSync(githubTokenPath(), encrypted);
+    } catch (err) {
+      logLine(`assistant github-set-token failed: ${err instanceof Error ? err.message : String(err)}`);
+      return { ok: false, error: "Could not encrypt and store the GitHub token." };
+    }
+    const client = createGitHubClient({
+      token: checked.token,
+      version: app.getVersion(),
+      apiGate: ensureGithubApiGate(),
+    });
+    const verify = await client.verifyRepoAccess();
+    const result = { ok: true, repoAccess: Boolean(verify.repoAccess), error: verify.repoAccess ? undefined : verify.error };
+    // Never return the token.
+    if (!assertNoTokenLeak(result, checked.token)) {
+      return { ok: true, repoAccess: result.repoAccess };
+    }
+    return result;
+  });
+
+  ipcMain.handle("assistant:github-clear-token", (event) => {
+    if (!isOwnSender(event)) return { ok: false };
+    try {
+      if (existsSync(githubTokenPath())) unlinkSync(githubTokenPath());
+    } catch {
+      /* ignore */
+    }
+    return { ok: true };
+  });
+
+  ipcMain.handle("assistant:file-issue", async (event, input) => {
+    if (!isOwnSender(event)) return { ok: false, status: "error", error: "Unauthorized sender." };
+    const validated = validateIssueInput(input);
+    if (!validated.ok) return { ok: false, status: "error", error: validated.error };
+
+    const value = {
+      ...validated.value,
+      title: redactForIssue(validated.value.title),
+      summary: redactForIssue(validated.value.summary),
+      body: redactForIssue(validated.value.body),
+    };
+
+    const token = readGithubToken();
+    if (!token) {
+      return { ok: false, status: "error", error: "No GitHub token saved. Add one in Assistant settings, or use Open prefilled issue." };
+    }
+
+    const stores = githubStores();
+    const client = createGitHubClient({
+      token,
+      version: app.getVersion(),
+      apiGate: ensureGithubApiGate(),
+    });
+    const result = await client.fileIssue(value, stores);
+    persistStores(stores);
+    if (result.status === "created" || result.status === "commented") {
+      const history = pushHistory(loadHistory(), {
+        at: Date.now(),
+        title: value.title,
+        status: result.status,
+        number: result.number,
+        url: result.url,
+        category: value.category,
+        initiatedBy: value.initiatedBy,
+        occurrenceCount: result.occurrenceCount,
+      });
+      saveHistory(history);
+    } else if (
+      result.status === "queued" ||
+      result.status === "paused-safety" ||
+      result.status === "rate-limited" ||
+      result.status === "batched"
+    ) {
+      const history = pushHistory(loadHistory(), {
+        at: Date.now(),
+        title: value.title,
+        status: result.status,
+        number: result.number,
+        url: result.url,
+        category: value.category,
+        initiatedBy: value.initiatedBy,
+        occurrenceCount: result.occurrenceCount ?? value.occurrenceCount,
+      });
+      saveHistory(history);
+    }
+    const safe = {
+      ok: result.ok,
+      status: result.status,
+      number: result.number,
+      url: result.url,
+      error: result.error,
+      occurrenceCount: result.occurrenceCount,
+      resumeAt: result.resumeAt,
+    };
+    if (!assertNoTokenLeak(safe, token)) {
+      return { ok: false, status: "error", error: "Internal error." };
+    }
+    return safe;
+  });
+
+  ipcMain.handle("assistant:github-history", (event) => {
+    if (!isOwnSender(event)) return [];
+    return loadHistory();
+  });
+
+  ipcMain.handle("assistant:github-flush-queue", async (event) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    try {
+      return await flushGithubQueue();
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Flush failed." };
+    }
+  });
+
+  ipcMain.handle("assistant:github-set-mode", (event, mode) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    if (mode !== "off" && mode !== "ask" && mode !== "auto") {
+      return { ok: false, error: 'mode must be "off", "ask", or "auto".' };
+    }
+    const settings = loadGithubSettings();
+    saveGithubSettings({ ...settings, mode });
+    return { ok: true, mode };
+  });
+
+  ipcMain.handle("assistant:github-set-limit", (event, limit) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    const checked = validateNewIssueLimit(limit);
+    if (!checked.ok) return { ok: false, error: checked.error };
+    const settings = loadGithubSettings();
+    saveGithubSettings({ ...settings, newIssueLimit: checked.limit });
+    const rate = loadRateLimiter();
+    rate.setNewIssueLimit(checked.limit);
+    saveRateLimiter(rate);
+    return { ok: true, limit: checked.limit };
+  });
+
+  // Keep ASSISTANT_ISSUE_PREFIX referenced so the new-issue URL path stays documented.
+  void ASSISTANT_ISSUE_PREFIX;
 }
 
 async function open() {
@@ -485,6 +960,17 @@ async function open() {
 
   ipcMain.handle("xhp-bridge-status", () => (xhpBridge ? xhpBridge.status() : { listening: false }));
   registerAssistantIpc();
+
+  ensureGithubBatcher();
+  ensureGithubApiGate();
+
+  // Retry queued GitHub reports on start and every 10 minutes while open.
+  void flushGithubQueue().catch(() => {});
+  if (githubFlushTimer) clearInterval(githubFlushTimer);
+  githubFlushTimer = setInterval(() => {
+    void flushGithubQueue().catch(() => {});
+  }, 10 * 60 * 1000);
+  if (typeof githubFlushTimer.unref === "function") githubFlushTimer.unref();
 
   allowUsbLead();
   await xhpBridge.start();

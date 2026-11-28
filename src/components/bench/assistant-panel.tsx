@@ -24,13 +24,31 @@ import { loadKnowledge, saveKnowledge } from "@/lib/msv/assistant/persist";
 import { checkPlausibility, type PlausibilityFlag } from "@/lib/msv/assistant/plausibility";
 import { checkUserRequest, sanitizeModelReply } from "@/lib/msv/assistant/limits";
 import { buildMessages } from "@/lib/msv/assistant/prompt";
-import { buildReport, issueUrl } from "@/lib/msv/assistant/report";
+import { buildReport, issueUrl, redactForIssue } from "@/lib/msv/assistant/report";
+import {
+  emptyAutofileState,
+  evaluateAutofile,
+  isJobRunning,
+  type AutofileDraft,
+  type AutofileState,
+} from "@/lib/msv/assistant/autofile";
+import { computeFingerprint, trimFrameExcerpt } from "@/lib/msv/assistant/fingerprint";
+import { validateToolCall } from "@/lib/msv/assistant/tools";
 import {
   appPlatform,
   appVersion,
   chatCompletion,
   clearKey,
   fetchDeveloperUpdates,
+  fileIssue,
+  githubClearToken,
+  githubFlushQueue,
+  githubGetMode,
+  githubHistory,
+  githubSetLimit,
+  githubSetMode,
+  githubSetToken,
+  githubStatus,
   isDesktopAssistant,
   keyStatus,
   loadModelName,
@@ -38,9 +56,39 @@ import {
   saveModelName,
   setKey,
   DEFAULT_MODEL,
+  type FileIssueResult,
+  type GithubFileMode,
+  type IssueHistoryEntry,
+  type NewIssueLimit,
 } from "@/lib/msv/assistant/xai";
 
 type ChatTurn = { role: "user" | "assistant"; content: string };
+
+type IssueDraft = {
+  title: string;
+  summary: string;
+  severity: "low" | "medium" | "high";
+  category: string;
+  fingerprint: string;
+  body: string;
+  initiatedBy: "user" | "assistant";
+  source: "model" | "autofile" | "manual";
+  occurrenceCount: number;
+  firstSeen: number;
+  lastSeen: number;
+  frames: string[];
+  attachFullCapture?: boolean;
+  fullCapture?: string;
+};
+
+const NEW_ISSUE_LIMIT_OPTIONS: Array<{ value: NewIssueLimit; label: string }> = [
+  { value: 10, label: "10 / 24h" },
+  { value: 25, label: "25 / 24h" },
+  { value: 50, label: "50 / 24h (default)" },
+  { value: 100, label: "100 / 24h" },
+  { value: 250, label: "250 / 24h" },
+  { value: null, label: "Unlimited" },
+];
 
 const QUICK = ["Why did the connection fail?", "Check my live data"];
 
@@ -57,7 +105,7 @@ export function AssistantPanel() {
   const [error, setError] = useState<string | null>(null);
   const [learnBaseline, setLearnBaseline] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
-  const [section, setSection] = useState<"chat" | "knowledge" | "settings" | "report">("chat");
+  const [section, setSection] = useState<"chat" | "knowledge" | "settings" | "report" | "history">("chat");
   const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [hasKey, setHasKey] = useState(false);
   const [encryptionAvailable, setEncryptionAvailable] = useState(false);
@@ -76,7 +124,27 @@ export function AssistantPanel() {
   const abortRef = useRef<AbortController | null>(null);
   const learnedAt = useRef(0);
 
-  const snapshot = useMemo(() => diag.snapshot(), [diag.lines, diag.channels, diag.connection, diag.dmeIdent, diag.job, diag.lastErrors]);
+  const [ghTokenDraft, setGhTokenDraft] = useState("");
+  const [hasGhToken, setHasGhToken] = useState(false);
+  const [ghMode, setGhMode] = useState<GithubFileMode>("ask");
+  const [ghQueued, setGhQueued] = useState(0);
+  const [ghToday, setGhToday] = useState<{ filed: number; limit: number | null }>({ filed: 0, limit: 50 });
+  const [ghPause, setGhPause] = useState<{ status: string; resumeAt: number } | null>(null);
+  const [ghEncryption, setGhEncryption] = useState(false);
+  const [issueDraft, setIssueDraft] = useState<IssueDraft | null>(null);
+  const [pendingDrafts, setPendingDrafts] = useState<IssueDraft[]>([]);
+  const [history, setHistory] = useState<IssueHistoryEntry[]>([]);
+  const [fileStatus, setFileStatus] = useState<string | null>(null);
+  const [attachFullCapture, setAttachFullCapture] = useState(false);
+  const autofileRef = useRef<AutofileState>(emptyAutofileState());
+  const askedFingerprints = useRef<Record<string, true>>({});
+  const prevLink = useRef(false);
+  const connectFailSeen = useRef(0);
+
+  const snapshot = useMemo(
+    () => diag.snapshot(),
+    [diag.lines, diag.channels, diag.connection, diag.dmeIdent, diag.job, diag.lastErrors],
+  );
   const carKey = carKeyFor(snapshot.dmeIdent);
   const channelMap = useMemo(() => {
     const map: Record<string, number | null> = {};
@@ -126,6 +194,28 @@ export function AssistantPanel() {
     [snapshot, flags, reportNote, knowledgeEntries],
   );
 
+  async function refreshGithub() {
+    const status = await githubStatus();
+    setDesktop(status.desktop);
+    setHasGhToken(status.hasToken);
+    setGhEncryption(status.encryptionAvailable);
+    setGhMode(status.mode ?? "ask");
+    setGhQueued(status.queued ?? 0);
+    setGhToday(status.today ?? { filed: 0, limit: 50 });
+    setGhPause(status.pause ?? null);
+    if (status.desktop) {
+      const entries = await githubHistory();
+      setHistory(entries);
+    }
+  }
+
+  function currentFrames(max = 200): string[] {
+    return trimFrameExcerpt(
+      snapshot.lines.slice(-max).map((l) => `[${l.source}] ${l.text}`),
+      max,
+    );
+  }
+
   useEffect(() => {
     void loadKnowledge().then(setKnowledge);
     setModel(loadModelName());
@@ -134,6 +224,8 @@ export function AssistantPanel() {
       setEncryptionAvailable(status.encryptionAvailable);
       setDesktop(status.desktop);
     });
+    void refreshGithub();
+    void githubGetMode().then(setGhMode);
   }, []);
 
   useEffect(() => {
@@ -153,6 +245,193 @@ export function AssistantPanel() {
     }
   }, [learnBaseline, snapshot.channels, carKey, operatingState, knowledge]);
 
+  // Autofile local triggers
+  useEffect(() => {
+    const jobRunning = isJobRunning(snapshot.job);
+    const mode = ghMode;
+    if (mode === "off") return;
+
+    const errors = snapshot.lastErrors;
+    if (errors.length > connectFailSeen.current) {
+      const newest = errors.slice(connectFailSeen.current);
+      connectFailSeen.current = errors.length;
+      for (const msg of newest) {
+        if (/connect|link|open.*(com|port)|dme.*(fail|error)/i.test(msg)) {
+          handleAutofileEvent({ type: "connect-failure", message: msg }, jobRunning);
+        }
+        if (/rx\s*timeout|timeout.*rx/i.test(msg) && snapshot.connection.linkPresent) {
+          handleAutofileEvent({ type: "rx-timeout", linked: true, message: msg }, jobRunning);
+        }
+      }
+    }
+
+    if (prevLink.current && !snapshot.connection.linkPresent) {
+      handleAutofileEvent({ type: "rx-timeout", linked: false }, jobRunning);
+    }
+    prevLink.current = snapshot.connection.linkPresent;
+
+    if (flags.length) {
+      handleAutofileEvent({ type: "plausibility", flags }, jobRunning);
+    }
+  }, [snapshot.lastErrors, snapshot.connection.linkPresent, snapshot.job, flags, ghMode]);
+
+  // Flush deferred drafts when job ends
+  useEffect(() => {
+    if (isJobRunning(snapshot.job) || pendingDrafts.length === 0) return;
+    const next = pendingDrafts.slice();
+    setPendingDrafts([]);
+    for (const draft of next) void applyDraft(draft);
+  }, [snapshot.job.kind, pendingDrafts.length]);
+
+  useEffect(() => {
+    const onError = (event: ErrorEvent) => {
+      handleAutofileEvent(
+        { type: "exception", message: event.message || "window error", kind: "error" },
+        isJobRunning(diagnosticsSnapshot().job),
+      );
+    };
+    const onReject = (event: PromiseRejectionEvent) => {
+      const reason = event.reason instanceof Error ? event.reason.message : String(event.reason ?? "rejection");
+      handleAutofileEvent(
+        { type: "exception", message: reason, kind: "unhandledrejection" },
+        isJobRunning(diagnosticsSnapshot().job),
+      );
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onReject);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onReject);
+    };
+  }, [ghMode]);
+
+  function handleAutofileEvent(
+    event: Parameters<typeof evaluateAutofile>[1],
+    jobRunning: boolean,
+  ) {
+    if (ghMode === "off") return;
+    const frames = currentFrames();
+    const result = evaluateAutofile(autofileRef.current, { ...event, frames }, { jobRunning, frames });
+    autofileRef.current = result.state;
+    for (const d of result.drafts) {
+      const draft = draftFromAutofile(d);
+      if (result.deferred) setPendingDrafts((p) => [...p, draft]);
+      else void applyDraft(draft);
+    }
+  }
+
+  function draftFromAutofile(d: AutofileDraft): IssueDraft {
+    const frames = d.frames.length ? d.frames : currentFrames();
+    const built = buildReport({
+      appVersion: appVersion(),
+      platform: appPlatform(),
+      dmeIdent: snapshot.dmeIdent,
+      connection: snapshot.connection,
+      logExcerpt: frames.join("\n"),
+      error: d.summary,
+      flags,
+      userNote: d.summary,
+      knowledgeEntries,
+      fingerprint: d.fingerprint,
+      initiatedBy: "assistant",
+      category: d.category,
+      severity: d.severity,
+    });
+    return {
+      title: redactForIssue(d.title).slice(0, 200),
+      summary: redactForIssue(d.summary).slice(0, 4000),
+      severity: d.severity,
+      category: d.category,
+      fingerprint: d.fingerprint,
+      body: built.body,
+      initiatedBy: "assistant",
+      source: "autofile",
+      occurrenceCount: d.occurrenceCount,
+      firstSeen: d.firstSeen,
+      lastSeen: d.lastSeen,
+      frames,
+    };
+  }
+
+  async function applyDraft(draft: IssueDraft) {
+    if (ghMode === "off") return;
+    if (ghMode === "ask") {
+      // First time for this fingerprint → show draft; repeats go straight to main for comment batching.
+      if (!askedFingerprints.current[draft.fingerprint]) {
+        askedFingerprints.current[draft.fingerprint] = true;
+        setIssueDraft(draft);
+        setSection("report");
+        return;
+      }
+    }
+    await submitDraft(draft);
+  }
+
+  async function submitDraft(draft: IssueDraft) {
+    setFileStatus(null);
+    if (!desktop || !hasGhToken) {
+      setFileStatus(
+        desktop
+          ? "No GitHub token — opening prefilled issue URL instead."
+          : "Direct filing is available in the desktop app — opening prefilled issue URL.",
+      );
+      await openReportUrl(issueUrl({ title: draft.title, body: draft.body }));
+      return;
+    }
+    const fullLog = snapshot.lines.map((l) => `[${l.source}] ${l.text}`).join("\n");
+    const result = await fileIssue({
+      title: draft.title,
+      summary: draft.summary,
+      severity: draft.severity,
+      category: draft.category,
+      body: draft.body,
+      initiatedBy: draft.initiatedBy,
+      fingerprint: draft.fingerprint,
+      occurrenceCount: draft.occurrenceCount,
+      firstSeen: draft.firstSeen,
+      lastSeen: draft.lastSeen,
+      frames: draft.frames,
+      attachFullCapture: draft.attachFullCapture ?? attachFullCapture,
+      fullCapture: draft.attachFullCapture || attachFullCapture ? fullLog : draft.fullCapture || "",
+    });
+    await handleFileResult(result, draft);
+  }
+
+  async function handleFileResult(result: FileIssueResult, draft: IssueDraft) {
+    await refreshGithub();
+    if (result.status === "created" || result.status === "commented") {
+      setFileStatus(
+        result.status === "created"
+          ? `Filed issue #${result.number}`
+          : `Commented on #${result.number} (${result.occurrenceCount ?? draft.occurrenceCount} occurrences)`,
+      );
+      setIssueDraft(null);
+      return;
+    }
+    if (result.status === "batched") {
+      setFileStatus(
+        `Batched for comment on #${result.number ?? "?"} (${result.occurrenceCount ?? draft.occurrenceCount} occurrences; at most every 10 minutes).`,
+      );
+      setIssueDraft(null);
+      return;
+    }
+    if (result.status === "queued") {
+      setFileStatus(`Queued offline (${result.error ?? "will retry"}). Opening URL fallback.`);
+      await openReportUrl(issueUrl({ title: draft.title, body: draft.body }));
+      return;
+    }
+    if (result.status === "paused-safety" || result.status === "rate-limited") {
+      setFileStatus(result.error ?? result.status);
+      return;
+    }
+    if (result.status === "duplicate-cooldown") {
+      setFileStatus(result.error ?? result.status);
+      return;
+    }
+    setFileStatus(result.error ?? "Filing failed — opening URL fallback.");
+    await openReportUrl(issueUrl({ title: draft.title, body: draft.body }));
+  }
+
   async function persist(next: KnowledgeStore) {
     setKnowledge(next);
     await saveKnowledge(next);
@@ -163,7 +442,7 @@ export function AssistantPanel() {
     if (!trimmed || busy) return;
     setError(null);
     setInput("");
-    const history = messages;
+    const historyChat = messages;
     setMessages((m) => [...m, { role: "user", content: trimmed }]);
 
     const limit = checkUserRequest(trimmed);
@@ -187,13 +466,63 @@ export function AssistantPanel() {
         knowledge,
         carKey: carKeyFor(snap.dmeIdent),
       });
-      const payload = buildMessages(snap, entries, liveFlags, history, trimmed);
+      const payload = buildMessages(snap, entries, liveFlags, historyChat, trimmed);
       const result = await chatCompletion({ model, messages: payload, signal: controller.signal });
       if ("error" in result) {
         setError(result.error);
         setMessages((m) => [...m, { role: "assistant", content: `I could not reach xAI: ${result.error}` }]);
       } else {
-        setMessages((m) => [...m, { role: "assistant", content: sanitizeModelReply(result.content) }]);
+        const reply = sanitizeModelReply(result.content || "");
+        setMessages((m) => [
+          ...m,
+          {
+            role: "assistant",
+            content: reply || (result.toolCalls?.length ? "(Drafted a developer report.)" : ""),
+          },
+        ]);
+        if (ghMode !== "off" && result.toolCalls?.length) {
+          for (const call of result.toolCalls) {
+            const validated = validateToolCall(call);
+            if (!validated.ok) continue;
+            const args = validated.args;
+            const now = Date.now();
+            const frames = trimFrameExcerpt(
+              snap.lines.slice(-200).map((l) => `[${l.source}] ${l.text}`),
+            );
+            const fingerprint = computeFingerprint(args.category, `${args.title}\n${args.summary}`);
+            const built = buildReport({
+              appVersion: appVersion(),
+              platform: appPlatform(),
+              dmeIdent: snap.dmeIdent,
+              connection: snap.connection,
+              logExcerpt: frames.join("\n"),
+              error: snap.lastErrors.slice(-1)[0] ?? null,
+              flags: liveFlags,
+              userNote: args.summary,
+              knowledgeEntries: entries,
+              fingerprint,
+              initiatedBy: "assistant",
+              category: args.category,
+              severity: args.severity,
+            });
+            const draft: IssueDraft = {
+              title: redactForIssue(args.title).slice(0, 200),
+              summary: redactForIssue(args.summary).slice(0, 4000),
+              severity: args.severity,
+              category: args.category,
+              fingerprint,
+              body: built.body,
+              initiatedBy: "assistant",
+              source: "model",
+              occurrenceCount: 1,
+              firstSeen: now,
+              lastSeen: now,
+              frames,
+            };
+            if (isJobRunning(snap.job)) setPendingDrafts((p) => [...p, draft]);
+            else void applyDraft(draft);
+          }
+        }
       }
     } finally {
       setBusy(false);
@@ -215,6 +544,85 @@ export function AssistantPanel() {
   async function onClearKey() {
     await clearKey();
     setHasKey(false);
+  }
+
+  async function saveGithubToken() {
+    const result = await githubSetToken(ghTokenDraft);
+    if (!result.ok) {
+      setError(result.error ?? "Could not save GitHub token.");
+      return;
+    }
+    setGhTokenDraft("");
+    setHasGhToken(true);
+    setError(result.repoAccess === false ? result.error ?? null : null);
+    await refreshGithub();
+  }
+
+  async function onClearGithubToken() {
+    await githubClearToken();
+    setHasGhToken(false);
+    await refreshGithub();
+  }
+
+  async function onSetMode(mode: GithubFileMode) {
+    const result = await githubSetMode(mode);
+    if (result.ok) setGhMode(result.mode ?? mode);
+  }
+
+  async function onSetLimit(limit: NewIssueLimit) {
+    const result = await githubSetLimit(limit);
+    if (result.ok) {
+      setGhToday((t) => ({ ...t, limit: result.limit ?? null }));
+      await refreshGithub();
+    } else {
+      setError(result.error ?? "Could not save limit.");
+    }
+  }
+
+  async function onFlushQueue() {
+    const result = await githubFlushQueue();
+    setFileStatus(result.ok ? `Retried queue (${result.flushed ?? 0} filed).` : result.error ?? "Retry failed.");
+    await refreshGithub();
+  }
+
+  async function fileManualReport() {
+    const now = Date.now();
+    const frames = currentFrames();
+    const fingerprint = computeFingerprint("other", reportNote || report.title);
+    const built = buildReport({
+      appVersion: appVersion(),
+      platform: appPlatform(),
+      dmeIdent: snapshot.dmeIdent,
+      connection: snapshot.connection,
+      logExcerpt: frames.join("\n"),
+      error: snapshot.lastErrors.slice(-1)[0] ?? null,
+      flags,
+      userNote: reportNote,
+      knowledgeEntries,
+      fingerprint,
+      initiatedBy: "user",
+      category: "other",
+      severity: "medium",
+    });
+    const draft: IssueDraft = {
+      title: built.title,
+      summary: reportNote.slice(0, 4000) || built.title,
+      severity: "medium",
+      category: "other",
+      fingerprint,
+      body: built.body,
+      initiatedBy: "user",
+      source: "manual",
+      occurrenceCount: 1,
+      firstSeen: now,
+      lastSeen: now,
+      frames,
+      attachFullCapture,
+      fullCapture: attachFullCapture
+        ? snapshot.lines.map((l) => `[${l.source}] ${l.text}`).join("\n")
+        : undefined,
+    };
+    await submitDraft(draft);
   }
 
   async function previewRemoteUpdates() {
@@ -290,7 +698,7 @@ export function AssistantPanel() {
           <h2 className="font-medium">Assistant</h2>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {(["chat", "knowledge", "settings", "report"] as const).map((id) => (
+          {(["chat", "knowledge", "settings", "report", "history"] as const).map((id) => (
             <button
               key={id}
               type="button"
@@ -300,7 +708,7 @@ export function AssistantPanel() {
               )}
               onClick={() => setSection(id)}
             >
-              {id === "report" ? "Send to developer" : id}
+              {id === "report" ? "Send to developer" : id === "history" ? "Issue history" : id}
             </button>
           ))}
         </div>
@@ -312,7 +720,9 @@ export function AssistantPanel() {
             <div className="min-h-72 rounded-lg border border-line bg-surface p-4">
               <div className="flex max-h-96 flex-col gap-3 overflow-y-auto">
                 {messages.length === 0 ? (
-                  <p className="text-sm text-muted">Ask about connection failures or live data. Context from Cable / Logger is attached automatically.</p>
+                  <p className="text-sm text-muted">
+                    Ask about connection failures or live data. Context from Cable / Logger is attached automatically.
+                  </p>
                 ) : (
                   messages.map((msg, index) => (
                     <div
@@ -322,7 +732,9 @@ export function AssistantPanel() {
                         msg.role === "user" ? "bg-bg border border-line" : "bg-lamp-dim border border-lamp/30",
                       )}
                     >
-                      <p className="mb-1 text-xs uppercase tracking-wide text-muted">{msg.role === "user" ? "You" : "Assistant"}</p>
+                      <p className="mb-1 text-xs uppercase tracking-wide text-muted">
+                        {msg.role === "user" ? "You" : "Assistant"}
+                      </p>
                       {msg.content}
                     </div>
                   ))
@@ -359,7 +771,11 @@ export function AssistantPanel() {
                   className="h-11 min-w-0 flex-1 rounded-md border border-line bg-bg px-3 text-sm"
                   disabled={busy}
                 />
-                <button type="submit" disabled={busy || !input.trim()} className="h-11 rounded-md bg-lamp px-4 text-sm font-medium text-bg disabled:opacity-50">
+                <button
+                  type="submit"
+                  disabled={busy || !input.trim()}
+                  className="h-11 rounded-md bg-lamp px-4 text-sm font-medium text-bg disabled:opacity-50"
+                >
                   {busy ? "…" : "Ask"}
                 </button>
               </form>
@@ -407,7 +823,9 @@ export function AssistantPanel() {
       {section === "knowledge" ? (
         <div className="rounded-lg border border-line bg-surface p-4">
           <h3 className="font-medium">Knowledge · {carKey}</h3>
-          <p className="mt-1 text-sm text-muted">Baselines, known errors, and corrections for this car (plus shared developer fixes).</p>
+          <p className="mt-1 text-sm text-muted">
+            Baselines, known errors, and corrections for this car (plus shared developer fixes).
+          </p>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
@@ -610,13 +1028,112 @@ export function AssistantPanel() {
               className="mt-1 h-11 rounded-md border border-line bg-bg px-3 text-sm text-fg"
             />
           </label>
+
+          <h4 className="mt-8 font-medium">GitHub issue filing</h4>
+          {!desktop ? (
+            <p className="mt-2 text-sm text-muted">Direct filing is available in the desktop app. The web build keeps the prefilled-issue URL fallback.</p>
+          ) : (
+            <>
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <label className="flex min-w-56 flex-1 flex-col text-xs text-muted">
+                  GitHub personal access token
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={ghTokenDraft}
+                    onChange={(e) => setGhTokenDraft(e.target.value)}
+                    placeholder={hasGhToken ? "•••••••• (saved)" : "ghp_… or github_pat_…"}
+                    className="mt-1 h-11 rounded-md border border-line bg-bg px-3 text-sm text-fg"
+                  />
+                </label>
+                <button type="button" className="h-11 rounded-md bg-lamp px-3 text-sm text-bg" onClick={() => void saveGithubToken()}>
+                  Save
+                </button>
+                <button type="button" className="h-11 rounded-md border border-line px-3 text-sm" onClick={() => void onClearGithubToken()}>
+                  Clear
+                </button>
+              </div>
+              <p className="mt-2 text-sm text-muted">
+                {hasGhToken
+                  ? `Token saved (encrypted with Windows safeStorage)${ghEncryption ? "" : " — encryption unavailable"}`
+                  : "No token"}
+                {` · today ${ghToday.filed}/${ghToday.limit == null ? "∞" : ghToday.limit} · queued: ${ghQueued}`}
+              </p>
+              {ghPause ? (
+                <p className="mt-2 text-sm text-danger">
+                  Filing paused ({ghPause.status}) until {new Date(ghPause.resumeAt).toLocaleTimeString()}.
+                </p>
+              ) : null}
+              <p className="mt-2 text-xs text-muted">
+                GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token →
+                Resource owner: the repo owner → Repository access: Only select repositories → msv80-windows-flasher →
+                Permissions: Issues = Read and write (nothing else; Metadata read is automatic) → set an expiry.
+              </p>
+              {ghQueued > 0 ? (
+                <button type="button" className="mt-2 h-10 rounded-md border border-line px-3 text-sm" onClick={() => void onFlushQueue()}>
+                  Retry now
+                </button>
+              ) : null}
+
+              <label className="mt-4 flex max-w-xs flex-col text-xs text-muted">
+                New issues per rolling 24h
+                <select
+                  className="mt-1 h-11 rounded-md border border-line bg-bg px-3 text-sm text-fg"
+                  value={ghToday.limit == null ? "unlimited" : String(ghToday.limit)}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    void onSetLimit(v === "unlimited" ? null : (Number(v) as NewIssueLimit));
+                  }}
+                >
+                  {NEW_ISSUE_LIMIT_OPTIONS.map((opt) => (
+                    <option key={String(opt.value)} value={opt.value == null ? "unlimited" : String(opt.value)}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="mt-2 text-xs text-muted">
+                Repeats are grouped into one issue and added as a comment at most every 10 minutes. A separate safety ceiling
+                pauses all GitHub calls if more than 30 API requests occur in 60 seconds (even when Unlimited).
+              </p>
+            </>
+          )}
+
+          <fieldset className="mt-4">
+            <legend className="text-sm font-medium">Filing mode</legend>
+            <div className="mt-2 flex flex-col gap-2 text-sm">
+              {(
+                [
+                  ["off", "Off"],
+                  ["ask", "Ask me each time"],
+                  ["auto", "Automatic"],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="github-mode"
+                    checked={ghMode === value}
+                    onChange={() => void onSetMode(value)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted">
+              Automatic files PUBLIC issues on mastdest-max/msv80-windows-flasher (the repo is public: reports contain logs and
+              ECU identification, redacted of keys/paths/VIN). Repeats become comments (batched every 10 minutes).
+            </p>
+          </fieldset>
         </div>
       ) : null}
 
       {section === "report" ? (
         <div className="rounded-lg border border-line bg-surface p-4">
           <h3 className="font-medium">Send to developer</h3>
-          <p className="mt-1 text-sm text-muted">Opens a prefilled GitHub issue. Nothing is sent automatically — you review and submit.</p>
+          <p className="mt-1 text-sm text-muted">
+            Opens a prefilled GitHub issue, or files directly when a desktop token is saved. Review the body before submitting.
+          </p>
           <label className="mt-3 flex flex-col text-xs text-muted">
             Note
             <textarea
@@ -627,18 +1144,137 @@ export function AssistantPanel() {
               placeholder="What went wrong?"
             />
           </label>
-          <pre className="mt-3 max-h-72 overflow-auto rounded-md border border-line bg-bg p-3 text-xs whitespace-pre-wrap">{report.body}</pre>
-          <button
-            type="button"
-            className="mt-3 h-11 rounded-md bg-lamp px-4 text-sm font-medium text-bg"
-            onClick={() => void openReportUrl(issueUrl(report))}
-          >
-            Open GitHub issue
-          </button>
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={attachFullCapture}
+              onChange={(e) => setAttachFullCapture(e.target.checked)}
+            />
+            Attach full capture (gzip+base64 comments; auto mode only when ≤3 parts)
+          </label>
+          <pre className="mt-3 max-h-72 overflow-auto rounded-md border border-line bg-bg p-3 text-xs whitespace-pre-wrap">
+            {issueDraft ? issueDraft.body : report.body}
+          </pre>
+
+          {issueDraft ? (
+            <div className="mt-3 rounded-md border border-lamp/40 bg-lamp-dim p-3 text-sm">
+              <p className="font-medium">Drafted issue</p>
+              <p className="mt-1">
+                <span className="text-muted">Title:</span> {issueDraft.title}
+              </p>
+              <p>
+                <span className="text-muted">Severity / category:</span> {issueDraft.severity} · {issueDraft.category}
+              </p>
+              <p className="mt-1 whitespace-pre-wrap">{issueDraft.summary}</p>
+              <p className="mt-2 text-xs text-muted">Edit the note above and File again, or discard.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="h-10 rounded-md bg-lamp px-3 text-sm text-bg"
+                  onClick={() =>
+                    void submitDraft({
+                      ...issueDraft,
+                      summary: reportNote.trim() ? reportNote.slice(0, 4000) : issueDraft.summary,
+                      body: buildReport({
+                        appVersion: appVersion(),
+                        platform: appPlatform(),
+                        dmeIdent: snapshot.dmeIdent,
+                        connection: snapshot.connection,
+                        logExcerpt: snapshot.lines
+                          .slice(-80)
+                          .map((l) => `[${l.source}] ${l.text}`)
+                          .join("\n"),
+                        error: snapshot.lastErrors.slice(-1)[0] ?? null,
+                        flags,
+                        userNote: reportNote.trim() || issueDraft.summary,
+                        knowledgeEntries,
+                        fingerprint: issueDraft.fingerprint,
+                        initiatedBy: issueDraft.initiatedBy,
+                        category: issueDraft.category,
+                        severity: issueDraft.severity,
+                      }).body,
+                    })
+                  }
+                >
+                  File
+                </button>
+                <button type="button" className="h-10 rounded-md border border-line px-3 text-sm" onClick={() => setIssueDraft(null)}>
+                  Discard
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="h-11 rounded-md bg-lamp px-4 text-sm font-medium text-bg"
+              onClick={() => void fileManualReport()}
+            >
+              File to GitHub
+            </button>
+            <button
+              type="button"
+              className="h-11 rounded-md border border-line px-4 text-sm font-medium"
+              onClick={() => void openReportUrl(issueUrl(report))}
+            >
+              Open prefilled issue
+            </button>
+          </div>
+          {fileStatus ? <p className="mt-2 text-sm text-muted">{fileStatus}</p> : null}
+        </div>
+      ) : null}
+
+      {section === "history" ? (
+        <div className="rounded-lg border border-line bg-surface p-4">
+          <h3 className="font-medium">Issue history</h3>
+          {!desktop ? (
+            <p className="mt-2 text-sm text-muted">Issue history is stored in the desktop app.</p>
+          ) : history.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">No filed issues yet.</p>
+          ) : (
+            <ul className="mt-3 flex flex-col gap-2 text-sm">
+              {history
+                .slice()
+                .reverse()
+                .map((entry, i) => (
+                  <li key={`${entry.at}-${i}`} className="rounded-md border border-line bg-bg px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-muted">{new Date(entry.at).toLocaleString()}</span>
+                      <StatusBadge status={entry.status} />
+                      {entry.category ? <span className="text-xs text-muted">{entry.category}</span> : null}
+                    </div>
+                    <p className="mt-1 font-medium">{entry.title}</p>
+                    {entry.occurrenceCount != null && entry.occurrenceCount > 1 ? (
+                      <p className="mt-1 text-xs text-muted">{entry.occurrenceCount} occurrences aggregated</p>
+                    ) : null}
+                    {entry.url ? (
+                      <button
+                        type="button"
+                        className="mt-1 text-xs text-lamp underline"
+                        onClick={() => void openReportUrl(entry.url!)}
+                      >
+                        {entry.number ? `#${entry.number}` : "Open issue"}
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+            </ul>
+          )}
         </div>
       ) : null}
     </div>
   );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const tone =
+    status === "created" || status === "commented" || status === "batched"
+      ? "border-lamp/40 bg-lamp-dim"
+      : status === "queued" || status === "rate-limited" || status === "paused-safety"
+        ? "border-line bg-bg"
+        : "border-danger/40 text-danger";
+  return <span className={cx("rounded px-1.5 py-0.5 text-xs uppercase", tone)}>{status}</span>;
 }
 
 function ContextPreview({ snapshot, flags }: { snapshot: DiagnosticsSnapshot; flags: PlausibilityFlag[] }) {
@@ -651,7 +1287,9 @@ function ContextPreview({ snapshot, flags }: { snapshot: DiagnosticsSnapshot; fl
       <p className="mt-1">
         DME: {snapshot.dmeIdent?.program ?? "—"} / {snapshot.dmeIdent?.family ?? "—"}
       </p>
-      <p className="mt-1">Channels: {snapshot.channels.filter((c) => c.value != null).length} · Flags: {flags.length}</p>
+      <p className="mt-1">
+        Channels: {snapshot.channels.filter((c) => c.value != null).length} · Flags: {flags.length}
+      </p>
       <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-muted">
         {lines.map((l) => `[${l.source}] ${l.text}`).join("\n") || "(no log lines yet)"}
       </pre>
