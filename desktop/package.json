@@ -1,10 +1,15 @@
 {
   "name": "msv-bench",
   "productName": "MSV Bench",
-  "version": "1.0.0",
+  "description": "BMW MSV80/N52 bench app for Windows — cable, logger, flash, bus, coding.",
+  "author": "MSV Bench",
+  "version": "1.1.0",
   "private": true,
   "main": "electron-main.mjs",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win zip --x64"
@@ -12,6 +17,7 @@
   "build": {
     "appId": "com.mastdest.msvbench",
     "productName": "MSV Bench",
+    "asar": true,
     "directories": {
       "output": "release"
     },
@@ -19,15 +25,22 @@
       "electron-main.mjs",
       "preload.cjs",
       "repository-store.mjs",
+      "ws-frames.mjs",
       "dist/**/*"
     ],
     "win": {
-      "target": ["zip"],
+      "target": [
+        {
+          "target": "zip",
+          "arch": ["x64"]
+        }
+      ],
       "signAndEditExecutable": false
-    }
+    },
+    "artifactName": "MSV-Bench-${version}-win-x64.${ext}"
   },
   "devDependencies": {
-    "electron": "^35.7.5",
+    "electron": "35.7.5",
     "electron-builder": "^25.1.8"
   }
 }
