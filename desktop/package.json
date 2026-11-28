@@ -26,6 +26,8 @@
       "preload.cjs",
       "repository-store.mjs",
       "ws-frames.mjs",
+      "xhp-bridge.mjs",
+      "static-path.mjs",
       "dist/**/*"
     ],
     "win": {

@@ -93,4 +93,19 @@ describe("ws-frames", () => {
     assert.equal(ctrl.control.length, 3);
     assert.equal(ctrl.messages.length, 0);
   });
+
+  it("rejects non-zero RSV bits and unknown/reserved opcodes", () => {
+    const rsv = Buffer.from([0x91, 0x80, 1, 2, 3, 4]); // text opcode with RSV1
+    assert.equal(parseWsFrames(rsv).error, "RSV bits must be clear");
+
+    // Build masked opcode-3 frame explicitly:
+    const op3 = Buffer.from([0x83, 0x80, 1, 2, 3, 4]);
+    assert.equal(parseWsFrames(op3).error, "unknown opcode");
+
+    const reservedCtrl = Buffer.from([0x8b, 0x80, 1, 2, 3, 4]); // opcode 0xB
+    assert.equal(parseWsFrames(reservedCtrl).error, "unknown opcode");
+
+    const assembled = assembleWsMessages([{ opcode: 0x3, fin: true, payload: Buffer.alloc(0) }], emptyAssembleState());
+    assert.equal(assembled.error, "unknown opcode");
+  });
 });
