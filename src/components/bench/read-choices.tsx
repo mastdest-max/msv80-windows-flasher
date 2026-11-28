@@ -25,6 +25,7 @@ import { openBinSecurity, rsaDeleteUrl, RSA_PROGRAM } from "@/lib/msv/security-a
 import { useSession } from "@/lib/msv/session";
 import type { XdfScalar } from "@/lib/msv/xdf";
 import { toIntelHex } from "@/lib/msv/parse";
+import { publishJob } from "@/lib/msv/diagnostics";
 
 const JOBS: { id: ReadJob; label: string; detail: string }[] = [
   { id: "programs", label: "Programs", detail: "0049 id only. No maps." },
@@ -175,6 +176,11 @@ export function ReadChoices({
         setFile({ name, bytes: download, kind });
         onCapture(name.endsWith(".0da") ? name.replace(/\.0da$/, ".bin") : name, taken.slice());
         setProgress({ done: got, total: size });
+        try {
+          publishJob({ kind: "read", phase: kind, progress: got, total: size, lastMessage: kind, error: null });
+        } catch {
+          /* ignore */
+        }
       }
     }
     setProgress({ done: got, total: size });
@@ -191,6 +197,11 @@ export function ReadChoices({
     setFile({ name, bytes: download, kind });
     setNote(kind);
     onCapture(name.endsWith(".0da") ? name.replace(/\.0da$/, ".bin") : name, taken.slice());
+    try {
+      publishJob({ kind: "read", phase: kind, progress: got, total: size, lastMessage: kind, error: null });
+    } catch {
+      /* ignore */
+    }
   }
 
   async function run() {
@@ -202,6 +213,7 @@ export function ReadChoices({
     setFile(null);
     setProgress(null);
     try {
+      publishJob({ kind: "read", phase: "starting", progress: 0, total: null, lastMessage: null, error: null });
       if (job === "programs") await readPrograms();
       else if (job === "scalars") await readScalars();
       else {
@@ -220,7 +232,13 @@ export function ReadChoices({
         else await readImage(0, FULL_SIZE, "DME_full.bin");
       }
     } catch (err) {
-      setNote(err instanceof Error ? err.message : "The read stopped.");
+      const message = err instanceof Error ? err.message : "The read stopped.";
+      setNote(message);
+      try {
+        publishJob({ kind: "read", error: message, lastMessage: message });
+      } catch {
+        /* ignore */
+      }
     } finally {
       setBusy(false);
     }

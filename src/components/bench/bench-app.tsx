@@ -9,6 +9,7 @@ import { Procedure } from "@/components/bench/procedure";
 import { CablePanel } from "@/components/bench/cable-panel";
 import { LoggerPanel } from "@/components/bench/logger-panel";
 import { ReadChoices } from "@/components/bench/read-choices";
+import { AssistantPanel } from "@/components/bench/assistant-panel";
 import { formatAddress, formatBytes, findQuery, downloadBytes } from "@/lib/msv/format";
 import {
   imageFromBinary,
@@ -24,7 +25,7 @@ import { compareXdf } from "@/lib/msv/xdf";
 import { explainIdent } from "@/lib/msv/identify";
 import type { Report } from "@/lib/msv/analyze";
 
-type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "tests" | "repo" | "flash";
+type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "tests" | "repo" | "flash" | "assistant";
 type Focus = { address: number; length: number };
 
 const KIND: Record<Report["readClass"], string> = {
@@ -135,6 +136,9 @@ export function BenchApp() {
             <TabButton id="log" current={tab} locked={locked} onSelect={setTab}>
               Logger
             </TabButton>
+            <TabButton id="assistant" current={tab} locked={locked} onSelect={setTab}>
+              Assistant
+            </TabButton>
             <GroupSelect
               label="Car"
               tabs={[
@@ -179,6 +183,8 @@ export function BenchApp() {
           <RepositoryPanel />
         ) : tab === "log" ? (
           <LoggerPanel />
+        ) : tab === "assistant" ? (
+          <AssistantPanel />
         ) : tab === "cable" ? (
           <div className="flex flex-col gap-4">
             <ReadChoices
