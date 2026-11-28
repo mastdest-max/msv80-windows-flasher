@@ -1,4 +1,10 @@
 import type { SerialPortLike } from "@/lib/msv/serial-session";
+import { WRITE_TIMEOUT_MS } from "@/lib/msv/serial-io";
+import {
+  planDesktopBridgeAccess,
+  resolveDesktopBridgeOpen,
+  type XhpBridgeStatus,
+} from "@/lib/msv/xhp-status";
 
 /** xHP's own app opens this address with a raw socket. A normal Chrome tab cannot. */
 export const XHP_HOST = "192.168.4.1";
@@ -11,13 +17,19 @@ type MsvDesktopApi = {
   xhp?: boolean;
   version?: string;
   platform?: string;
-  xhpBridgeStatus?: () => Promise<{ listening: boolean; error?: string }>;
+  xhpBridgeStatus?: () => Promise<XhpBridgeStatus>;
 };
 
 const BRIDGE = "ws://127.0.0.1:8770";
-const BLOCKED =
-  "This window cannot open the adapter port by itself. On the website, run python3 xhp-bridge.py, join the adapter Wi-Fi, then press Connect again.";
 const WRITE_BACKPRESSURE = 64 * 1024;
+
+function blockedMessage(): string {
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "<this page's origin>";
+  return `This window cannot open the adapter port by itself. On the website, run python3 xhp-bridge.py --allow-origin ${origin}, join the adapter Wi-Fi, then press Connect again.`;
+}
 
 export function desktopXhp(): boolean {
   return typeof window !== "undefined" && Boolean((window as Window & { msvDesktop?: MsvDesktopApi }).msvDesktop?.xhp);
@@ -67,7 +79,7 @@ function waitBufferedAmount(socket: WebSocket, limit: number): Promise<void> {
         resolve();
         return;
       }
-      if (Date.now() - started > 15000) {
+      if (Date.now() - started > WRITE_TIMEOUT_MS) {
         reject(new Error("The adapter socket write buffer stayed full."));
         return;
       }
@@ -173,14 +185,29 @@ function streamsFromWebSocket(socket: WebSocket): TcpOpened & { close: () => Pro
   };
 }
 
-async function assertDesktopBridge(): Promise<void> {
-  if (!desktopXhp()) return;
+/**
+ * On desktop: always try openBridge even when bridgeStatus.listening is false
+ * (EADDRINUSE means an external python bridge may own 8770). Only surface the
+ * status error if openBridge itself fails.
+ */
+async function openDesktopBridge(): Promise<TcpOpened & { close: () => Promise<void> }> {
   const statusFn = desktopApi()?.xhpBridgeStatus;
-  if (typeof statusFn !== "function") return;
-  const status = await statusFn();
-  if (status.listening) return;
-  const reason = status.error?.trim() || "port 8770 is not listening";
-  throw new Error(`The xHP bridge is not ready (${reason}).`);
+  const status: XhpBridgeStatus =
+    typeof statusFn === "function" ? await statusFn() : { listening: true };
+  // Always attempt open even when not listening (external bridge may own 8770).
+  planDesktopBridgeAccess(status);
+  try {
+    const opened = await openBridge();
+    resolveDesktopBridgeOpen(status, true);
+    return opened;
+  } catch (err) {
+    const resolved = resolveDesktopBridgeOpen(status, false);
+    // Only rewrite to the status-based message when the in-process bridge is not listening
+    // (EADDRINUSE/external or bind failure). If it is listening, keep the openBridge error
+    // so the caller can fall through to direct TCP when appropriate.
+    if (!status.listening && !resolved.ok) throw new Error(resolved.message);
+    throw err instanceof Error ? err : new Error(blockedMessage());
+  }
 }
 
 function openBridge(): Promise<TcpOpened & { close: () => Promise<void> }> {
@@ -189,17 +216,17 @@ function openBridge(): Promise<TcpOpened & { close: () => Promise<void> }> {
     try {
       socket = new WebSocket(BRIDGE);
     } catch (err) {
-      reject(err instanceof Error ? err : new Error(BLOCKED));
+      reject(err instanceof Error ? err : new Error(blockedMessage()));
       return;
     }
     socket.binaryType = "arraybuffer";
     const timer = setTimeout(() => {
       socket.close();
-      reject(new Error(BLOCKED));
+      reject(new Error(blockedMessage()));
     }, desktopXhp() ? 20000 : 2500);
     const fail = () => {
       clearTimeout(timer);
-      reject(new Error(BLOCKED));
+      reject(new Error(blockedMessage()));
     };
     socket.onerror = fail;
     socket.onclose = fail;
@@ -223,8 +250,8 @@ function openBridge(): Promise<TcpOpened & { close: () => Promise<void> }> {
 
 async function openTcp(host: string, port: number): Promise<TcpOpened & { close: () => Promise<void> }> {
   const factories = tcpConstructors();
-  if (factories.length === 0) throw new Error(BLOCKED);
-  let last = BLOCKED;
+  if (factories.length === 0) throw new Error(blockedMessage());
+  let last = blockedMessage();
   for (const make of factories) {
     try {
       const socket = make(host, port);
@@ -257,8 +284,7 @@ export function xhpWifiPort(log: (line: string) => void): SerialPortLike {
     async open() {
       log(desktopXhp() ? "Opening the xHP adapter from this Windows app." : "Opening the adapter through the local bridge.");
       try {
-        await assertDesktopBridge();
-        const opened = await openBridge();
+        const opened = desktopXhp() ? await openDesktopBridge() : await openBridge();
         readable = opened.readable;
         writable = opened.writable;
         closer = opened.close;
@@ -285,7 +311,7 @@ export function xhpWifiPort(log: (line: string) => void): SerialPortLike {
           }
         }
       }
-      throw new Error(BLOCKED);
+      throw new Error(blockedMessage());
     },
     async close() {
       await closer?.();
