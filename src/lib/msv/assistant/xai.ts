@@ -1,20 +1,79 @@
 import type { ChatMessage } from "./prompt.ts";
+import { ASSISTANT_TOOLS, extractToolCalls, type ToolCall } from "./tools.ts";
 
 export const DEFAULT_MODEL = "grok-4.7";
 export const XAI_CHAT_URL = "https://api.x.ai/v1/chat/completions";
 const TIMEOUT_MS = 60_000;
 
-export type XaiChatResult = { content: string } | { error: string };
+export type XaiChatResult =
+  | { content: string; toolCalls?: ToolCall[] }
+  | { error: string };
+
+export type GithubFileMode = "off" | "ask" | "auto";
+
+export type NewIssueLimit = 10 | 25 | 50 | 100 | 250 | null;
+
+export type GithubStatus = {
+  hasToken: boolean;
+  encryptionAvailable: boolean;
+  mode?: GithubFileMode;
+  /** limit is null when Unlimited */
+  today?: { filed: number; limit: number | null };
+  queued?: number;
+  repo?: string;
+  pause?: { status: string; resumeAt: number } | null;
+};
+
+export type FileIssueResult = {
+  ok: boolean;
+  status:
+    | "created"
+    | "commented"
+    | "batched"
+    | "queued"
+    | "rate-limited"
+    | "paused-safety"
+    | "duplicate-cooldown"
+    | "error";
+  number?: number;
+  url?: string;
+  error?: string;
+  occurrenceCount?: number;
+  resumeAt?: number;
+};
+
+export type IssueHistoryEntry = {
+  at: number;
+  title: string;
+  status: string;
+  number?: number;
+  url?: string;
+  category?: string;
+  initiatedBy?: string;
+  occurrenceCount?: number;
+};
 
 export type AssistantDesktopApi = {
   keyStatus: () => Promise<{ hasKey: boolean; encryptionAvailable: boolean }>;
   keySet: (key: string) => Promise<{ ok: boolean; error?: string }>;
   keyClear: () => Promise<{ ok: boolean }>;
-  chat: (args: { model: string; messages: ChatMessage[] }) => Promise<XaiChatResult>;
+  chat: (args: {
+    model: string;
+    messages: ChatMessage[];
+    tools?: unknown;
+  }) => Promise<XaiChatResult>;
   knowledgeLoad: () => Promise<{ ok: boolean; json?: string; error?: string }>;
   knowledgeSave: (json: string) => Promise<{ ok: boolean; error?: string }>;
   openExternal: (url: string) => Promise<{ ok: boolean; error?: string }>;
   fetchUpdates: () => Promise<{ ok: boolean; json?: unknown; error?: string }>;
+  githubStatus: () => Promise<GithubStatus>;
+  githubSetToken: (token: string) => Promise<{ ok: boolean; repoAccess?: boolean; error?: string }>;
+  githubClearToken: () => Promise<{ ok: boolean }>;
+  fileIssue: (input: Record<string, unknown>) => Promise<FileIssueResult>;
+  githubHistory: () => Promise<IssueHistoryEntry[]>;
+  githubFlushQueue: () => Promise<{ ok: boolean; flushed?: number; error?: string }>;
+  githubSetMode: (mode: GithubFileMode) => Promise<{ ok: boolean; mode?: GithubFileMode; error?: string }>;
+  githubSetLimit: (limit: NewIssueLimit) => Promise<{ ok: boolean; limit?: NewIssueLimit; error?: string }>;
 };
 
 type DesktopBridge = {
@@ -46,6 +105,7 @@ export function appPlatform(): string {
 
 const WEB_KEY_STORAGE = "msv-assistant-xai-key";
 const WEB_MODEL_STORAGE = "msv-assistant-model";
+const WEB_GITHUB_MODE = "msv-assistant-github-mode";
 
 export function loadWebKey(): string {
   try {
@@ -73,6 +133,20 @@ export function loadModelName(): string {
 
 export function saveModelName(model: string): void {
   localStorage.setItem(WEB_MODEL_STORAGE, model.trim() || DEFAULT_MODEL);
+}
+
+export function loadWebGithubMode(): GithubFileMode {
+  try {
+    const v = localStorage.getItem(WEB_GITHUB_MODE);
+    if (v === "off" || v === "ask" || v === "auto") return v;
+  } catch {
+    /* ignore */
+  }
+  return "ask";
+}
+
+export function saveWebGithubMode(mode: GithubFileMode): void {
+  localStorage.setItem(WEB_GITHUB_MODE, mode);
 }
 
 export async function keyStatus(): Promise<{ hasKey: boolean; encryptionAvailable: boolean; desktop: boolean }> {
@@ -106,11 +180,17 @@ export async function chatCompletion(args: {
   model: string;
   messages: ChatMessage[];
   signal?: AbortSignal;
+  tools?: boolean;
 }): Promise<XaiChatResult> {
+  const tools = args.tools === false ? undefined : ASSISTANT_TOOLS;
   const desk = desktopAssistant();
   if (desk) {
     try {
-      return await desk.chat({ model: args.model || DEFAULT_MODEL, messages: args.messages });
+      return await desk.chat({
+        model: args.model || DEFAULT_MODEL,
+        messages: args.messages,
+        tools,
+      });
     } catch (err) {
       return { error: err instanceof Error ? err.message : "Desktop chat failed." };
     }
@@ -122,6 +202,7 @@ export async function chatCompletion(args: {
     model: args.model || DEFAULT_MODEL,
     messages: args.messages,
     signal: args.signal,
+    tools,
   });
 }
 
@@ -131,23 +212,29 @@ export async function fetchChat(opts: {
   model: string;
   messages: ChatMessage[];
   signal?: AbortSignal;
+  tools?: unknown;
 }): Promise<XaiChatResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const onAbort = () => controller.abort();
   opts.signal?.addEventListener("abort", onAbort);
   try {
+    const body: Record<string, unknown> = {
+      model: opts.model,
+      temperature: 0.2,
+      messages: opts.messages,
+    };
+    if (opts.tools) {
+      body.tools = opts.tools;
+      body.tool_choice = "auto";
+    }
     const response = await fetch(XAI_CHAT_URL, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${opts.apiKey}`,
       },
-      body: JSON.stringify({
-        model: opts.model,
-        temperature: 0.2,
-        messages: opts.messages,
-      }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
     if (response.status === 401) return { error: "xAI rejected the API key (401)." };
@@ -157,11 +244,23 @@ export async function fetchChat(opts: {
       return { error: `xAI HTTP ${response.status}${text ? `: ${text.slice(0, 200)}` : ""}` };
     }
     const data = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{
+        message?: {
+          content?: string | null;
+          tool_calls?: Array<{
+            id?: string;
+            type?: string;
+            function?: { name?: string; arguments?: string };
+          }>;
+        };
+      }>;
     };
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) return { error: "xAI returned an empty reply." };
-    return { content };
+    const message = data.choices?.[0]?.message;
+    if (!message) return { error: "xAI returned an empty reply." };
+    const toolCalls = extractToolCalls(message);
+    const content = message.content ? String(message.content) : "";
+    if (!content && toolCalls.length === 0) return { error: "xAI returned an empty reply." };
+    return { content, toolCalls: toolCalls.length ? toolCalls : undefined };
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
       return { error: opts.signal?.aborted ? "Request cancelled." : "xAI request timed out after 60s." };
@@ -198,4 +297,78 @@ export async function fetchDeveloperUpdates(): Promise<{ ok: boolean; json?: unk
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Could not fetch updates." };
   }
+}
+
+export async function githubStatus(): Promise<GithubStatus & { desktop: boolean }> {
+  const desk = desktopAssistant();
+  if (desk?.githubStatus) {
+    const status = await desk.githubStatus();
+    return { ...status, desktop: true };
+  }
+  return {
+    hasToken: false,
+    encryptionAvailable: false,
+    mode: loadWebGithubMode(),
+    today: { filed: 0, limit: 50 },
+    queued: 0,
+    repo: "mastdest-max/msv80-windows-flasher",
+    desktop: false,
+    pause: null,
+  };
+}
+
+export async function githubSetToken(token: string): Promise<{ ok: boolean; repoAccess?: boolean; error?: string }> {
+  const desk = desktopAssistant();
+  if (!desk?.githubSetToken) {
+    return { ok: false, error: "Direct filing is available in the desktop app." };
+  }
+  return desk.githubSetToken(token);
+}
+
+export async function githubClearToken(): Promise<{ ok: boolean }> {
+  const desk = desktopAssistant();
+  if (!desk?.githubClearToken) return { ok: false };
+  return desk.githubClearToken();
+}
+
+export async function fileIssue(input: Record<string, unknown>): Promise<FileIssueResult> {
+  const desk = desktopAssistant();
+  if (!desk?.fileIssue) {
+    return { ok: false, status: "error", error: "Direct filing is available in the desktop app." };
+  }
+  return desk.fileIssue(input);
+}
+
+export async function githubHistory(): Promise<IssueHistoryEntry[]> {
+  const desk = desktopAssistant();
+  if (!desk?.githubHistory) return [];
+  return desk.githubHistory();
+}
+
+export async function githubFlushQueue(): Promise<{ ok: boolean; flushed?: number; error?: string }> {
+  const desk = desktopAssistant();
+  if (!desk?.githubFlushQueue) return { ok: false, error: "Direct filing is available in the desktop app." };
+  return desk.githubFlushQueue();
+}
+
+export async function githubSetMode(mode: GithubFileMode): Promise<{ ok: boolean; mode?: GithubFileMode; error?: string }> {
+  const desk = desktopAssistant();
+  if (desk?.githubSetMode) return desk.githubSetMode(mode);
+  saveWebGithubMode(mode);
+  return { ok: true, mode };
+}
+
+export async function githubGetMode(): Promise<GithubFileMode> {
+  const status = await githubStatus();
+  return status.mode ?? "ask";
+}
+
+export async function githubSetLimit(
+  limit: NewIssueLimit,
+): Promise<{ ok: boolean; limit?: NewIssueLimit; error?: string }> {
+  const desk = desktopAssistant();
+  if (!desk?.githubSetLimit) {
+    return { ok: false, error: "Direct filing is available in the desktop app." };
+  }
+  return desk.githubSetLimit(limit);
 }
