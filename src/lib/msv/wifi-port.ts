@@ -1,10 +1,13 @@
 import type { SerialPortLike } from "@/lib/msv/serial-session";
 import { WRITE_TIMEOUT_MS } from "@/lib/msv/serial-io";
 import {
+  blockedMessageFor,
   planDesktopBridgeAccess,
   resolveDesktopBridgeOpen,
   type XhpBridgeStatus,
 } from "@/lib/msv/xhp-status";
+
+export { blockedMessageFor } from "@/lib/msv/xhp-status";
 
 /** xHP's own app opens this address with a raw socket. A normal Chrome tab cannot. */
 export const XHP_HOST = "192.168.4.1";
@@ -18,6 +21,7 @@ type MsvDesktopApi = {
   version?: string;
   platform?: string;
   xhpBridgeStatus?: () => Promise<XhpBridgeStatus>;
+  assistant?: unknown;
 };
 
 const BRIDGE = "ws://127.0.0.1:8770";
@@ -28,7 +32,7 @@ function blockedMessage(): string {
     typeof window !== "undefined" && window.location?.origin
       ? window.location.origin
       : "<this page's origin>";
-  return `This window cannot open the adapter port by itself. On the website, run python3 xhp-bridge.py --allow-origin ${origin}, join the adapter Wi-Fi, then press Connect again.`;
+  return blockedMessageFor({ desktop: desktopXhp(), origin });
 }
 
 export function desktopXhp(): boolean {
@@ -321,6 +325,7 @@ export function xhpWifiPort(log: (line: string) => void): SerialPortLike {
     },
     async setSignals() {},
     direct: true,
+    transport: "xhp",
     getInfo() {
       return {};
     },

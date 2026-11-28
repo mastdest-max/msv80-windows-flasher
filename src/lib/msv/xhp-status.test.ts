@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  blockedMessageFor,
   bridgeNotReadyReason,
   planDesktopBridgeAccess,
   resolveDesktopBridgeOpen,
@@ -40,5 +41,29 @@ describe("xhp-status desktop bridge decision", () => {
       assert.match(failed.message, /The xHP bridge is not ready \(xHP bridge failed to listen/);
     }
     assert.equal(bridgeNotReadyReason({ listening: false, external: true }), "another bridge owns the port but did not answer");
+  });
+});
+
+describe("blockedMessageFor", () => {
+  it("web build mentions python --allow-origin with the page origin", () => {
+    const message = blockedMessageFor({
+      desktop: false,
+      origin: "https://example.test",
+    });
+    assert.match(message, /python3 xhp-bridge\.py --allow-origin https:\/\/example\.test/);
+    assert.doesNotMatch(message, /127\.0\.0\.1:8770/);
+    assert.doesNotMatch(message, /built-in bridge/);
+  });
+
+  it("desktop build points at the built-in bridge with no python advice", () => {
+    const message = blockedMessageFor({
+      desktop: true,
+      origin: "https://example.test",
+    });
+    assert.match(message, /built-in bridge on 127\.0\.0\.1:8770/);
+    assert.match(message, /192\.168\.4\.1/);
+    assert.match(message, /close other MSV Bench windows/i);
+    assert.doesNotMatch(message, /python/i);
+    assert.doesNotMatch(message, /--allow-origin/);
   });
 });

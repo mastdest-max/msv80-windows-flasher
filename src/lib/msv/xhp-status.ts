@@ -1,5 +1,13 @@
 /** Pure helpers for desktop xHP bridge readiness (no DOM / WebSocket). */
 
+/** Pure helper: desktop vs web blocked-connect copy (no DOM). */
+export function blockedMessageFor(opts: { desktop: boolean; origin: string }): string {
+  if (opts.desktop) {
+    return "The built-in bridge on 127.0.0.1:8770 could not reach the adapter. Join the adapter Wi-Fi 192.168.4.1, keep the scanner plugged in, close other MSV Bench windows, then press Connect again.";
+  }
+  return `This window cannot open the adapter port by itself. On the website, run python3 xhp-bridge.py --allow-origin ${opts.origin}, join the adapter Wi-Fi, then press Connect again.`;
+}
+
 export type XhpBridgeStatus = {
   listening: boolean;
   error?: string;
