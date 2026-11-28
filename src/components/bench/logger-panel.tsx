@@ -5,6 +5,7 @@ import { CHANNELS, FAST_CHANNEL_IDS, latestOf, logToCsv, sampleLog, type Channel
 import { describeBlock, localPayload, words } from "@/lib/msv/chassis";
 import { ChassisPanel } from "@/components/bench/chassis-panel";
 import { useSession } from "@/lib/msv/session";
+import { publishChannels, publishError } from "@/lib/msv/diagnostics";
 
 const MAX_SAMPLES = 1200;
 
@@ -202,7 +203,13 @@ export function LoggerPanel() {
           if (nextLines.length > 0) lines = nextLines;
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Log stopped.");
+        const message = err instanceof Error ? err.message : "Log stopped.";
+        setError(message);
+        try {
+          publishError(message);
+        } catch {
+          /* ignore */
+        }
         break;
       }
       if (stopRef.current) break;
@@ -219,6 +226,21 @@ export function LoggerPanel() {
         painted = now;
         setWatch(lines);
         setLog({ source: "live", note: liveNote, samples: samples.slice() });
+        try {
+          const t = Date.now();
+          publishChannels(
+            CHANNELS.filter((ch) => values[ch.id] != null).map((ch) => ({
+              id: ch.id,
+              label: ch.name,
+              group: ch.group,
+              unit: ch.unit,
+              value: values[ch.id] ?? null,
+              t,
+            })),
+          );
+        } catch {
+          /* publishing must never throw */
+        }
       }
       if (misses >= 6) {
         setError(wantDme ? current.link.dmeRefusal() : "No reply from the selected modules. Ignition on, switch on D-CAN.");

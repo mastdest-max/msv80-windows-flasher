@@ -23,6 +23,7 @@ import {
   type AdapterStatus,
 } from "./kdcan";
 import { PortSession, WRITE_TIMEOUT_MS, WriteTimeoutError, writeWithTimeout } from "./serial-io";
+import { publishLogLine } from "./diagnostics";
 
 export type SerialPortLike = {
   open(options: {
@@ -38,6 +39,8 @@ export type SerialPortLike = {
   setSignals?(signals: { dataTerminalReady?: boolean; requestToSend?: boolean }): Promise<void>;
   /** Bytes go out at once. Wi-Fi bridge, not a USB lead that has to drop DTR. */
   direct?: boolean;
+  /** Explicit transport marker (xHP Wi-Fi ports set this even when opened via the bridge). */
+  transport?: "xhp" | "kdcan";
   getSignals?(): Promise<{
     dataCarrierDetect?: boolean;
     clearToSend?: boolean;
@@ -114,8 +117,20 @@ export class CableLink {
 
   constructor(port: SerialPortLike, log: CableLog) {
     this.port = port;
-    this.log = log;
-    this.session = new PortSession(port, log);
+    const wrappedLog: CableLog = (line: string) => {
+      try {
+        log(line);
+      } finally {
+        try {
+          const source = inferTransportSource(port);
+          publishLogLine(source, line);
+        } catch {
+          /* publishing must never throw into the cable path */
+        }
+      }
+    };
+    this.log = wrappedLog;
+    this.session = new PortSession(port, wrappedLog);
   }
 
   /** False after an unexpected disconnect or after close(). */
@@ -618,4 +633,14 @@ function decodeText(bytes: Uint8Array): string {
     text += value >= 0x20 && value < 0x7f ? String.fromCharCode(value) : ".";
   }
   return text;
+}
+
+function inferTransportSource(port: SerialPortLike): "kdcan" | "xhp" {
+  try {
+    if (port.transport === "xhp") return "xhp";
+    if (port.direct) return "xhp";
+  } catch {
+    /* ignore */
+  }
+  return "kdcan";
 }

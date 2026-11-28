@@ -6,6 +6,7 @@ import { CableLink, baudOrder, portName, serialAccess, serialApi, type LineState
 import { useSession } from "@/lib/msv/session";
 import { E89Panel } from "@/components/bench/e89-panel";
 import { desktopXhp, xhpWifiPort } from "@/lib/msv/wifi-port";
+import { publishConnection, publishDmeIdent, publishError, publishLogLine } from "@/lib/msv/diagnostics";
 
 type LogLine = { id: number; text: string };
 
@@ -39,6 +40,8 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
   const [api, setApi] = useState<SerialApi | null>(null);
   const [access, setAccess] = useState<"pending" | "ready" | "framed" | "browser" | "insecure">("pending");
   const [pageUrl, setPageUrl] = useState("");
+  const [pageOrigin, setPageOrigin] = useState("");
+  const [bridgeCopied, setBridgeCopied] = useState(false);
   const [saved, setSaved] = useState<SerialPortLike[]>([]);
   const [link, setLink] = useState<CableLink | null>(null);
   const [baud, setBaud] = useState(115200);
@@ -48,10 +51,12 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
   const [lines, setLines] = useState<LogLine[]>([]);
   const [status, setStatus] = useState<LiveStatus | null>(null);
   const nextId = useRef(1);
+  const bridgeCopiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setAccess(serialAccess());
     setPageUrl(window.location.href);
+    setPageOrigin(window.location.origin);
     const next = serialApi();
     setApi(next);
     if (!next?.getPorts) return;
@@ -59,12 +64,28 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
   }, []);
 
   useEffect(() => {
+    return () => {
+      if (bridgeCopiedTimer.current) clearTimeout(bridgeCopiedTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
     if (link) useSession.getState().updateCan(can500);
   }, [can500, link]);
 
-  function push(text: string) {
+  function appendLine(text: string) {
     const id = nextId.current++;
     setLines((current) => [...current, { id, text }].slice(-60));
+  }
+
+  /** Panel-originated lines (CableLink already publishes its own transport log). */
+  function push(text: string) {
+    appendLine(text);
+    try {
+      publishLogLine("app", text);
+    } catch {
+      /* publishing must never throw */
+    }
   }
 
   function openUsbWindow() {
@@ -74,6 +95,44 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
     }
   }
 
+  const bridgeCommand = pageOrigin
+    ? `py xhp-bridge.py --allow-origin ${pageOrigin}`
+    : "py xhp-bridge.py --allow-origin <origin>";
+
+  async function copyBridgeCommand() {
+    let wrote = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(bridgeCommand);
+        wrote = true;
+      }
+    } catch {
+      /* fall through to execCommand */
+    }
+    if (!wrote) {
+      try {
+        const area = document.createElement("textarea");
+        area.value = bridgeCommand;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.select();
+        wrote = document.execCommand("copy");
+        document.body.removeChild(area);
+      } catch {
+        wrote = false;
+      }
+    }
+    if (!wrote) {
+      setError("Could not copy the bridge command. Select it and copy manually.");
+      return;
+    }
+    setBridgeCopied(true);
+    if (bridgeCopiedTimer.current) clearTimeout(bridgeCopiedTimer.current);
+    bridgeCopiedTimer.current = setTimeout(() => setBridgeCopied(false), 2000);
+  }
+
   async function connect(style: "kdcan" | "elm", existing?: SerialPortLike) {
     if (!api) return;
     setBusy(true);
@@ -81,7 +140,7 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
     let next: CableLink | null = null;
     try {
       const port = existing ?? (await api.requestPort());
-      next = new CableLink(port, push);
+      next = new CableLink(port, appendLine);
       const order = style === "elm" ? baudOrder(38400) : baudOrder(baud);
       let probedKind: ProbeKind = "silent";
       let ignitionOn: boolean | null = null;
@@ -123,6 +182,11 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
       setBaud(rate);
       setLink(next);
       useSession.getState().attach(next, can500, portName(port));
+      try {
+        publishConnection({ linkPresent: true, lead: portName(port), can500, transport: "kdcan" });
+      } catch {
+        /* ignore */
+      }
       let program: string | null = null;
       let family: string | null = null;
       let raw: Uint8Array | null = null;
@@ -158,7 +222,7 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
             : "The ELM327 answered, but there is no readable identification. The raw reply is in the traffic list.";
       }
       note += await moduleSweep(next, push, setError);
-      setStatus({
+      const nextStatus = {
         ignitionOn,
         adapterType,
         adapterVersion,
@@ -170,7 +234,19 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
         answered: probedKind === "bmw" || probedKind === "elm",
         clamp,
         note,
-      });
+      };
+      setStatus(nextStatus);
+      try {
+        publishDmeIdent({
+          program,
+          family,
+          note,
+          voltage,
+          ignitionOn,
+        });
+      } catch {
+        /* ignore */
+      }
     } catch (err) {
       try {
         await next?.close();
@@ -181,12 +257,22 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
       if (/security|permissions policy|not allowed/i.test(message)) {
         setAccess("framed");
         setError("This window is not allowed to open USB. Use Open USB window, then connect there.");
+        try {
+          publishError("This window is not allowed to open USB. Use Open USB window, then connect there.");
+        } catch {
+          /* ignore */
+        }
       } else if (!/cancel|aborted|no port/i.test(message)) {
-        setError(
+        const shown =
           /already open|network|in use|busy|access denied|failed to open/i.test(message)
             ? "The lead is already open in another program. Close INPA, unplug the USB plug, plug it back in, and connect again."
-            : message,
-        );
+            : message;
+        setError(shown);
+        try {
+          publishError(shown);
+        } catch {
+          /* ignore */
+        }
       }
     } finally {
       setBusy(false);
@@ -199,7 +285,7 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
     let next: CableLink | null = null;
     try {
       push("Opening the xHP adapter port.");
-      next = new CableLink(xhpWifiPort(push), push);
+      next = new CableLink(xhpWifiPort(push), appendLine);
       await next.open(115200);
       const probed = await next.probeAdapter();
       let kind = probed.kind;
@@ -209,6 +295,11 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
       }
       setLink(next);
       useSession.getState().attach(next, can500, "xHP Wi-Fi");
+      try {
+        publishConnection({ linkPresent: true, lead: "xHP Wi-Fi", can500, transport: "xhp" });
+      } catch {
+        /* ignore */
+      }
       let program: string | null = null;
       let family: string | null = null;
       let raw: Uint8Array | null = null;
@@ -253,13 +344,24 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
         clamp: "Wi-Fi",
         note,
       });
+      try {
+        publishDmeIdent({ program, family, note, voltage, ignitionOn });
+      } catch {
+        /* ignore */
+      }
     } catch (err) {
       try {
         await next?.close();
       } catch {
         /* socket never opened */
       }
-      setError(err instanceof Error ? err.message : "The xHP adapter did not open.");
+      const message = err instanceof Error ? err.message : "The xHP adapter did not open.";
+      setError(message);
+      try {
+        publishError(message);
+      } catch {
+        /* ignore */
+      }
     } finally {
       setBusy(false);
     }
@@ -274,21 +376,35 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
       const summary = summarizeIdent(result.raw);
       const fallback = describeIdentity(result.text);
       const volts = await link.moduleVoltage();
+      const program = summary.title ?? fallback.program;
+      const family = summary.family ?? fallback.family ?? "not in these services";
+      const voltage = volts != null ? Math.round(volts * 10) : null;
       setStatus((current) => ({
         ignitionOn: true,
         adapterType: current?.adapterType ?? null,
         adapterVersion: current?.adapterVersion ?? null,
-        voltage: volts != null ? Math.round(volts * 10) : (current?.voltage ?? null),
-        program: summary.title ?? fallback.program,
-        family: summary.family ?? fallback.family ?? "not in these services",
+        voltage: voltage ?? current?.voltage ?? null,
+        program,
+        family,
         raw: result.raw,
         live: true,
         answered: true,
         clamp: current?.clamp ?? "not reported",
         note: summary.note,
       }));
+      try {
+        publishDmeIdent({ program, family, note: summary.note, voltage: voltage, ignitionOn: true });
+      } catch {
+        /* ignore */
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Identification failed.");
+      const message = err instanceof Error ? err.message : "Identification failed.";
+      setError(message);
+      try {
+        publishError(message);
+      } catch {
+        /* ignore */
+      }
     } finally {
       setBusy(false);
     }
@@ -301,6 +417,11 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
     } finally {
       setLink(null);
       useSession.getState().detach();
+      try {
+        publishConnection({ linkPresent: false, lead: null, transport: "none" });
+      } catch {
+        /* ignore */
+      }
       setBusy(false);
     }
   }
@@ -429,14 +550,24 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
               </p>
             ) : (
               <p className="mt-2 text-sm text-muted">
-                Chrome cannot open the adapter port itself. Download the bridge again, stop the old window with Ctrl+C, and run py xhp-bridge.py. Windows will leave this Wi-Fi because it has no internet. Turn off Connect automatically on your home Wi-Fi, then join the adapter and leave the scanner plugged in.
+                Chrome cannot open the adapter port itself. Download the bridge again, stop the old window with Ctrl+C, and run{" "}
+                <code className="font-mono text-fg">{bridgeCommand}</code>. Windows will leave this Wi-Fi because it has no internet. Turn off Connect automatically on your home Wi-Fi, then join the adapter and leave the scanner plugged in.
               </p>
             )}
             <div className="mt-3 flex flex-wrap items-end gap-2">
               {desktopXhp() ? null : (
-                <a className="inline-flex h-11 items-center rounded-md border border-line px-3 text-sm" href="/xhp-bridge.py" download="xhp-bridge.py">
-                  Download bridge
-                </a>
+                <>
+                  <a className="inline-flex h-11 items-center rounded-md border border-line px-3 text-sm" href="/xhp-bridge.py" download="xhp-bridge.py">
+                    Download bridge
+                  </a>
+                  <button
+                    type="button"
+                    className="h-11 rounded-md border border-line px-3 text-sm"
+                    onClick={() => void copyBridgeCommand()}
+                  >
+                    {bridgeCopied ? "Copied" : "Copy command"}
+                  </button>
+                </>
               )}
               {link ? null : (
                 <button
