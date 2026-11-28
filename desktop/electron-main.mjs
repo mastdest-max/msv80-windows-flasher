@@ -1,8 +1,18 @@
-import { createReadStream, existsSync, mkdirSync, appendFileSync, statSync, renameSync, unlinkSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  appendFileSync,
+  statSync,
+  renameSync,
+  unlinkSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import { resolveStaticPath } from "./static-path.mjs";
 import { createXhpBridge } from "./xhp-bridge.mjs";
 
@@ -269,6 +279,186 @@ function offerUnresponsiveWait(win) {
     });
 }
 
+const ASSISTANT_ISSUE_PREFIX = "https://github.com/mastdest-max/msv80-windows-flasher/issues/new?";
+const ASSISTANT_UPDATES_URL =
+  "https://raw.githubusercontent.com/mastdest-max/msv80-windows-flasher/main/assistant/knowledge-updates.json";
+const ASSISTANT_MAX_JSON = 2 * 1024 * 1024;
+const XAI_CHAT_URL = "https://api.x.ai/v1/chat/completions";
+
+function assistantDir() {
+  const dir = join(app.getPath("userData"), "assistant");
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function keyPath() {
+  return join(assistantDir(), "xai-key.bin");
+}
+
+function knowledgePath() {
+  return join(assistantDir(), "knowledge.json");
+}
+
+function isOwnSender(event) {
+  try {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    return event.sender === mainWindow.webContents;
+  } catch {
+    return false;
+  }
+}
+
+function atomicWriteJson(file, text) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tmp, text, "utf8");
+  renameSync(tmp, file);
+}
+
+function registerAssistantIpc() {
+  ipcMain.handle("assistant:key-status", (event) => {
+    if (!isOwnSender(event)) return { hasKey: false, encryptionAvailable: false };
+    const encryptionAvailable = safeStorage.isEncryptionAvailable();
+    let hasKey = false;
+    try {
+      hasKey = existsSync(keyPath()) && statSync(keyPath()).size > 0;
+    } catch {
+      hasKey = false;
+    }
+    return { hasKey, encryptionAvailable };
+  });
+
+  ipcMain.handle("assistant:key-set", (event, key) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    if (!safeStorage.isEncryptionAvailable()) {
+      return { ok: false, error: "Windows secure storage is not available; the API key was not saved." };
+    }
+    if (typeof key !== "string" || !key.trim()) return { ok: false, error: "API key is empty." };
+    try {
+      const encrypted = safeStorage.encryptString(key.trim());
+      writeFileSync(keyPath(), encrypted);
+      return { ok: true };
+    } catch (err) {
+      logLine(`assistant key-set failed: ${err instanceof Error ? err.message : String(err)}`);
+      return { ok: false, error: "Could not encrypt and store the API key." };
+    }
+  });
+
+  ipcMain.handle("assistant:key-clear", (event) => {
+    if (!isOwnSender(event)) return { ok: false };
+    try {
+      if (existsSync(keyPath())) unlinkSync(keyPath());
+    } catch {
+      /* ignore */
+    }
+    return { ok: true };
+  });
+
+  ipcMain.handle("assistant:chat", async (event, args) => {
+    if (!isOwnSender(event)) return { error: "Unauthorized sender." };
+    let apiKey = "";
+    try {
+      if (!existsSync(keyPath())) return { error: "No xAI API key saved." };
+      if (!safeStorage.isEncryptionAvailable()) return { error: "Secure storage is not available." };
+      const buf = readFileSync(keyPath());
+      apiKey = safeStorage.decryptString(buf);
+    } catch (err) {
+      logLine(`assistant key decrypt failed: ${err instanceof Error ? err.message : String(err)}`);
+      return { error: "Could not decrypt the stored API key." };
+    }
+    if (!apiKey) return { error: "Stored API key is empty." };
+
+    const model = args && typeof args.model === "string" && args.model.trim() ? args.model.trim() : "grok-4.7";
+    const messages = args && Array.isArray(args.messages) ? args.messages : null;
+    if (!messages || messages.length === 0) return { error: "No messages to send." };
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60_000);
+    try {
+      const response = await fetch(XAI_CHAT_URL, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({ model, temperature: 0.2, messages }),
+        signal: controller.signal,
+      });
+      if (response.status === 401) return { error: "xAI rejected the API key (401)." };
+      if (response.status === 429) return { error: "xAI rate limit (429). Wait and try again." };
+      if (!response.ok) {
+        return { error: `xAI HTTP ${response.status}` };
+      }
+      const data = await response.json();
+      const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!content) return { error: "xAI returned an empty reply." };
+      return { content: String(content) };
+    } catch (err) {
+      if (err && err.name === "AbortError") return { error: "xAI request timed out after 60s." };
+      return { error: err instanceof Error ? err.message : "Network error talking to xAI." };
+    } finally {
+      clearTimeout(timer);
+      apiKey = "";
+    }
+  });
+
+  ipcMain.handle("assistant:knowledge-load", (event) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    try {
+      if (!existsSync(knowledgePath())) return { ok: true, json: JSON.stringify({ version: 1, cars: {} }) };
+      const json = readFileSync(knowledgePath(), "utf8");
+      if (json.length > ASSISTANT_MAX_JSON) return { ok: false, error: "Knowledge file is too large." };
+      return { ok: true, json };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Could not load knowledge." };
+    }
+  });
+
+  ipcMain.handle("assistant:knowledge-save", (event, json) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    if (typeof json !== "string") return { ok: false, error: "Knowledge must be a JSON string." };
+    if (json.length > ASSISTANT_MAX_JSON) return { ok: false, error: "Knowledge JSON exceeds 2 MB." };
+    try {
+      JSON.parse(json);
+      atomicWriteJson(knowledgePath(), json);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Could not save knowledge." };
+    }
+  });
+
+  ipcMain.handle("assistant:open-external", async (event, target) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    if (typeof target !== "string" || !target.startsWith(ASSISTANT_ISSUE_PREFIX)) {
+      return { ok: false, error: "Only MSV Bench GitHub issue URLs are allowed." };
+    }
+    try {
+      await shell.openExternal(target);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Could not open URL." };
+    }
+  });
+
+  ipcMain.handle("assistant:fetch-updates", async (event) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30_000);
+    try {
+      const response = await fetch(ASSISTANT_UPDATES_URL, { signal: controller.signal });
+      if (!response.ok) return { ok: false, error: `Fetch failed (${response.status}).` };
+      const text = await response.text();
+      if (text.length > ASSISTANT_MAX_JSON) return { ok: false, error: "Updates file is too large." };
+      const json = JSON.parse(text);
+      return { ok: true, json };
+    } catch (err) {
+      if (err && err.name === "AbortError") return { ok: false, error: "Updates fetch timed out." };
+      return { ok: false, error: err instanceof Error ? err.message : "Could not fetch updates." };
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+}
+
 async function open() {
   logPath = join(app.getPath("userData"), "logs", "main.log");
   mkdirSync(join(app.getPath("userData"), "logs"), { recursive: true });
@@ -294,6 +484,7 @@ async function open() {
   });
 
   ipcMain.handle("xhp-bridge-status", () => (xhpBridge ? xhpBridge.status() : { listening: false }));
+  registerAssistantIpc();
 
   allowUsbLead();
   await xhpBridge.start();
