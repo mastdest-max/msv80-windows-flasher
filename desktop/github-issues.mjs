@@ -1,0 +1,1650 @@
+/**
+ * Pure / testable GitHub issue filing for MSV Bench Assistant (desktop main).
+ * Repo / API constants are fixed here — never taken from the renderer.
+ */
+
+import { createHash } from "node:crypto";
+import { gzipSync, gunzipSync } from "node:zlib";
+
+export const GITHUB_OWNER = "mastdest-max";
+export const GITHUB_REPO = "msv80-windows-flasher";
+export const GITHUB_API_BASE = "https://api.github.com";
+export const GITHUB_API_VERSION = "2022-11-28";
+export const GITHUB_REPO_SLUG = `${GITHUB_OWNER}/${GITHUB_REPO}`;
+
+export const SEVERITIES = Object.freeze(["low", "medium", "high"]);
+export const CATEGORIES = Object.freeze([
+  "connection",
+  "data-point",
+  "flash",
+  "coding",
+  "assistant",
+  "other",
+]);
+export const INITIATED_BY = Object.freeze(["user", "assistant"]);
+
+export const MAX_TITLE = 200;
+export const MAX_SUMMARY = 4000;
+export const MAX_BODY = 60_000;
+export const GITHUB_BODY_HARD_LIMIT = 65_536;
+export const DEFAULT_SPLIT_MAX_CHARS = 60_000;
+
+/** @deprecated Use DEFAULT_NEW_ISSUE_LIMIT / settings; kept for older imports. */
+export const MAX_NEW_ISSUES_PER_DAY = 50;
+
+export const NEW_ISSUE_LIMIT_CHOICES = Object.freeze([10, 25, 50, 100, 250, null]);
+export const DEFAULT_NEW_ISSUE_LIMIT = 50;
+
+export const COMMENT_BATCH_MS = 10 * 60 * 1000;
+export const RATE_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const MAX_PENDING = 20;
+export const PENDING_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_HISTORY = 50;
+export const REQUEST_TIMEOUT_MS = 30_000;
+
+export const MAX_EXCERPT_FRAMES = 200;
+export const MAX_CAPTURE_COMMENTS_PER_HOUR = 5;
+export const CAPTURE_AUTO_MAX_PARTS = 3;
+
+export const SAFETY_MAX_CALLS = 30;
+export const SAFETY_WINDOW_MS = 60_000;
+export const SAFETY_PAUSE_MS = 60_000;
+export const MUTATING_MIN_GAP_MS = 1_000;
+export const MAX_RATE_LIMIT_WAIT_MS = 60 * 60 * 1000;
+export const COMMENT_HOUR_MS = 60 * 60 * 1000;
+
+/** @deprecated Replaced by COMMENT_BATCH_MS comment batching. */
+export const FINGERPRINT_COOLDOWN_MS = COMMENT_BATCH_MS;
+
+const FINGERPRINT_RE = /^[a-f0-9]{8,64}$/;
+const TOKEN_PREFIX_RE = /^(ghp_|github_pat_|gho_)/;
+const ISSUE_URL_RE =
+  /^https:\/\/github\.com\/mastdest-max\/msv80-windows-flasher\/issues\/(\d+)(?:[/?#]|$)/i;
+
+const SECRET_TOKEN_RE =
+  /(?:xai-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._\-+=/]{20,})/gi;
+const KEY_VALUE_RE =
+  /(?:^|[\s;,])(?:api[_-]?key|key|token|secret)\s*[:=]\s*['"]?[A-Za-z0-9+/=_\-.]{16,}['"]?/gi;
+const LONG_B64_RE = /\b(?:[A-Za-z0-9+/]{40,}={0,2})\b/g;
+const LONG_HEX_RE = /\b(?:[0-9a-fA-F]{32,})\b/g;
+const WIN_USER_RE = /([A-Za-z]:\\Users\\)([^\\/]+)(\\|$)/gi;
+const VIN_RE = /\b([A-HJ-NPR-Z0-9]{3})([A-HJ-NPR-Z0-9]{10})([A-HJ-NPR-Z0-9]{4})\b/g;
+
+const NRC_RE = /\b7[fF][\s:,-]*([0-9a-fA-F]{2})[\s:,-]*([0-9a-fA-F]{2})\b/;
+const SERVICE_RE =
+  /\b(?:service|sid|uds)\s*[#:=]?\s*(0x)?([0-9a-fA-F]{2})\b|\b(?:req|request)\s*[:=]?\s*(0x)?([0-9a-fA-F]{2})\b/i;
+const TIMEOUT_RE =
+  /\b((?:rx|tx|response|request|link|connect)\s*timeout|timeout\s+after\s+service\s+\S+)/i;
+const CHANNEL_RE = /\b(?:channel|ch)\s*[#:=]?\s*([a-zA-Z][a-zA-Z0-9_\-]{1,40})\b/i;
+const EXCEPTION_RE = /\b([A-Za-z][A-Za-z0-9_.]*Error|[A-Za-z][A-Za-z0-9_.]*Exception)\b/;
+
+/**
+ * @param {unknown} input
+ * @returns {{ ok: true, value: {
+ *   title: string, summary: string, severity: string, category: string,
+ *   body: string, initiatedBy: string, fingerprint: string,
+ *   occurrenceCount: number, firstSeen: number | null, lastSeen: number | null,
+ *   frames: string[], attachFullCapture: boolean, fullCapture: string
+ * } } | { ok: false, error: string }}
+ */
+export function validateIssueInput(input) {
+  if (input == null || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, error: "Issue input must be an object." };
+  }
+  const obj = /** @type {Record<string, unknown>} */ (input);
+  const allowed = new Set([
+    "title",
+    "summary",
+    "severity",
+    "category",
+    "body",
+    "initiatedBy",
+    "fingerprint",
+    "occurrenceCount",
+    "firstSeen",
+    "lastSeen",
+    "frames",
+    "attachFullCapture",
+    "fullCapture",
+  ]);
+  for (const key of Object.keys(obj)) {
+    if (!allowed.has(key)) return { ok: false, error: `Unknown field: ${key}` };
+  }
+
+  if (typeof obj.title !== "string" || obj.title.length < 1 || obj.title.length > MAX_TITLE) {
+    return { ok: false, error: `title must be a string of length 1..${MAX_TITLE}.` };
+  }
+  if (typeof obj.summary !== "string" || obj.summary.length > MAX_SUMMARY) {
+    return { ok: false, error: `summary must be a string of length 0..${MAX_SUMMARY}.` };
+  }
+  if (typeof obj.severity !== "string" || !SEVERITIES.includes(obj.severity)) {
+    return { ok: false, error: "severity must be low|medium|high." };
+  }
+  if (typeof obj.category !== "string" || !CATEGORIES.includes(obj.category)) {
+    return { ok: false, error: "category must be a known category." };
+  }
+  if (typeof obj.body !== "string" || obj.body.length > MAX_BODY) {
+    return { ok: false, error: `body must be a string of length 0..${MAX_BODY}.` };
+  }
+  if (typeof obj.initiatedBy !== "string" || !INITIATED_BY.includes(obj.initiatedBy)) {
+    return { ok: false, error: 'initiatedBy must be "user" or "assistant".' };
+  }
+  if (typeof obj.fingerprint !== "string" || !FINGERPRINT_RE.test(obj.fingerprint)) {
+    return { ok: false, error: "fingerprint must be 8..64 lowercase hex chars." };
+  }
+
+  let occurrenceCount = 1;
+  if (obj.occurrenceCount != null) {
+    if (typeof obj.occurrenceCount !== "number" || !Number.isFinite(obj.occurrenceCount) || obj.occurrenceCount < 1) {
+      return { ok: false, error: "occurrenceCount must be a positive number." };
+    }
+    occurrenceCount = Math.min(1_000_000, Math.floor(obj.occurrenceCount));
+  }
+
+  let firstSeen = null;
+  if (obj.firstSeen != null) {
+    if (typeof obj.firstSeen !== "number" || !Number.isFinite(obj.firstSeen)) {
+      return { ok: false, error: "firstSeen must be a number." };
+    }
+    firstSeen = obj.firstSeen;
+  }
+  let lastSeen = null;
+  if (obj.lastSeen != null) {
+    if (typeof obj.lastSeen !== "number" || !Number.isFinite(obj.lastSeen)) {
+      return { ok: false, error: "lastSeen must be a number." };
+    }
+    lastSeen = obj.lastSeen;
+  }
+
+  let frames = [];
+  if (obj.frames != null) {
+    if (!Array.isArray(obj.frames)) return { ok: false, error: "frames must be an array of strings." };
+    if (obj.frames.length > 5_000) return { ok: false, error: "frames array is too large." };
+    frames = obj.frames.map((f) => String(f ?? ""));
+  }
+
+  const attachFullCapture = obj.attachFullCapture === true;
+  let fullCapture = "";
+  if (obj.fullCapture != null) {
+    if (typeof obj.fullCapture !== "string") return { ok: false, error: "fullCapture must be a string." };
+    if (obj.fullCapture.length > 2_000_000) return { ok: false, error: "fullCapture is too large." };
+    fullCapture = obj.fullCapture;
+  }
+
+  return {
+    ok: true,
+    value: {
+      title: obj.title,
+      summary: obj.summary,
+      severity: obj.severity,
+      category: obj.category,
+      body: obj.body,
+      initiatedBy: obj.initiatedBy,
+      fingerprint: obj.fingerprint,
+      occurrenceCount,
+      firstSeen,
+      lastSeen,
+      frames,
+      attachFullCapture,
+      fullCapture,
+    },
+  };
+}
+
+/** Strip secrets / PII before anything is filed or shown. */
+export function redactForIssue(text) {
+  return String(text || "")
+    .replace(SECRET_TOKEN_RE, "[redacted-token]")
+    .replace(KEY_VALUE_RE, (m) => m.replace(/[:=].*$/, "=[redacted]"))
+    .replace(LONG_HEX_RE, "[redacted-hex]")
+    .replace(LONG_B64_RE, "[redacted-b64]")
+    .replace(WIN_USER_RE, "$1<user>$3")
+    .replace(VIN_RE, (_, a, _mid, c) => `${a}${"*".repeat(10)}${c}`);
+}
+
+/** Normalize error signatures so the same bug collapses to one fingerprint. */
+export function normalizeErrorSignature(signature) {
+  /** @type {string[]} */
+  const preserved = [];
+  const park = (m) => {
+    preserved.push(m.toLowerCase());
+    return `__p${preserved.length - 1}__`;
+  };
+  const text = String(signature || "")
+    .toLowerCase()
+    // Keep stable discriminators intact (sid / nrc / channel / exception / timeout).
+    .replace(
+      /\b(nrc:7f[0-9a-f]{4}|sid:[0-9a-f]{2}|channel:[a-z0-9_\-]+|ex:[a-z0-9_.]+|timeout:[a-z0-9\-]+)\b/g,
+      park,
+    )
+    .replace(/\b0x[0-9a-f]+\b/g, "<hex>")
+    .replace(/\b[0-9a-f]{2}(?:[\s:,-][0-9a-f]{2}){2,}\b/g, "<bytes>")
+    .replace(/\bcom\d+\b/gi, "comN")
+    .replace(/\b\d{4}-\d{2}-\d{2}[t\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?z?\b/gi, "<ts>")
+    .replace(/\b\d{10,13}\b/g, "<ts>")
+    .replace(/\b(?:frame|seq|counter|cnt|idx|index|n)\s*[:=#]?\s*\d+\b/gi, "<counter>")
+    .replace(/\b\d+\b/g, "<n>")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.replace(/__p(\d+)__/g, (_, i) => preserved[Number(i)] || "");
+}
+
+/**
+ * Build a stable signature from an error / log message.
+ * Keeps NRC, service ID, timeout type, channel id, exception class — drops raw payloads.
+ */
+export function signatureFromError(error) {
+  const text = String(error || "");
+  const parts = [];
+
+  const nrc = text.match(NRC_RE);
+  if (nrc) parts.push(`nrc:7F${nrc[1].toUpperCase()}${nrc[2].toUpperCase()}`);
+
+  const svc = text.match(SERVICE_RE);
+  if (svc) {
+    const sid = (svc[2] || svc[4] || "").toUpperCase();
+    if (sid) parts.push(`sid:${sid}`);
+  }
+
+  const timeout = text.match(TIMEOUT_RE);
+  if (timeout) parts.push(`timeout:${timeout[1].toLowerCase().replace(/\s+/g, "-")}`);
+
+  const channel = text.match(CHANNEL_RE);
+  if (channel) parts.push(`channel:${channel[1]}`);
+
+  const ex = text.match(EXCEPTION_RE);
+  if (ex) parts.push(`ex:${ex[1]}`);
+
+  if (parts.length === 0) {
+    // Fall back to normalized message with payloads already stripped by normalize.
+    return normalizeErrorSignature(text);
+  }
+
+  // Include a short normalized remainder so similar messages with same NRC still group,
+  // but strip volatile payload bytes / counters / timestamps.
+  const remainder = normalizeErrorSignature(
+    text
+      .replace(NRC_RE, " ")
+      .replace(SERVICE_RE, " ")
+      .replace(TIMEOUT_RE, " ")
+      .replace(CHANNEL_RE, " ")
+      .replace(EXCEPTION_RE, " "),
+  );
+  if (remainder) parts.push(remainder);
+  return parts.join("|");
+}
+
+/**
+ * Build a stable signature from request/response frame lines.
+ * @param {unknown} frames
+ */
+export function signatureFromFrames(frames) {
+  const list = Array.isArray(frames) ? frames.map((f) => String(f ?? "")) : [String(frames || "")];
+  const joined = list.join("\n");
+  const parts = [];
+
+  const nrc = joined.match(NRC_RE);
+  if (nrc) parts.push(`nrc:7F${nrc[1].toUpperCase()}${nrc[2].toUpperCase()}`);
+
+  // Prefer first non-echo request service byte when present (common UDS: 1x / 2x / 3x).
+  for (const line of list) {
+    const bytes = line.match(/\b[0-9a-fA-F]{2}(?:[\s:,-][0-9a-fA-F]{2})+\b/);
+    if (!bytes) continue;
+    const first = bytes[0].split(/[\s:,-]+/)[0]?.toUpperCase();
+    if (first && first !== "7F") {
+      parts.push(`sid:${first}`);
+      break;
+    }
+  }
+
+  const timeout = joined.match(TIMEOUT_RE);
+  if (timeout) parts.push(`timeout:${timeout[1].toLowerCase().replace(/\s+/g, "-")}`);
+
+  const channel = joined.match(CHANNEL_RE);
+  if (channel) parts.push(`channel:${channel[1]}`);
+
+  if (parts.length === 0) return normalizeErrorSignature(joined);
+  return parts.join("|");
+}
+
+export function computeFingerprint(category, errorSignature) {
+  const cat = String(category || "other");
+  const norm = normalizeErrorSignature(errorSignature);
+  const hash = createHash("sha256").update(`${cat}\0${norm}`, "utf8").digest("hex");
+  return hash.slice(0, 16);
+}
+
+export function fingerprintMarker(fingerprint, partLabel) {
+  if (partLabel) return `<!-- msv-fp:${fingerprint} part ${partLabel} -->`;
+  return `<!-- msv-fp:${fingerprint} -->`;
+}
+
+export function issueFooter(version, initiatedBy) {
+  const mode = initiatedBy === "assistant" ? "auto" : "manual";
+  return `Filed by MSV Bench Assistant v${version} (${mode})`;
+}
+
+export function validateTokenFormat(token) {
+  const t = String(token || "").trim();
+  if (!t) return { ok: false, error: "Token is empty." };
+  if (TOKEN_PREFIX_RE.test(t) || t.length >= 20) return { ok: true, token: t };
+  return { ok: false, error: "Token format looks invalid (expected ghp_/github_pat_/gho_ or length ≥ 20)." };
+}
+
+/**
+ * @param {unknown} value
+ * @returns {{ ok: true, limit: number | null } | { ok: false, error: string }}
+ */
+export function validateNewIssueLimit(value) {
+  if (value === null || value === undefined) return { ok: true, limit: null };
+  if (typeof value === "string") {
+    const lowered = value.trim().toLowerCase();
+    if (lowered === "unlimited" || lowered === "null" || lowered === "") return { ok: true, limit: null };
+    const n = Number(lowered);
+    if (NEW_ISSUE_LIMIT_CHOICES.includes(n)) return { ok: true, limit: n };
+    return { ok: false, error: "newIssueLimit must be 10|25|50|100|250|Unlimited." };
+  }
+  if (typeof value === "number" && NEW_ISSUE_LIMIT_CHOICES.includes(value)) {
+    return { ok: true, limit: value };
+  }
+  return { ok: false, error: "newIssueLimit must be 10|25|50|100|250|Unlimited." };
+}
+
+export function isAllowedIssueUrl(url) {
+  if (typeof url !== "string") return false;
+  if (url.startsWith("https://github.com/mastdest-max/msv80-windows-flasher/issues/new?")) return true;
+  return ISSUE_URL_RE.test(url);
+}
+
+export function githubUserAgent(version) {
+  return `MSV-Bench/${version || "0"}`;
+}
+
+/** Keep the last N frame / log lines for issue excerpts. */
+export function trimFrameExcerpt(frames, max = MAX_EXCERPT_FRAMES) {
+  const list = Array.isArray(frames) ? frames.map((f) => String(f ?? "")) : [];
+  if (list.length <= max) return list;
+  return list.slice(-max);
+}
+
+/**
+ * Format frame lines as a fenced text block (already expected redacted by caller when needed).
+ * @param {string[]} frames
+ */
+export function formatExcerptBlock(frames) {
+  const trimmed = trimFrameExcerpt(frames);
+  if (trimmed.length === 0) return "";
+  return ["```text", ...trimmed, "```"].join("\n");
+}
+
+/**
+ * Split text for GitHub bodies on line boundaries. Never exceeds maxChars.
+ * Labels each part "(part i/n)" and balances fenced code blocks across parts.
+ * @param {string} text
+ * @param {{ maxChars?: number }} [opts]
+ * @returns {string[]}
+ */
+export function splitForGitHub(text, opts = {}) {
+  const maxChars = typeof opts.maxChars === "number" && opts.maxChars > 32 ? opts.maxChars : DEFAULT_SPLIT_MAX_CHARS;
+  const raw = String(text || "");
+  if (!raw) return [""];
+
+  // Reserve room for part label + fence reopen overhead.
+  const reserve = 80;
+  const budget = Math.max(64, maxChars - reserve);
+
+  /** @type {string[]} */
+  const chunks = [];
+  const lines = raw.split("\n");
+  let current = "";
+  let fenceOpen = false;
+  /** @type {string} language suffix after opening fence, e.g. "text" */
+  let fenceLang = "";
+
+  function closeFenceSuffix() {
+    return fenceOpen ? `${current.endsWith("\n") || !current ? "" : "\n"}\`\`\`` : "";
+  }
+
+  function openFencePrefix() {
+    return fenceOpen ? `\`\`\`${fenceLang}\n` : "";
+  }
+
+  function flush(forceCloseFence) {
+    let body = current;
+    if (forceCloseFence && fenceOpen) {
+      if (body && !body.endsWith("\n")) body += "\n";
+      body += "```";
+    }
+    chunks.push(body);
+    current = forceCloseFence && fenceOpen ? openFencePrefix() : "";
+  }
+
+  for (const line of lines) {
+    const trimmed = line.trimStart();
+    const fenceMatch = trimmed.match(/^(`{3,})(.*)$/);
+    const isFence = Boolean(fenceMatch);
+    const candidate = current ? `${current}\n${line}` : line;
+
+    if (line.length > budget) {
+      if (current) {
+        flush(true);
+        current = openFencePrefix();
+      }
+      let offset = 0;
+      while (offset < line.length) {
+        const room = budget - current.length;
+        const piece = line.slice(offset, offset + Math.max(1, room));
+        offset += piece.length;
+        current += piece;
+        if (offset < line.length) {
+          flush(true);
+          current = openFencePrefix();
+        }
+      }
+      if (isFence) {
+        if (!fenceOpen) {
+          fenceOpen = true;
+          fenceLang = (fenceMatch?.[2] || "").trim().split(/\s+/)[0] || "";
+        } else {
+          fenceOpen = false;
+          fenceLang = "";
+        }
+      }
+      continue;
+    }
+
+    if (candidate.length > budget && current) {
+      flush(true);
+      current = openFencePrefix() + line;
+    } else {
+      current = candidate;
+    }
+
+    if (isFence) {
+      if (!fenceOpen) {
+        fenceOpen = true;
+        fenceLang = (fenceMatch?.[2] || "").trim().split(/\s+/)[0] || "";
+      } else {
+        fenceOpen = false;
+        fenceLang = "";
+      }
+    }
+  }
+
+  if (current || chunks.length === 0) {
+    // Final part: leave fences as-is (already balanced in source if well-formed).
+    chunks.push(current);
+  }
+
+  void closeFenceSuffix;
+
+  const n = chunks.length;
+  return chunks.map((chunk, i) => {
+    const label = `(part ${i + 1}/${n})`;
+    if (chunk.length + label.length + 1 <= maxChars) return `${label}\n${chunk}`;
+    // Label alone should always fit; trim chunk if somehow over (huge single line edge).
+    return `${label}\n${chunk.slice(0, Math.max(0, maxChars - label.length - 1))}`;
+  });
+}
+
+/**
+ * gzip + base64 encode capture text. Input should already be redacted.
+ * @param {string} text
+ */
+export function encodeCaptureGzipBase64(text) {
+  const gz = gzipSync(Buffer.from(String(text || ""), "utf8"));
+  return gz.toString("base64");
+}
+
+/**
+ * Round-trip helper for tests.
+ * @param {string} b64
+ */
+export function decodeCaptureGzipBase64(b64) {
+  return gunzipSync(Buffer.from(String(b64 || ""), "base64")).toString("utf8");
+}
+
+/**
+ * Build comment bodies for a full capture (redact → gzip+b64 → split).
+ * Caps at MAX_CAPTURE_COMMENTS_PER_HOUR parts.
+ * @param {string} fingerprint
+ * @param {string} captureText
+ * @param {{ maxChars?: number, maxParts?: number }} [opts]
+ */
+export function buildCaptureCommentParts(fingerprint, captureText, opts = {}) {
+  const redacted = redactForIssue(captureText);
+  const b64 = encodeCaptureGzipBase64(redacted);
+  const decodeHint = "Decode: `base64 -d | gunzip`";
+  const wrapped = [
+    "### Full capture (gzip+base64)",
+    decodeHint,
+    "",
+    "```text",
+    b64,
+    "```",
+  ].join("\n");
+  const maxParts = opts.maxParts ?? MAX_CAPTURE_COMMENTS_PER_HOUR;
+  const parts = splitForGitHub(wrapped, { maxChars: opts.maxChars ?? DEFAULT_SPLIT_MAX_CHARS }).slice(0, maxParts);
+  return parts.map((part, i) => {
+    const label = `${i + 1}/${parts.length}`;
+    const hint = i === 0 ? "" : `${decodeHint}\n\n`;
+    return `${fingerprintMarker(fingerprint, label)}\n${hint}${part}`;
+  });
+}
+
+/**
+ * Rolling 24h new-issue cap. Comment batching is handled separately.
+ * State is plain JSON so callers persist it.
+ */
+export class RateLimiter {
+  /**
+   * @param {{ filedAt?: number[], cooldownUntil?: Record<string, number>, newIssueLimit?: number | null }} [state]
+   * @param {{ now?: () => number, newIssueLimit?: number | null }} [opts]
+   */
+  constructor(state = {}, opts = {}) {
+    this.filedAt = Array.isArray(state.filedAt) ? state.filedAt.slice() : [];
+    // Legacy field kept for persistence compatibility; unused for gating.
+    this.cooldownUntil =
+      state.cooldownUntil && typeof state.cooldownUntil === "object" ? { ...state.cooldownUntil } : {};
+    this.now = typeof opts.now === "function" ? opts.now : () => Date.now();
+    const fromOpts = opts.newIssueLimit !== undefined ? opts.newIssueLimit : state.newIssueLimit;
+    const validated = validateNewIssueLimit(fromOpts === undefined ? DEFAULT_NEW_ISSUE_LIMIT : fromOpts);
+    this.newIssueLimit = validated.ok ? validated.limit : DEFAULT_NEW_ISSUE_LIMIT;
+  }
+
+  toJSON() {
+    return {
+      filedAt: this.filedAt.slice(),
+      cooldownUntil: { ...this.cooldownUntil },
+      newIssueLimit: this.newIssueLimit,
+    };
+  }
+
+  setNewIssueLimit(limit) {
+    const validated = validateNewIssueLimit(limit);
+    if (!validated.ok) return validated;
+    this.newIssueLimit = validated.limit;
+    return { ok: true, limit: this.newIssueLimit };
+  }
+
+  prune(now = this.now()) {
+    this.filedAt = this.filedAt.filter((t) => now - t < RATE_WINDOW_MS);
+    for (const [fp, until] of Object.entries(this.cooldownUntil)) {
+      if (until <= now) delete this.cooldownUntil[fp];
+    }
+  }
+
+  todayCount(now = this.now()) {
+    this.prune(now);
+    return this.filedAt.length;
+  }
+
+  /**
+   * @param {string} _fingerprint
+   * @param {{ countAsNew?: boolean }} [opts]
+   */
+  check(_fingerprint, opts = {}) {
+    const now = this.now();
+    this.prune(now);
+    if (opts.countAsNew !== false && this.newIssueLimit != null && this.filedAt.length >= this.newIssueLimit) {
+      return {
+        ok: false,
+        status: "rate-limited",
+        error: `Rolling 24h limit of ${this.newIssueLimit} new issues reached.`,
+        today: this.filedAt.length,
+        limit: this.newIssueLimit,
+      };
+    }
+    return { ok: true, today: this.filedAt.length, limit: this.newIssueLimit };
+  }
+
+  /** @deprecated no-op kept for callers; comment batching replaced cooldowns. */
+  markCooldown(_fingerprint, _now = this.now()) {
+    /* intentionally empty */
+  }
+
+  /** Record a newly created issue (counts toward the daily cap). */
+  markFiled(fingerprint, now = this.now()) {
+    this.filedAt.push(now);
+    this.markCooldown(fingerprint, now);
+    this.prune(now);
+  }
+}
+
+/**
+ * Pending comment aggregates per fingerprint + flush scheduling.
+ * @param {{
+ *   pending?: Record<string, Record<string, unknown>>,
+ *   lastCommentAt?: Record<string, number>,
+ *   commentAt?: Record<string, number[]>,
+ * }} [state]
+ * @param {{ now?: () => number, setTimeoutImpl?: typeof setTimeout, clearTimeoutImpl?: typeof clearTimeout }} [opts]
+ */
+export function createCommentBatcher(state = {}, opts = {}) {
+  const nowFn = typeof opts.now === "function" ? opts.now : () => Date.now();
+  const setTimeoutImpl = opts.setTimeoutImpl || setTimeout;
+  const clearTimeoutImpl = opts.clearTimeoutImpl || clearTimeout;
+
+  /** @type {Record<string, {
+   *   count: number, firstSeen: number, lastSeen: number,
+   *   title?: string, summary?: string, severity?: string, category?: string,
+   *   excerpt?: string[], body?: string, initiatedBy?: string
+   * }>} */
+  let pending =
+    state.pending && typeof state.pending === "object" ? { ...state.pending } : {};
+  /** @type {Record<string, number>} */
+  let lastCommentAt =
+    state.lastCommentAt && typeof state.lastCommentAt === "object" ? { ...state.lastCommentAt } : {};
+  /** @type {Record<string, number[]>} */
+  let commentAt =
+    state.commentAt && typeof state.commentAt === "object"
+      ? Object.fromEntries(Object.entries(state.commentAt).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : []]))
+      : {};
+
+  /** @type {Map<string, ReturnType<typeof setTimeout>>} */
+  const timers = new Map();
+  /** @type {(fingerprint: string) => void | Promise<void>} */
+  let onFlush = () => {};
+
+  function toJSON() {
+    return {
+      pending: { ...pending },
+      lastCommentAt: { ...lastCommentAt },
+      commentAt: { ...commentAt },
+    };
+  }
+
+  function setFlushHandler(handler) {
+    onFlush = typeof handler === "function" ? handler : () => {};
+  }
+
+  function clearTimer(fingerprint) {
+    const t = timers.get(fingerprint);
+    if (t) {
+      clearTimeoutImpl(t);
+      timers.delete(fingerprint);
+    }
+  }
+
+  function clearAllTimers() {
+    for (const fp of [...timers.keys()]) clearTimer(fp);
+  }
+
+  function schedule(fingerprint, delayMs) {
+    clearTimer(fingerprint);
+    const delay = Math.max(0, delayMs);
+    const timer = setTimeoutImpl(() => {
+      timers.delete(fingerprint);
+      void Promise.resolve(onFlush(fingerprint)).catch(() => {});
+    }, delay);
+    if (typeof timer === "object" && timer && typeof timer.unref === "function") timer.unref();
+    timers.set(fingerprint, timer);
+  }
+
+  function commentsInLastHour(fingerprint, now = nowFn()) {
+    const list = (commentAt[fingerprint] || []).filter((t) => now - t < COMMENT_HOUR_MS);
+    commentAt[fingerprint] = list;
+    return list.length;
+  }
+
+  function canPostComment(fingerprint, now = nowFn()) {
+    return commentsInLastHour(fingerprint, now) < MAX_CAPTURE_COMMENTS_PER_HOUR;
+  }
+
+  function markCommented(fingerprint, now = nowFn()) {
+    const list = (commentAt[fingerprint] || []).filter((t) => now - t < COMMENT_HOUR_MS);
+    list.push(now);
+    commentAt[fingerprint] = list;
+    lastCommentAt[fingerprint] = now;
+  }
+
+  /**
+   * Record an occurrence against an existing issue. Returns whether to post now or wait.
+   * @param {string} fingerprint
+   * @param {Record<string, unknown>} occurrence
+   */
+  function recordOccurrence(fingerprint, occurrence, now = nowFn()) {
+    const count = typeof occurrence.count === "number" ? occurrence.count : 1;
+    const existing = pending[fingerprint];
+    const excerpt = Array.isArray(occurrence.excerpt)
+      ? trimFrameExcerpt(occurrence.excerpt)
+      : existing?.excerpt || [];
+    if (existing) {
+      existing.count += count;
+      existing.lastSeen = typeof occurrence.lastSeen === "number" ? occurrence.lastSeen : now;
+      if (typeof occurrence.firstSeen === "number") {
+        existing.firstSeen = Math.min(existing.firstSeen, occurrence.firstSeen);
+      }
+      existing.excerpt = excerpt;
+      if (occurrence.title) existing.title = String(occurrence.title);
+      if (occurrence.summary) existing.summary = String(occurrence.summary);
+      if (occurrence.severity) existing.severity = String(occurrence.severity);
+      if (occurrence.category) existing.category = String(occurrence.category);
+      if (occurrence.body) existing.body = String(occurrence.body);
+      if (occurrence.initiatedBy) existing.initiatedBy = String(occurrence.initiatedBy);
+    } else {
+      pending[fingerprint] = {
+        count,
+        firstSeen: typeof occurrence.firstSeen === "number" ? occurrence.firstSeen : now,
+        lastSeen: typeof occurrence.lastSeen === "number" ? occurrence.lastSeen : now,
+        title: occurrence.title ? String(occurrence.title) : undefined,
+        summary: occurrence.summary ? String(occurrence.summary) : undefined,
+        severity: occurrence.severity ? String(occurrence.severity) : undefined,
+        category: occurrence.category ? String(occurrence.category) : undefined,
+        excerpt,
+        body: occurrence.body ? String(occurrence.body) : undefined,
+        initiatedBy: occurrence.initiatedBy ? String(occurrence.initiatedBy) : undefined,
+      };
+    }
+
+    const last = lastCommentAt[fingerprint] || 0;
+    const elapsed = now - last;
+    if (!last || elapsed >= COMMENT_BATCH_MS) {
+      // Window already elapsed (or never commented): schedule near-immediate flush so
+      // callers can also flush synchronously via takePending + post.
+      if (!timers.has(fingerprint)) schedule(fingerprint, 0);
+      return { action: "flush-now", aggregate: pending[fingerprint] };
+    }
+    const remaining = COMMENT_BATCH_MS - elapsed;
+    if (!timers.has(fingerprint)) schedule(fingerprint, remaining);
+    return { action: "batched", aggregate: pending[fingerprint], flushAt: last + COMMENT_BATCH_MS };
+  }
+
+  function takePending(fingerprint) {
+    const agg = pending[fingerprint] || null;
+    if (agg) delete pending[fingerprint];
+    clearTimer(fingerprint);
+    return agg;
+  }
+
+  function peekPending(fingerprint) {
+    return pending[fingerprint] || null;
+  }
+
+  function pendingFingerprints() {
+    return Object.keys(pending);
+  }
+
+  function buildCommentBody(fingerprint, aggregate) {
+    const marker = fingerprintMarker(fingerprint);
+    const count = aggregate?.count || 1;
+    const first = aggregate?.firstSeen ? new Date(aggregate.firstSeen).toISOString() : "?";
+    const last = aggregate?.lastSeen ? new Date(aggregate.lastSeen).toISOString() : "?";
+    const excerpt = formatExcerptBlock(aggregate?.excerpt || []);
+    const summary = redactForIssue(String(aggregate?.summary || aggregate?.title || "Recurrence"));
+    return [
+      "### Recurrence update",
+      summary,
+      "",
+      `- Occurrences since last comment: **${count}**`,
+      `- First seen: ${first}`,
+      `- Last seen: ${last}`,
+      aggregate?.severity ? `- Severity: ${aggregate.severity}` : "",
+      aggregate?.category ? `- Category: ${aggregate.category}` : "",
+      "",
+      excerpt ? "#### Hex / log excerpt" : "",
+      excerpt,
+      "",
+      marker,
+    ]
+      .filter((line) => line !== "")
+      .join("\n");
+  }
+
+  return {
+    toJSON,
+    setFlushHandler,
+    clearAllTimers,
+    recordOccurrence,
+    takePending,
+    peekPending,
+    pendingFingerprints,
+    buildCommentBody,
+    canPostComment,
+    markCommented,
+    commentsInLastHour,
+    schedule,
+  };
+}
+
+/**
+ * Safety ceiling + secondary rate-limit pause + serialized mutating gap.
+ * @param {{ now?: () => number }} [opts]
+ */
+export function createApiGate(opts = {}) {
+  const nowFn = typeof opts.now === "function" ? opts.now : () => Date.now();
+  /** @type {number[]} */
+  let callAt = [];
+  let pauseUntil = 0;
+  let pauseReason = /** @type {null | "paused-safety" | "rate-limited"} */ (null);
+  let lastMutatingAt = 0;
+  /** @type {Promise<unknown>} */
+  let chain = Promise.resolve();
+
+  function prune(now = nowFn()) {
+    callAt = callAt.filter((t) => now - t < SAFETY_WINDOW_MS);
+  }
+
+  function status(now = nowFn()) {
+    if (pauseUntil > now) {
+      return { paused: true, status: pauseReason || "rate-limited", resumeAt: pauseUntil };
+    }
+    if (pauseUntil && pauseUntil <= now) {
+      pauseUntil = 0;
+      pauseReason = null;
+    }
+    return { paused: false, status: null, resumeAt: 0 };
+  }
+
+  function noteCall(now = nowFn()) {
+    prune(now);
+    callAt.push(now);
+    if (callAt.length > SAFETY_MAX_CALLS) {
+      pauseUntil = now + SAFETY_PAUSE_MS;
+      pauseReason = "paused-safety";
+      return { ok: false, status: "paused-safety", resumeAt: pauseUntil };
+    }
+    return { ok: true };
+  }
+
+  function pauseForRetry(ms, reason = "rate-limited", now = nowFn()) {
+    const wait = Math.min(MAX_RATE_LIMIT_WAIT_MS, Math.max(0, ms));
+    pauseUntil = Math.max(pauseUntil, now + wait);
+    pauseReason = reason;
+    return pauseUntil;
+  }
+
+  /**
+   * Parse GitHub 403/429 headers / body for secondary rate limits.
+   * @param {{ status: number, headers: { get: (n: string) => string | null }, text?: () => Promise<string> }} response
+   */
+  async function applyRateLimitFromResponse(response) {
+    const now = nowFn();
+    let waitMs = SAFETY_PAUSE_MS;
+    const retryAfter = Number(response.headers.get("retry-after") || "");
+    if (Number.isFinite(retryAfter) && retryAfter > 0) {
+      waitMs = retryAfter * 1000;
+    } else {
+      const reset = Number(response.headers.get("x-ratelimit-reset") || "");
+      if (Number.isFinite(reset) && reset > 0) {
+        waitMs = Math.max(0, reset * 1000 - now);
+      }
+    }
+    let body = "";
+    try {
+      if (typeof response.text === "function") body = await response.text();
+    } catch {
+      /* ignore */
+    }
+    const secondary = /secondary rate limit/i.test(body);
+    if (response.status === 403 || response.status === 429 || secondary) {
+      pauseForRetry(Math.min(MAX_RATE_LIMIT_WAIT_MS, waitMs || SAFETY_PAUSE_MS), "rate-limited", now);
+      return { paused: true, resumeAt: pauseUntil, secondary };
+    }
+    return { paused: false, resumeAt: 0, secondary: false };
+  }
+
+  /**
+   * Serialize work through one promise chain. Mutating requests wait MUTATING_MIN_GAP_MS.
+   * @template T
+   * @param {() => Promise<T>} fn
+   * @param {{ mutating?: boolean }} [reqOpts]
+   * @returns {Promise<T | { ok: false, status: string, error: string, resumeAt?: number }>}
+   */
+  function enqueue(fn, reqOpts = {}) {
+    const run = async () => {
+      const now = nowFn();
+      const st = status(now);
+      if (st.paused) {
+        return {
+          __githubGate: true,
+          ok: false,
+          status: st.status || "rate-limited",
+          error:
+            st.status === "paused-safety"
+              ? "GitHub filing paused (safety ceiling: >30 API calls/min)."
+              : `GitHub rate-limited; paused until ${new Date(st.resumeAt).toISOString()}.`,
+          resumeAt: st.resumeAt,
+        };
+      }
+      if (reqOpts.mutating) {
+        const gap = MUTATING_MIN_GAP_MS - (now - lastMutatingAt);
+        if (gap > 0) {
+          await new Promise((r) => setTimeout(r, gap));
+        }
+      }
+      const noted = noteCall(nowFn());
+      if (!noted.ok) {
+        return {
+          __githubGate: true,
+          ok: false,
+          status: "paused-safety",
+          error: "GitHub filing paused (safety ceiling: >30 API calls/min).",
+          resumeAt: noted.resumeAt,
+        };
+      }
+      const result = await fn();
+      if (reqOpts.mutating) lastMutatingAt = nowFn();
+      return result;
+    };
+
+    const next = chain.then(run, run);
+    // Keep chain alive even if a job rejects.
+    chain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  return {
+    status,
+    noteCall,
+    pauseForRetry,
+    applyRateLimitFromResponse,
+    enqueue,
+    /** @internal test helper */
+    _callAt: () => callAt.slice(),
+  };
+}
+
+/**
+ * Local fingerprint → issue map (dedupe store).
+ * @param {Record<string, { number: number, url: string, state: string, lastSeen: number }>} [map]
+ */
+export function createDedupeStore(map = {}) {
+  const store = { ...map };
+
+  return {
+    get(fingerprint) {
+      return store[fingerprint] || null;
+    },
+    set(fingerprint, entry) {
+      store[fingerprint] = {
+        number: entry.number,
+        url: entry.url,
+        state: entry.state || "open",
+        lastSeen: entry.lastSeen ?? Date.now(),
+      };
+    },
+    toJSON() {
+      return { ...store };
+    },
+  };
+}
+
+/**
+ * Pending offline / retry queue.
+ * @param {Array<Record<string, unknown>>} [items]
+ */
+export function createPendingQueue(items = []) {
+  let queue = Array.isArray(items) ? items.slice(0, MAX_PENDING) : [];
+
+  return {
+    list() {
+      return queue.slice();
+    },
+    size() {
+      return queue.length;
+    },
+    toJSON() {
+      return queue.slice();
+    },
+    prune(now = Date.now()) {
+      queue = queue.filter((item) => {
+        const created = typeof item.createdAt === "number" ? item.createdAt : now;
+        return now - created < PENDING_MAX_AGE_MS;
+      });
+      if (queue.length > MAX_PENDING) queue = queue.slice(-MAX_PENDING);
+      return queue.length;
+    },
+    enqueue(item, now = Date.now()) {
+      this.prune(now);
+      const entry = {
+        ...item,
+        createdAt: typeof item.createdAt === "number" ? item.createdAt : now,
+        attempts: typeof item.attempts === "number" ? item.attempts : 0,
+        nextAttemptAt: typeof item.nextAttemptAt === "number" ? item.nextAttemptAt : now,
+      };
+      const idx = queue.findIndex((q) => q.fingerprint === entry.fingerprint);
+      if (idx >= 0) queue[idx] = entry;
+      else {
+        if (queue.length >= MAX_PENDING) queue.shift();
+        queue.push(entry);
+      }
+      return entry;
+    },
+    remove(fingerprint) {
+      queue = queue.filter((q) => q.fingerprint !== fingerprint);
+    },
+    /** Next backoff delay after `attempts` failures (ms). */
+    backoffMs(attempts) {
+      const n = Math.max(0, attempts | 0);
+      return Math.min(60 * 60 * 1000, 30_000 * 2 ** Math.min(n, 6));
+    },
+    markFailed(fingerprint, now = Date.now()) {
+      const item = queue.find((q) => q.fingerprint === fingerprint);
+      if (!item) return null;
+      item.attempts = (item.attempts || 0) + 1;
+      item.nextAttemptAt = now + this.backoffMs(item.attempts);
+      item.lastError = "retry";
+      return item;
+    },
+    due(now = Date.now()) {
+      this.prune(now);
+      return queue.filter((q) => (q.nextAttemptAt || 0) <= now);
+    },
+  };
+}
+
+/**
+ * @param {{
+ *   token: string,
+ *   version: string,
+ *   fetchImpl?: typeof fetch,
+ *   now?: () => number,
+ *   apiGate?: ReturnType<typeof createApiGate>,
+ * }} opts
+ */
+export function createGitHubClient(opts) {
+  const fetchImpl = opts.fetchImpl || globalThis.fetch;
+  const now = opts.now || (() => Date.now());
+  const version = opts.version || "0";
+  const token = opts.token;
+  const apiGate = opts.apiGate || createApiGate({ now });
+
+  function headers(extra = {}) {
+    return {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "User-Agent": githubUserAgent(version),
+      "X-GitHub-Api-Version": GITHUB_API_VERSION,
+      ...extra,
+    };
+  }
+
+  async function rawRequest(path, init = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetchImpl(`${GITHUB_API_BASE}${path}`, {
+        ...init,
+        headers: headers(init.headers || {}),
+        signal: controller.signal,
+      });
+      return response;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * All GitHub calls go through the gate (safety ceiling + serialization).
+   * @param {string} path
+   * @param {RequestInit & { mutating?: boolean }} [init]
+   */
+  async function request(path, init = {}) {
+    const mutating = Boolean(init.mutating) || (init.method && init.method !== "GET");
+    const gated = await apiGate.enqueue(async () => rawRequest(path, init), { mutating });
+    if (gated && typeof gated === "object" && gated.__githubGate && gated.ok === false) {
+      const err = new Error(gated.error || gated.status);
+      err.code = gated.status;
+      err.resumeAt = gated.resumeAt;
+      throw err;
+    }
+    return gated;
+  }
+
+  async function verifyRepoAccess() {
+    try {
+      const response = await request(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}`);
+      if (response.status === 401 || response.status === 403) {
+        if (response.status === 403) await apiGate.applyRateLimitFromResponse(response);
+        return {
+          ok: false,
+          repoAccess: false,
+          error:
+            "GitHub rejected the token (401/403). Check that it has Issues read/write on mastdest-max/msv80-windows-flasher only.",
+        };
+      }
+      if (response.status === 404) {
+        return {
+          ok: false,
+          repoAccess: false,
+          error: "Token cannot see the repository (404). Confirm repository access on the fine-grained token.",
+        };
+      }
+      if (!response.ok) {
+        return { ok: false, repoAccess: false, error: `GitHub HTTP ${response.status}` };
+      }
+      return { ok: true, repoAccess: true };
+    } catch (err) {
+      if (err && (err.code === "paused-safety" || err.code === "rate-limited")) {
+        return { ok: false, repoAccess: false, error: err.message, status: err.code };
+      }
+      return {
+        ok: false,
+        repoAccess: false,
+        error: err instanceof Error ? err.message : "Network error verifying token.",
+      };
+    }
+  }
+
+  /**
+   * Search GitHub for an open issue with the fingerprint marker.
+   * @param {string} fingerprint
+   * @param {ReturnType<typeof createDedupeStore>} dedupe
+   */
+  async function findExistingIssue(fingerprint, dedupe) {
+    const local = dedupe.get(fingerprint);
+    if (local && local.state === "open") {
+      return { source: "local", number: local.number, url: local.url, state: "open" };
+    }
+
+    const q = encodeURIComponent(
+      `repo:${GITHUB_OWNER}/${GITHUB_REPO} is:issue label:app-report "msv-fp:${fingerprint}" in:body`,
+    );
+    const response = await request(`/search/issues?q=${q}&per_page=5`);
+    if (response.status === 401 || response.status === 403) {
+      if (response.status === 403) await apiGate.applyRateLimitFromResponse(response);
+      const err = new Error(
+        "GitHub rejected the token (401/403). Check that it has Issues read/write on this repo only.",
+      );
+      err.code = "auth";
+      err.status = response.status;
+      throw err;
+    }
+    if (response.status === 404) {
+      const err = new Error("Token cannot see the repository (404).");
+      err.code = "not-found";
+      err.status = 404;
+      throw err;
+    }
+    if (response.status === 429) {
+      await apiGate.applyRateLimitFromResponse(response);
+      const err = new Error("GitHub rate limit (429).");
+      err.code = "rate-limit";
+      err.retryAfter = Math.ceil((apiGate.status().resumeAt - now()) / 1000) || 60;
+      throw err;
+    }
+    if (!response.ok) {
+      const err = new Error(`GitHub search HTTP ${response.status}`);
+      err.code = "http";
+      err.status = response.status;
+      throw err;
+    }
+    const data = await response.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+    const open = items.find((it) => it && it.state === "open" && typeof it.number === "number");
+    if (open) {
+      const url = open.html_url || `https://github.com/${GITHUB_REPO_SLUG}/issues/${open.number}`;
+      dedupe.set(fingerprint, { number: open.number, url, state: "open", lastSeen: now() });
+      return { source: "search", number: open.number, url, state: "open" };
+    }
+    if (local && local.state === "closed") {
+      return { source: "local", number: local.number, url: local.url, state: "closed" };
+    }
+    const closed = items.find((it) => it && it.state === "closed");
+    if (closed) {
+      const url = closed.html_url || `https://github.com/${GITHUB_REPO_SLUG}/issues/${closed.number}`;
+      dedupe.set(fingerprint, { number: closed.number, url, state: "closed", lastSeen: now() });
+      return { source: "search", number: closed.number, url, state: "closed" };
+    }
+    return null;
+  }
+
+  async function postComment(number, body) {
+    const response = await request(
+      `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${number}/comments`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ body: redactForIssue(body).slice(0, GITHUB_BODY_HARD_LIMIT - 1) }),
+        mutating: true,
+      },
+    );
+    return handleMutationResponse(response, "comment");
+  }
+
+  async function createIssue({ title, body, labels }) {
+    const response = await request(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: redactForIssue(title).slice(0, MAX_TITLE),
+        body: redactForIssue(body).slice(0, MAX_BODY),
+        labels,
+      }),
+      mutating: true,
+    });
+
+    if (response.status === 422 && labels.includes("auto-filed")) {
+      // Label may not exist — retry without auto-filed.
+      return createIssue({ title, body, labels: labels.filter((l) => l !== "auto-filed") });
+    }
+    return handleMutationResponse(response, "create");
+  }
+
+  async function handleMutationResponse(response, kind) {
+    if (response.status === 401 || response.status === 403) {
+      if (response.status === 403) await apiGate.applyRateLimitFromResponse(response);
+      const gate = apiGate.status();
+      if (gate.paused) {
+        const err = new Error(gate.status === "paused-safety" ? "paused-safety" : "GitHub rate limit.");
+        err.code = gate.status || "rate-limit";
+        err.resumeAt = gate.resumeAt;
+        throw err;
+      }
+      const err = new Error(
+        "GitHub rejected the token (401/403). Check that it has Issues read/write on mastdest-max/msv80-windows-flasher only.",
+      );
+      err.code = "auth";
+      err.status = response.status;
+      throw err;
+    }
+    if (response.status === 404) {
+      const err = new Error("Token cannot see the repository (404).");
+      err.code = "not-found";
+      err.status = 404;
+      throw err;
+    }
+    if (response.status === 429) {
+      await apiGate.applyRateLimitFromResponse(response);
+      const err = new Error("GitHub rate limit (429). Queued for retry.");
+      err.code = "rate-limit";
+      err.retryAfter = Math.ceil((apiGate.status().resumeAt - now()) / 1000) || 60;
+      throw err;
+    }
+    if (!response.ok) {
+      let detail = "";
+      try {
+        detail = (await response.text()).slice(0, 200);
+      } catch {
+        /* ignore */
+      }
+      const err = new Error(`GitHub ${kind} HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
+      err.code = "http";
+      err.status = response.status;
+      throw err;
+    }
+    const data = await response.json();
+    if (kind === "create") {
+      return {
+        number: data.number,
+        url: data.html_url || `https://github.com/${GITHUB_REPO_SLUG}/issues/${data.number}`,
+      };
+    }
+    return {
+      number: data.issue_url ? Number(String(data.issue_url).split("/").pop()) : undefined,
+      url: data.html_url,
+    };
+  }
+
+  function appendExcerptToBody(body, frames) {
+    const block = formatExcerptBlock(trimFrameExcerpt(frames));
+    if (!block) return body;
+    if (body.includes("```text")) return body;
+    return `${body.trimEnd()}\n\n#### Hex / log excerpt\n${block}`;
+  }
+
+  /**
+   * File or comment on an issue. Never returns the token.
+   * @param {ReturnType<typeof validateIssueInput> extends {ok:true, value:infer V} ? V : never} input
+   * @param {{
+   *   rate: RateLimiter,
+   *   dedupe: ReturnType<typeof createDedupeStore>,
+   *   pending: ReturnType<typeof createPendingQueue>,
+   *   batcher?: ReturnType<typeof createCommentBatcher>,
+   * }} stores
+   */
+  async function fileIssue(input, stores) {
+    const validated = validateIssueInput(input);
+    if (!validated.ok) {
+      return { ok: false, status: "error", error: validated.error };
+    }
+    const value = validated.value;
+
+    const gate = apiGate.status();
+    if (gate.paused) {
+      stores.pending.enqueue({ ...value }, now());
+      return {
+        ok: true,
+        status: gate.status || "rate-limited",
+        error:
+          gate.status === "paused-safety"
+            ? "GitHub filing paused (safety ceiling)."
+            : "GitHub rate-limited; queued.",
+        resumeAt: gate.resumeAt,
+      };
+    }
+
+    const title = redactForIssue(value.title).slice(0, MAX_TITLE);
+    const summary = redactForIssue(value.summary).slice(0, MAX_SUMMARY);
+    let body = redactForIssue(value.body).slice(0, MAX_BODY);
+    body = appendExcerptToBody(body, value.frames);
+    body = redactForIssue(body).slice(0, MAX_BODY);
+    const marker = fingerprintMarker(value.fingerprint);
+    if (!body.includes(marker)) {
+      body = `${body.trimEnd()}\n\n${marker}`;
+    }
+    const footer = issueFooter(version, value.initiatedBy);
+    if (!body.includes(footer)) {
+      body = `${body.trimEnd()}\n\n${footer}`;
+    }
+    body = body.slice(0, MAX_BODY);
+
+    const frames = trimFrameExcerpt(value.frames);
+    const batcher = stores.batcher;
+
+    try {
+      const existing = await findExistingIssue(value.fingerprint, stores.dedupe);
+      if (existing && existing.state === "open") {
+        if (!batcher) {
+          // Fallback without batcher: single immediate comment (tests).
+          const commentBody = [
+            "### Recurrence update",
+            summary || title,
+            "",
+            `- Occurrences since last comment: **${value.occurrenceCount}**`,
+            `Severity: ${value.severity} · Category: ${value.category}`,
+            frames.length ? formatExcerptBlock(frames) : "",
+            marker,
+          ]
+            .filter(Boolean)
+            .join("\n");
+          const parts = splitForGitHub(commentBody);
+          let commented = null;
+          for (const part of parts) {
+            commented = await postComment(existing.number, part);
+          }
+          stores.dedupe.set(value.fingerprint, {
+            number: existing.number,
+            url: existing.url,
+            state: "open",
+            lastSeen: now(),
+          });
+          stores.pending.remove(value.fingerprint);
+          return {
+            ok: true,
+            status: "commented",
+            number: existing.number,
+            url: existing.url || commented?.url,
+            occurrenceCount: value.occurrenceCount,
+          };
+        }
+
+        const decision = batcher.recordOccurrence(value.fingerprint, {
+          count: value.occurrenceCount,
+          firstSeen: value.firstSeen ?? now(),
+          lastSeen: value.lastSeen ?? now(),
+          title,
+          summary,
+          severity: value.severity,
+          category: value.category,
+          excerpt: frames,
+          body,
+          initiatedBy: value.initiatedBy,
+        });
+
+        if (decision.action === "batched") {
+          return {
+            ok: true,
+            status: "batched",
+            number: existing.number,
+            url: existing.url,
+            occurrenceCount: decision.aggregate?.count,
+            flushAt: decision.flushAt,
+          };
+        }
+
+        // flush-now
+        if (!batcher.canPostComment(value.fingerprint)) {
+          return {
+            ok: true,
+            status: "batched",
+            number: existing.number,
+            url: existing.url,
+            error: "Comment cap (5/hour) reached for this fingerprint; will retry later.",
+          };
+        }
+
+        const agg = batcher.takePending(value.fingerprint);
+        const commentBody = batcher.buildCommentBody(value.fingerprint, agg || decision.aggregate);
+        const parts = splitForGitHub(commentBody);
+        let commented = null;
+        let posted = 0;
+        for (const part of parts) {
+          if (!batcher.canPostComment(value.fingerprint)) break;
+          commented = await postComment(existing.number, part);
+          batcher.markCommented(value.fingerprint);
+          posted += 1;
+        }
+
+        // Optional full capture as extra comments.
+        const wantCapture =
+          value.attachFullCapture ||
+          (value.fullCapture &&
+            buildCaptureCommentParts(value.fingerprint, value.fullCapture).length <= CAPTURE_AUTO_MAX_PARTS &&
+            value.initiatedBy === "assistant" &&
+            value.fullCapture.length > 0);
+        if (wantCapture && value.fullCapture) {
+          const captureParts = buildCaptureCommentParts(value.fingerprint, value.fullCapture);
+          for (const part of captureParts) {
+            if (!batcher.canPostComment(value.fingerprint)) break;
+            await postComment(existing.number, part);
+            batcher.markCommented(value.fingerprint);
+            posted += 1;
+          }
+        }
+
+        stores.dedupe.set(value.fingerprint, {
+          number: existing.number,
+          url: existing.url,
+          state: "open",
+          lastSeen: now(),
+        });
+        stores.pending.remove(value.fingerprint);
+        return {
+          ok: true,
+          status: "commented",
+          number: existing.number,
+          url: existing.url || commented?.url,
+          occurrenceCount: agg?.count || value.occurrenceCount,
+          commentsPosted: posted,
+        };
+      }
+
+      const rateCheckNew = stores.rate.check(value.fingerprint, { countAsNew: true });
+      if (!rateCheckNew.ok) {
+        return {
+          ok: false,
+          status: rateCheckNew.status,
+          error: rateCheckNew.error,
+        };
+      }
+
+      const labels = ["app-report"];
+      if (value.initiatedBy === "assistant") labels.push("auto-filed");
+
+      // Split oversized issue bodies: first part is the issue, rest become comments after create.
+      const bodyParts = splitForGitHub(body);
+      const created = await createIssue({ title, body: bodyParts[0], labels });
+      stores.rate.markFiled(value.fingerprint);
+      stores.dedupe.set(value.fingerprint, {
+        number: created.number,
+        url: created.url,
+        state: "open",
+        lastSeen: now(),
+      });
+      stores.pending.remove(value.fingerprint);
+
+      for (let i = 1; i < bodyParts.length; i++) {
+        if (batcher && !batcher.canPostComment(value.fingerprint)) break;
+        await postComment(
+          created.number,
+          `${fingerprintMarker(value.fingerprint, `${i + 1}/${bodyParts.length}`)}\n${bodyParts[i]}`,
+        );
+        if (batcher) batcher.markCommented(value.fingerprint);
+      }
+
+      const attach =
+        value.attachFullCapture ||
+        (value.fullCapture &&
+          value.initiatedBy === "assistant" &&
+          buildCaptureCommentParts(value.fingerprint, value.fullCapture).length <= CAPTURE_AUTO_MAX_PARTS);
+      if (attach && value.fullCapture) {
+        const captureParts = buildCaptureCommentParts(value.fingerprint, value.fullCapture);
+        for (const part of captureParts) {
+          if (batcher && !batcher.canPostComment(value.fingerprint)) break;
+          await postComment(created.number, part);
+          if (batcher) batcher.markCommented(value.fingerprint);
+        }
+      }
+
+      return { ok: true, status: "created", number: created.number, url: created.url };
+    } catch (err) {
+      const code = err && err.code;
+      if (code === "paused-safety") {
+        stores.pending.enqueue({ ...value, title, summary, body }, now());
+        return { ok: true, status: "paused-safety", error: err.message, resumeAt: err.resumeAt };
+      }
+      if (code === "rate-limit" || code === "rate-limited") {
+        const retryAfter = (err.retryAfter || 60) * 1000;
+        stores.pending.enqueue(
+          {
+            ...value,
+            title,
+            summary,
+            body,
+            nextAttemptAt: now() + retryAfter,
+          },
+          now(),
+        );
+        return { ok: true, status: "queued", error: err.message };
+      }
+      if (code === "auth" || code === "not-found") {
+        return { ok: false, status: "error", error: err.message };
+      }
+      // Network / abort / other → queue offline
+      stores.pending.enqueue({ ...value, title, summary, body }, now());
+      return { ok: true, status: "queued", error: err instanceof Error ? err.message : "Network error." };
+    }
+  }
+
+  /**
+   * Flush a pending comment aggregate for one fingerprint (timer / shutdown).
+   */
+  async function flushComment(fingerprint, stores) {
+    const batcher = stores.batcher;
+    if (!batcher) return { ok: false, status: "error", error: "No batcher." };
+    const agg = batcher.takePending(fingerprint);
+    if (!agg) return { ok: true, status: "noop" };
+    const local = stores.dedupe.get(fingerprint);
+    if (!local || local.state !== "open") {
+      // Put back and skip.
+      batcher.recordOccurrence(fingerprint, agg);
+      return { ok: false, status: "error", error: "No open issue for fingerprint." };
+    }
+    if (!batcher.canPostComment(fingerprint)) {
+      batcher.recordOccurrence(fingerprint, agg);
+      return { ok: true, status: "batched", error: "Comment hour cap reached." };
+    }
+    const gate = apiGate.status();
+    if (gate.paused) {
+      batcher.recordOccurrence(fingerprint, agg);
+      stores.pending.enqueue({ fingerprint, ...agg }, now());
+      return { ok: true, status: gate.status || "rate-limited" };
+    }
+    try {
+      const commentBody = batcher.buildCommentBody(fingerprint, agg);
+      const parts = splitForGitHub(commentBody);
+      let commented = null;
+      for (const part of parts) {
+        if (!batcher.canPostComment(fingerprint)) break;
+        commented = await postComment(local.number, part);
+        batcher.markCommented(fingerprint);
+      }
+      return {
+        ok: true,
+        status: "commented",
+        number: local.number,
+        url: local.url || commented?.url,
+        occurrenceCount: agg.count,
+      };
+    } catch (err) {
+      batcher.recordOccurrence(fingerprint, agg);
+      const code = err && err.code;
+      if (code === "rate-limit" || code === "rate-limited" || code === "paused-safety") {
+        return { ok: true, status: code === "paused-safety" ? "paused-safety" : "queued", error: err.message };
+      }
+      return { ok: false, status: "error", error: err instanceof Error ? err.message : "Flush failed." };
+    }
+  }
+
+  return {
+    verifyRepoAccess,
+    findExistingIssue,
+    fileIssue,
+    flushComment,
+    request,
+    apiGate,
+  };
+}
+
+/**
+ * Append a history entry (capped). Never stores tokens.
+ * @param {Array<Record<string, unknown>>} history
+ * @param {Record<string, unknown>} entry
+ */
+export function pushHistory(history, entry) {
+  const next = Array.isArray(history) ? history.slice() : [];
+  next.push({
+    at: entry.at ?? Date.now(),
+    title: redactForIssue(String(entry.title || "")).slice(0, MAX_TITLE),
+    status: entry.status,
+    number: entry.number,
+    url: entry.url,
+    category: entry.category,
+    initiatedBy: entry.initiatedBy,
+    occurrenceCount: entry.occurrenceCount,
+  });
+  while (next.length > MAX_HISTORY) next.shift();
+  return next;
+}
+
+/**
+ * Ensure a return value never contains a raw token string (test helper / defense).
+ * @param {unknown} value
+ * @param {string} token
+ */
+export function assertNoTokenLeak(value, token) {
+  if (!token) return true;
+  const json = JSON.stringify(value);
+  return !json.includes(token);
+}
+
+/**
+ * Pure IPC sender guard (testable without Electron).
+ * @param {{ sender?: unknown }} event
+ * @param {{ isDestroyed?: () => boolean, webContents?: unknown } | null | undefined} windowRef
+ */
+export function guardOwnSender(event, windowRef) {
+  try {
+    if (!windowRef || (typeof windowRef.isDestroyed === "function" && windowRef.isDestroyed())) return false;
+    return Boolean(event && event.sender && event.sender === windowRef.webContents);
+  } catch {
+    return false;
+  }
+}
+
+/** Channel names registered for GitHub filing — used by registration tests. */
+export const GITHUB_IPC_CHANNELS = Object.freeze([
+  "assistant:github-status",
+  "assistant:github-set-token",
+  "assistant:github-clear-token",
+  "assistant:file-issue",
+  "assistant:github-history",
+  "assistant:github-flush-queue",
+  "assistant:github-set-mode",
+  "assistant:github-set-limit",
+]);
