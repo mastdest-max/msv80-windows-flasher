@@ -66,19 +66,9 @@ function readMeta(id) {
   }
 }
 
-export function repositoryPlugin() {
-  return {
-    name: "app-builder:repository",
-    apply: "serve",
-    configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        const pathOnly = (req.url ?? "").split("?", 1)[0] ?? "";
-        if (pathOnly !== "/api/repository") {
-          next();
-          return;
-        }
-        try {
-          const url = new URL(req.url ?? "", "http://localhost");
+export async function handleRepository(req, res) {
+  try {
+    const url = new URL(req.url ?? "", "http://localhost");
           const method = (req.method ?? "GET").toUpperCase();
           if (method === "GET" && url.searchParams.get("pack")) {
             const wanted = new Set(url.searchParams.get("pack").split(",").filter(Boolean));
@@ -182,6 +172,20 @@ export function repositoryPlugin() {
           const tooBig = err && err.code === "LIMIT";
           sendJson(res, tooBig ? 413 : 500, { error: tooBig ? "One piece is too large." : "The repository could not store that file." });
         }
+}
+
+export function repositoryPlugin() {
+  return {
+    name: "app-builder:repository",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const pathOnly = (req.url ?? "").split("?", 1)[0] ?? "";
+        if (pathOnly !== "/api/repository") {
+          next();
+          return;
+        }
+        await handleRepository(req, res);
       });
     },
   };
