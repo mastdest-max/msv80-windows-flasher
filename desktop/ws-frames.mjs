@@ -50,10 +50,20 @@ export function parseWsFrames(buffer, opts = {}) {
     const first = buffer[offset];
     const second = buffer[offset + 1];
     const fin = (first & 0x80) !== 0;
+    const rsv = first & 0x70;
     const opcode = first & 0x0f;
     const masked = (second & 0x80) !== 0;
     let length = second & 0x7f;
     let headerLen = 2;
+
+    // RFC 6455: we negotiate no extensions, so RSV must be clear.
+    if (rsv !== 0) {
+      return { frames, rest: buffer.subarray(offset), error: "RSV bits must be clear" };
+    }
+    // Reserved / unknown opcodes fail the connection (3–7 data, 0xB–0xF control).
+    if ((opcode >= 0x3 && opcode <= 0x7) || (opcode >= 0xb && opcode <= 0xf)) {
+      return { frames, rest: buffer.subarray(offset), error: "unknown opcode" };
+    }
 
     if (length === 126) {
       if (buffer.length - offset < 4) break;
@@ -160,7 +170,7 @@ export function assembleWsMessages(frames, state, maxPayload = MAX_WS_PAYLOAD) {
       continue;
     }
 
-    // Unknown opcodes: ignore
+    return { messages, control, error: "unknown opcode" };
   }
 
   return { messages, control };

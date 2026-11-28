@@ -1,17 +1,10 @@
-import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, appendFileSync, statSync, renameSync, unlinkSync } from "node:fs";
 import { createServer } from "node:http";
-import { connect as connectTcp, createServer as createTcpServer } from "node:net";
-import { extname, join, normalize } from "node:path";
+import { extname, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
-import {
-  MAX_WS_PAYLOAD,
-  assembleWsMessages,
-  emptyAssembleState,
-  encodeWsFrame,
-  parseWsFrames,
-} from "./ws-frames.mjs";
+import { resolveStaticPath } from "./static-path.mjs";
+import { createXhpBridge } from "./xhp-bridge.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const dist = join(here, "dist");
@@ -29,26 +22,17 @@ const TYPES = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-const XHP_HOST = "192.168.4.1";
-const XHP_PORTS = [23, 35000];
-const BRIDGE_PORT = 8770;
-
-/** @type {{listening: boolean, error?: string}} */
-let bridgeStatus = { listening: false };
-/** @type {import("node:net").Server | null} */
-let bridgeServer = null;
 /** @type {import("node:http").Server | null} */
 let httpServer = null;
-/** @type {Set<import("node:net").Socket>} */
-const adapterSockets = new Set();
-/** @type {Set<import("node:net").Socket>} */
-const browserSockets = new Set();
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
 /** @type {string} */
 let localOrigin = "";
 let shuttingDown = false;
 let logPath = "";
+
+/** @type {ReturnType<typeof createXhpBridge> | null} */
+let xhpBridge = null;
 
 function logLine(message) {
   const line = `[${new Date().toISOString()}] ${message}\n`;
@@ -78,238 +62,6 @@ function logLine(message) {
   } catch {
     /* ignore */
   }
-}
-
-function destroySocket(socket) {
-  if (!socket) return;
-  try {
-    socket.removeAllListeners();
-  } catch {
-    /* ignore */
-  }
-  try {
-    socket.destroy();
-  } catch {
-    /* ignore */
-  }
-}
-
-function tryAdapterPort(port) {
-  return new Promise((resolve, reject) => {
-    const socket = connectTcp({ host: XHP_HOST, port, noDelay: true });
-    const timer = setTimeout(() => {
-      socket.destroy();
-      reject(Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }));
-    }, 2000);
-    socket.once("connect", () => {
-      clearTimeout(timer);
-      resolve(socket);
-    });
-    socket.once("error", (err) => {
-      clearTimeout(timer);
-      reject(err);
-    });
-  });
-}
-
-async function openAdapter() {
-  let refused = false;
-  let offline = false;
-  for (let attempt = 0; attempt < 8; attempt++) {
-    for (const port of XHP_PORTS) {
-      if (refused && port === 35000) continue;
-      try {
-        return await tryAdapterPort(port);
-      } catch (err) {
-        const code = err && err.code;
-        if (code === "ECONNREFUSED" && port === 35000) refused = true;
-        else if (code === "ENETUNREACH" || code === "EHOSTUNREACH" || code === "ENETDOWN" || code === "EHOSTDOWN") offline = true;
-      }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 700));
-  }
-  if (offline) {
-    throw new Error("Windows is not on the adapter Wi-Fi. Turn off Connect automatically on your home Wi-Fi, join the adapter, and leave the scanner plugged in.");
-  }
-  throw new Error("The adapter did not open. Leave it plugged in, join its Wi-Fi, and press Connect again.");
-}
-
-function startXhpBridge() {
-  /** @type {{browser: import("node:net").Socket, tcp: import("node:net").Socket | null} | null} */
-  let activeSession = null;
-
-  const closeSession = (session) => {
-    if (!session) return;
-    if (activeSession === session) activeSession = null;
-    if (session.tcp) {
-      adapterSockets.delete(session.tcp);
-      destroySocket(session.tcp);
-      session.tcp = null;
-    }
-    if (session.browser) {
-      browserSockets.delete(session.browser);
-      destroySocket(session.browser);
-    }
-  };
-
-  const server = createTcpServer((browser) => {
-    browserSockets.add(browser);
-    let buffer = Buffer.alloc(0);
-    let opened = false;
-    let gone = false;
-    const assemble = emptyAssembleState();
-    /** @type {{browser: import("node:net").Socket, tcp: import("node:net").Socket | null}} */
-    const session = { browser, tcp: null };
-
-    const drop = () => {
-      if (gone) return;
-      gone = true;
-      closeSession(session);
-    };
-
-    const writeBrowser = (chunk) => {
-      if (browser.destroyed || gone) return false;
-      const ok = browser.write(chunk);
-      if (!ok && session.tcp && !session.tcp.isPaused()) {
-        session.tcp.pause();
-        browser.once("drain", () => {
-          if (session.tcp && !session.tcp.destroyed) session.tcp.resume();
-        });
-      }
-      return ok;
-    };
-
-    const takeFrames = () => {
-      const parsed = parseWsFrames(buffer, { maxPayload: MAX_WS_PAYLOAD, requireMasked: true });
-      buffer = parsed.rest;
-      if (parsed.error) {
-        drop();
-        return;
-      }
-      const assembled = assembleWsMessages(parsed.frames, assemble, MAX_WS_PAYLOAD);
-      if (assembled.error) {
-        drop();
-        return;
-      }
-      for (const ctrl of assembled.control) {
-        if (ctrl.opcode === 0x8) {
-          try {
-            writeBrowser(encodeWsFrame(0x8, ctrl.payload));
-          } catch {
-            /* ignore */
-          }
-          browser.end();
-          drop();
-          return;
-        }
-        if (ctrl.opcode === 0x9) {
-          writeBrowser(encodeWsFrame(0x0a, ctrl.payload));
-          continue;
-        }
-        // 0xA pong: ignore
-      }
-      for (const msg of assembled.messages) {
-        if (session.tcp && (msg.opcode === 0x1 || msg.opcode === 0x2) && msg.payload.length) {
-          const ok = session.tcp.write(msg.payload);
-          if (!ok && !browser.isPaused()) {
-            browser.pause();
-            session.tcp.once("drain", () => {
-              if (!browser.destroyed) browser.resume();
-            });
-          }
-        }
-      }
-    };
-
-    browser.on("data", (chunk) => {
-      buffer = Buffer.concat([buffer, chunk]);
-      if (!opened) {
-        const end = buffer.indexOf("\r\n\r\n");
-        if (end < 0) {
-          if (buffer.length > 8192) drop();
-          return;
-        }
-        const head = buffer.subarray(0, end).toString("latin1");
-        buffer = buffer.subarray(end + 4);
-        const upgrade = /Upgrade:\s*websocket/i.test(head);
-        const key = head.match(/Sec-WebSocket-Key:\s*(.+)/i)?.[1]?.trim() ?? "";
-        if (!upgrade || !key) {
-          try {
-            browser.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
-          } catch {
-            /* ignore */
-          }
-          drop();
-          return;
-        }
-        const accept = createHash("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
-        browser.write(
-          `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
-        );
-        opened = true;
-
-        if (activeSession && activeSession !== session) {
-          closeSession(activeSession);
-        }
-        activeSession = session;
-
-        openAdapter()
-          .then((socket) => {
-            if (gone || browser.destroyed) {
-              socket.destroy();
-              return;
-            }
-            try {
-              socket.setKeepAlive(true, 10000);
-              socket.setNoDelay(true);
-            } catch {
-              /* ignore */
-            }
-            adapterSockets.add(socket);
-            session.tcp = socket;
-            writeBrowser(encodeWsFrame(0x1, "ok"));
-            socket.on("data", (data) => {
-              if (!browser.destroyed && !gone) writeBrowser(encodeWsFrame(0x2, data));
-            });
-            socket.on("close", () => {
-              adapterSockets.delete(socket);
-              if (!browser.destroyed) browser.end();
-              drop();
-            });
-            socket.on("error", () => {
-              adapterSockets.delete(socket);
-              if (!browser.destroyed) browser.end();
-              drop();
-            });
-            if (buffer.length) takeFrames();
-          })
-          .catch((err) => {
-            writeBrowser(encodeWsFrame(0x1, err instanceof Error ? err.message : "The adapter did not open."));
-            browser.end();
-            drop();
-          });
-        return;
-      }
-      takeFrames();
-    });
-    browser.on("close", drop);
-    browser.on("error", drop);
-  });
-
-  bridgeServer = server;
-  server.on("error", (err) => {
-    const code = err && err.code ? String(err.code) : "error";
-    const message =
-      code === "EADDRINUSE"
-        ? `Port ${BRIDGE_PORT} is already in use. Close the other bridge or program using it, then restart MSV Bench.`
-        : `xHP bridge failed to listen on 127.0.0.1:${BRIDGE_PORT} (${code}).`;
-    bridgeStatus = { listening: false, error: message };
-    logLine(message);
-  });
-  server.listen(BRIDGE_PORT, "127.0.0.1", () => {
-    bridgeStatus = { listening: true };
-    logLine(`xHP bridge listening on 127.0.0.1:${BRIDGE_PORT}`);
-  });
 }
 
 function allowUsbLead() {
@@ -417,10 +169,15 @@ function serve(handleRepository) {
         }
         return;
       }
-      const relative = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");
-      const wanted = relative === "/" || relative === "\\" ? "index.html" : relative.replace(/^[/\\]+/, "");
-      const file = join(dist, wanted);
-      if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) {
+
+      const resolved = resolveStaticPath(dist, url.pathname);
+      if (!resolved.ok) {
+        res.statusCode = resolved.status;
+        res.end(resolved.status === 400 ? "Bad request" : "Not found");
+        return;
+      }
+      const file = resolved.file;
+      if (!existsSync(file) || !statSync(file).isFile()) {
         res.statusCode = 404;
         res.end("Not found");
         return;
@@ -443,25 +200,13 @@ function shutdownResources() {
   shuttingDown = true;
   logLine("Shutting down.");
 
-  for (const socket of adapterSockets) destroySocket(socket);
-  adapterSockets.clear();
-  for (const socket of browserSockets) destroySocket(socket);
-  browserSockets.clear();
-
-  if (bridgeServer) {
+  if (xhpBridge) {
     try {
-      bridgeServer.close();
+      void xhpBridge.stop();
     } catch {
       /* ignore */
     }
-    try {
-      bridgeServer.closeAllConnections?.();
-    } catch {
-      /* ignore */
-    }
-    bridgeServer = null;
   }
-  bridgeStatus = { listening: false, error: "Bridge stopped." };
 
   if (httpServer) {
     try {
@@ -539,10 +284,19 @@ async function open() {
   const devStore = join(here, "..", "scripts", "repository-store.mjs");
   const { handleRepository } = await import(pathToFileURL(existsSync(store) ? store : devStore).href);
 
-  ipcMain.handle("xhp-bridge-status", () => ({ ...bridgeStatus }));
+  xhpBridge = createXhpBridge({
+    host: "192.168.4.1",
+    ports: [23, 35000],
+    listenPort: 8770,
+    listenHost: "127.0.0.1",
+    getAllowedOrigins: () => (localOrigin ? [localOrigin] : []),
+    log: logLine,
+  });
+
+  ipcMain.handle("xhp-bridge-status", () => (xhpBridge ? xhpBridge.status() : { listening: false }));
 
   allowUsbLead();
-  startXhpBridge();
+  await xhpBridge.start();
   const url = await serve(handleRepository);
   localOrigin = url;
 
