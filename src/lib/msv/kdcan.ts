@@ -82,6 +82,7 @@ export function readVoltageByte(reply: Uint8Array): number | null {
 
 /** ISO-TP telegram, adapter firmware 0x0009 or newer (telegram type 0x03). */
 export function createIsoTpTelegram(txId: number, rxId: number, payload: Uint8Array, baud500 = true): Uint8Array {
+  if (payload.length > 0xffff) throw new Error("ISO-TP payload is too long for one adapter telegram.");
   const out = new Uint8Array(payload.length + 14);
   out[0] = 0x00;
   out[1] = 0x03;
