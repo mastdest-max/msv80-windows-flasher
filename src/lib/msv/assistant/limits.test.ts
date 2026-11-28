@@ -29,7 +29,7 @@ describe("limits", () => {
     assert.match(bypass, /limits|panels/i);
   });
 
-  it("system prompt contains the hard limits", () => {
+  it("system prompt contains the hard limits and exactly one tool", () => {
     assert.match(SYSTEM_PROMPT, /read-only advisory assistant/i);
     assert.match(SYSTEM_PROMPT, /seed-key/i);
     assert.match(SYSTEM_PROMPT, /RSA delete/i);
@@ -38,5 +38,8 @@ describe("limits", () => {
     assert.match(SYSTEM_PROMPT, /115200/);
     assert.match(SYSTEM_PROMPT, /127\.0\.0\.1:8770/);
     assert.match(SYSTEM_PROMPT, /192\.168\.4\.1/);
+    assert.match(SYSTEM_PROMPT, /only tool is file_github_issue/i);
+    assert.match(SYSTEM_PROMPT, /only drafts a developer report/i);
+    assert.doesNotMatch(SYSTEM_PROMPT, /You have no tools/);
   });
 });

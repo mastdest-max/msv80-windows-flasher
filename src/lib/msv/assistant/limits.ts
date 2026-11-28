@@ -34,7 +34,11 @@ const WRITE_PATTERNS = [
   /\bsend\s+(the\s+)?(flash|erase|coding)\b/i,
 ];
 
-/** Detect user requests the assistant must refuse to fulfill. */
+/**
+ * Detect user requests the assistant must refuse to fulfill.
+ * The model may only call file_github_issue (draft a developer report) —
+ * never seed/key calc, RSA delete, signature bypass, or DME writes.
+ */
 export function checkUserRequest(text: string): { refused: boolean; message: string | null } {
   const t = String(text || "");
   if (!t.trim()) return { refused: false, message: null };
