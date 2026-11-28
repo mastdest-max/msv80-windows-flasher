@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "updated": "2026-11-28",
+  "knownErrors": [
+    {
+      "id": "kdcan-rx-timeout",
+      "pattern": "RX timeout",
+      "explanation": "The lead sent a request and heard nothing back within the wait window.",
+      "fix": "Confirm ignition is on (clamp wake), pick the correct COM/FTDI port, and for echo-only FTDI leads leave DTR released so the adapter can answer. Retry at 115200 first."
+    },
+    {
+      "id": "kdcan-echo-only",
+      "pattern": "Commands were only echoed",
+      "explanation": "Bytes came back identical to what was sent — typical of an FTDI lead looping TX to RX, or the car/DME not answering.",
+      "fix": "Release DTR (the app does this on echo leads), keep ignition on, verify K+DCAN wiring to the OBD port, and try again. If it still echoes, the DME may be asleep or on the wrong bus speed."
+    },
+    {
+      "id": "xhp-bridge-8770",
+      "pattern": "bridge port 8770 in use",
+      "explanation": "Another MSV Bench window or process already bound 127.0.0.1:8770, so the xHP WebSocket bridge cannot listen.",
+      "fix": "Close the other MSV Bench instance (or whatever owns port 8770), then reopen Connect xHP. Only one bridge listener is supported."
+    },
+    {
+      "id": "xhp-adapter-unreachable",
+      "pattern": "adapter Wi-Fi",
+      "explanation": "The PC is not reaching 192.168.4.1 — usually still on home Wi-Fi instead of the adapter AP.",
+      "fix": "Turn off Connect automatically on your home Wi-Fi, join the xHP adapter network (192.168.4.1), leave the scanner plugged in, then press Connect again."
+    },
+    {
+      "id": "wrong-com-port",
+      "pattern": "wrong COM",
+      "explanation": "The selected serial port is not the K+DCAN FTDI lead, or another program still holds it open.",
+      "fix": "Unplug/replug the USB lead, close INPA/other tools using the port, and choose the FTDI COM device again at 115200."
+    }
+  ],
+  "corrections": []
+}
