@@ -3,8 +3,11 @@ import { describe, it } from "node:test";
 import {
   PortSession,
   RxBuffer,
+  WRITE_TIMEOUT_MS,
+  WriteTimeoutError,
   isAlreadyOpenError,
   openSerialPort,
+  writeWithTimeout,
   type BasicSerialPort,
 } from "./serial-io.ts";
 
@@ -188,7 +191,60 @@ describe("serial-io (CableLink helpers)", () => {
     rx.append(new Uint8Array([9, 8]));
     assert.deepEqual(Array.from(rx.sliceFromExchange()), [9, 8]);
   });
+
+  it("WriteTimeoutError marks the session disconnected and rejects the next write quickly", async () => {
+    const port = new FakePort({ hangWrite: true });
+    const lines: string[] = [];
+    const session = new PortSession(port, (line) => lines.push(line));
+    session.beginOpen();
+    await session.attach(115200, false);
+    assert.equal(session.connected, true);
+    assert.ok(session.writer);
+
+    const started = Date.now();
+    await assert.rejects(
+      () => writeWithTimeout(session.writer!, new Uint8Array([1, 2, 3]), 80),
+      (err: unknown) => err instanceof WriteTimeoutError,
+    );
+    assert.ok(Date.now() - started < 500);
+
+    session.noteWriteTimeout();
+    assert.equal(session.connected, false);
+    assert.equal(lines.filter((line) => line === "USB write timed out.").length, 1);
+    // Writer must not be reused: after noteWriteTimeout, session.writer is cleared by stopIo.
+    await sleep(30);
+    assert.equal(session.writer, null);
+    assert.equal(WRITE_TIMEOUT_MS, 3000);
+  });
+
+  it("PortSession afterOpen hook runs between open and getReader (CableLink setSignals path)", async () => {
+    const port = new FakePort();
+    const order: string[] = [];
+    const originalOpen = port.open.bind(port);
+    port.open = async () => {
+      order.push("open");
+      await originalOpen();
+    };
+    const session = new PortSession(port, () => {});
+    session.beginOpen();
+    await session.attach(115200, false, {
+      afterOpen: async () => {
+        order.push("afterOpen");
+        assert.ok(port.readable && port.writable);
+      },
+    });
+    order.push("attached");
+    assert.deepEqual(order, ["open", "afterOpen", "attached"]);
+    assert.equal(session.connected, true);
+    await session.close();
+  });
 });
+
+/*
+ * CableLink delegates open/close/pump/stopIo/exchange writes to PortSession.
+ * Full CableLink tests are not feasible under node strip-types because
+ * serial-session.ts imports ./logger ./modules ./kdcan without extensions.
+ */
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

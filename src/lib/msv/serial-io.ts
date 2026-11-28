@@ -1,5 +1,8 @@
 /** Shared serial I/O helpers used by CableLink. No protocol imports. */
 
+/** Shared with wifi-port WebSocket backpressure waits. */
+export const WRITE_TIMEOUT_MS = 3000;
+
 export type BasicSerialPort = {
   open(options: {
     baudRate: number;
@@ -12,6 +15,13 @@ export type BasicSerialPort = {
   readable: ReadableStream<Uint8Array> | null;
   writable: WritableStream<Uint8Array> | null;
 };
+
+export class WriteTimeoutError extends Error {
+  constructor(message = "USB write timed out. Unplug the lead, plug it back in, and Connect again.") {
+    super(message);
+    this.name = "WriteTimeoutError";
+  }
+}
 
 export class RxBuffer {
   private store = new Uint8Array(8192);
@@ -90,17 +100,17 @@ export function isAlreadyOpenError(err: unknown): boolean {
 export async function writeWithTimeout(
   writer: WritableStreamDefaultWriter<Uint8Array>,
   bytes: Uint8Array,
-  ms: number,
+  ms: number = WRITE_TIMEOUT_MS,
 ): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const write = writer.write(bytes);
+  // If the timeout wins, the abandoned write may still reject later — swallow it.
+  write.catch(() => undefined);
   try {
     await Promise.race([
-      writer.write(bytes),
+      write,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("USB write timed out. Unplug the lead, plug it back in, and Connect again.")),
-          ms,
-        );
+        timer = setTimeout(() => reject(new WriteTimeoutError()), ms);
       }),
     ]);
   } finally {
@@ -123,6 +133,11 @@ export async function openSerialPort(port: BasicSerialPort, baudRate: number): P
   }
 }
 
+export type PortSessionAttachOptions = {
+  /** Runs after port.open and before getReader/getWriter (e.g. setSignals). */
+  afterOpen?: () => Promise<void>;
+};
+
 /**
  * Own reader/writer for one open cycle. Used by CableLink and unit-tested without
  * pulling in protocol modules (Node strip-types cannot resolve extensionless imports).
@@ -136,6 +151,7 @@ export class PortSession {
   private opened = false;
   private linkConnected = false;
   private disconnectLogged = false;
+  private writeTimeoutLogged = false;
   private readonly port: BasicSerialPort;
   private readonly log: (line: string) => void;
 
@@ -159,13 +175,15 @@ export class PortSession {
   beginOpen(): void {
     this.closed = false;
     this.disconnectLogged = false;
+    this.writeTimeoutLogged = false;
   }
 
-  async attach(baudRate: number, releasePrevious: boolean): Promise<void> {
+  async attach(baudRate: number, releasePrevious: boolean, options?: PortSessionAttachOptions): Promise<void> {
     if (releasePrevious) await this.stopIo();
     this.linkConnected = false;
     try {
       await openSerialPort(this.port, baudRate);
+      if (options?.afterOpen) await options.afterOpen();
       if (!this.port.readable || !this.port.writable) throw new Error("The serial port has no data streams.");
       this.writer = this.port.writable.getWriter();
       this.reader = this.port.readable.getReader();
@@ -173,6 +191,7 @@ export class PortSession {
       this.linkConnected = true;
       this.closed = false;
       this.disconnectLogged = false;
+      this.writeTimeoutLogged = false;
       this.rx.clear();
       void this.pump(this.gen);
     } catch (err) {
@@ -188,6 +207,19 @@ export class PortSession {
     this.linkConnected = false;
     await this.stopIo();
     if (wasOpened) this.log("Port closed.");
+  }
+
+  /**
+   * Mark the link dead after a write timeout so the stuck writer is never reused.
+   * stopIo is started without awaiting (drivers may hang on cancel/close).
+   */
+  noteWriteTimeout(): void {
+    this.linkConnected = false;
+    if (!this.writeTimeoutLogged) {
+      this.writeTimeoutLogged = true;
+      this.log("USB write timed out.");
+    }
+    void this.stopIoBounded();
   }
 
   async stopIo(): Promise<void> {
@@ -217,6 +249,14 @@ export class PortSession {
       /* already closed */
     }
     this.opened = false;
+  }
+
+  /** Fire-and-forget stopIo with an internal deadline so a stuck driver cannot hang forever. */
+  private stopIoBounded(): Promise<void> {
+    return Promise.race([
+      this.stopIo().catch(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, WRITE_TIMEOUT_MS)),
+    ]).then(() => undefined);
   }
 
   private async releaseAfterFailedBind(): Promise<void> {
