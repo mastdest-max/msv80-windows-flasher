@@ -83,12 +83,31 @@ describe("knowledge", () => {
     assert.ok(bad.error);
   });
 
-  it("parse rejects bad input", () => {
+  it("parse rejects bad input and migrates v1→v2", () => {
     assert.throws(() => parse("{"), /not valid/);
-    assert.throws(() => parse({ version: 2, cars: {} }), /Unsupported/);
+    assert.throws(() => parse({ version: 99, cars: {} }), /Unsupported/);
     assert.throws(() => parse({ version: 1, cars: [] }), /cars map/);
     const ok = parse(serialize(emptyKnowledge()));
-    assert.equal(ok.version, 1);
+    assert.equal(ok.version, 2);
+    const v1 = parse(
+      JSON.stringify({
+        version: 1,
+        cars: {
+          car1: {
+            carKey: "car1",
+            label: "car1",
+            baselines: {},
+            knownErrors: [],
+            corrections: [],
+            notes: [],
+          },
+        },
+      }),
+    );
+    assert.equal(v1.version, 2);
+    assert.deepEqual(v1.cars.car1.pidLabels, {});
+    assert.deepEqual(v1.cars.car1.expectedCodes, []);
+    assert.deepEqual(v1.undo, []);
   });
 
   it("relevantEntries pulls matching known errors", () => {

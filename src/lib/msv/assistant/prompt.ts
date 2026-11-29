@@ -116,6 +116,22 @@ function compactContext(
     flagText ? `### Plausibility flags\n${flagText}` : "### Plausibility flags\n(none)",
     errors ? `### Known errors\n${errors}` : "",
     corrections ? `### Corrections\n${corrections}` : "",
+    knowledge.pidLabels && Object.keys(knowledge.pidLabels).length
+      ? `### PID labels\n${Object.entries(knowledge.pidLabels)
+          .slice(0, 20)
+          .map(([k, v]) => `- ${k}: ${v}`)
+          .join("\n")}`
+      : "",
+    knowledge.expectedCodes?.length
+      ? `### Expected codes\n${knowledge.expectedCodes
+          .slice(0, 20)
+          .map((e) => `- ${e.code}: ${e.reason}`)
+          .join("\n")}`
+      : "",
+    knowledge.lastSession
+      ? `### Last session\n${knowledge.lastSession.at} samples=${knowledge.lastSession.samples} codes=${knowledge.lastSession.codes.join(",") || "none"}`
+      : "",
+    snapshot.demo?.active ? `### Demo\n${snapshot.demo.banner || "DEMO DATA — not from a car"}` : "",
     `### Log excerpt (last ${lines.length})\n${logExcerpt || "(empty)"}`,
   ]
     .filter(Boolean)
