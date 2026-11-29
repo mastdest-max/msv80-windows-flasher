@@ -42,6 +42,18 @@ describe("tool-call validator", () => {
       }).ok,
       false,
     );
+    assert.equal(
+      validateToolCall({
+        name: FILE_GITHUB_ISSUE_TOOL,
+        arguments: {
+          title: "Flash of DME fails at block 3",
+          summary: "Transfer stalls.",
+          severity: "high",
+          category: "flash",
+        },
+      }).ok,
+      true,
+    );
   });
 
   it("extractToolCalls reads OpenAI-style tool_calls", () => {

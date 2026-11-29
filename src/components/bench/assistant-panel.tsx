@@ -32,7 +32,19 @@ import {
   type AutofileDraft,
   type AutofileState,
 } from "@/lib/msv/assistant/autofile";
-import { computeFingerprint, trimFrameExcerpt } from "@/lib/msv/assistant/fingerprint";
+import {
+  computeFingerprint,
+  fingerprintForToolDraft,
+  trimFrameExcerpt,
+} from "@/lib/msv/assistant/fingerprint";
+import {
+  countDeclined,
+  decideDraftAction,
+  getFingerprintState,
+  nextFingerprintState,
+  requiresUserConfirmed,
+  type FingerprintDecision,
+} from "@/lib/msv/assistant/draft-policy";
 import { validateToolCall } from "@/lib/msv/assistant/tools";
 import {
   appPlatform,
@@ -135,9 +147,11 @@ export function AssistantPanel() {
   const [pendingDrafts, setPendingDrafts] = useState<IssueDraft[]>([]);
   const [history, setHistory] = useState<IssueHistoryEntry[]>([]);
   const [fileStatus, setFileStatus] = useState<string | null>(null);
+  const [fileFallbackUrl, setFileFallbackUrl] = useState<string | null>(null);
   const [attachFullCapture, setAttachFullCapture] = useState(false);
+  const [declinedCount, setDeclinedCount] = useState(0);
   const autofileRef = useRef<AutofileState>(emptyAutofileState());
-  const askedFingerprints = useRef<Record<string, true>>({});
+  const fingerprintDecisions = useRef<Record<string, FingerprintDecision>>({});
   const prevLink = useRef(false);
   const connectFailSeen = useRef(0);
 
@@ -353,33 +367,97 @@ export function AssistantPanel() {
     };
   }
 
-  async function applyDraft(draft: IssueDraft) {
-    if (ghMode === "off") return;
-    if (ghMode === "ask") {
-      // First time for this fingerprint → show draft; repeats go straight to main for comment batching.
-      if (!askedFingerprints.current[draft.fingerprint]) {
-        askedFingerprints.current[draft.fingerprint] = true;
-        setIssueDraft(draft);
-        setSection("report");
-        return;
-      }
-    }
-    await submitDraft(draft);
+  function syncDeclinedCount() {
+    setDeclinedCount(countDeclined(fingerprintDecisions.current));
   }
 
-  async function submitDraft(draft: IssueDraft) {
-    setFileStatus(null);
-    if (!desktop || !hasGhToken) {
-      setFileStatus(
-        desktop
-          ? "No GitHub token — opening prefilled issue URL instead."
-          : "Direct filing is available in the desktop app — opening prefilled issue URL.",
-      );
-      await openReportUrl(issueUrl({ title: draft.title, body: draft.body }));
+  function setFingerprintDecision(fingerprint: string, event: "show" | "file" | "discard" | "undo-decline") {
+    const cur = getFingerprintState(fingerprintDecisions.current, fingerprint);
+    fingerprintDecisions.current[fingerprint] = nextFingerprintState(cur, event);
+    syncDeclinedCount();
+  }
+
+  async function applyDraft(draft: IssueDraft) {
+    if (ghMode === "off") return;
+    const state = getFingerprintState(fingerprintDecisions.current, draft.fingerprint);
+    const action = decideDraftAction({
+      mode: ghMode,
+      desktop,
+      hasToken: hasGhToken,
+      state,
+      initiatedBy: draft.initiatedBy,
+    });
+
+    if (action === "drop") return;
+
+    if (action === "aggregate-into-pending-draft") {
+      setIssueDraft((prev) => {
+        if (!prev || prev.fingerprint !== draft.fingerprint) return prev;
+        return {
+          ...prev,
+          occurrenceCount: draft.occurrenceCount,
+          lastSeen: draft.lastSeen,
+          summary: draft.summary || prev.summary,
+          frames: draft.frames.length ? draft.frames : prev.frames,
+          body: draft.body || prev.body,
+        };
+      });
       return;
     }
+
+    if (action === "show-draft") {
+      setFingerprintDecision(draft.fingerprint, "show");
+      setIssueDraft(draft);
+      setSection("report");
+      setFileFallbackUrl(null);
+      if (!desktop || !hasGhToken) {
+        setFileStatus(
+          desktop
+            ? "No GitHub token — use “Open prefilled issue” to file manually."
+            : "Direct filing unavailable in the web build — use “Open prefilled issue”.",
+        );
+      }
+      return;
+    }
+
+    // submit | submit-comment-only
+    await submitDraft(draft, {
+      userConfirmed: requiresUserConfirmed(action) || undefined,
+    });
+  }
+
+  async function submitDraft(
+    draft: IssueDraft,
+    opts: { userConfirmed?: boolean; explicitOpenUrl?: boolean } = {},
+  ) {
+    setFileStatus(null);
+    setFileFallbackUrl(null);
+    const url = issueUrl({ title: draft.title, body: draft.body });
+
+    if (!desktop || !hasGhToken) {
+      // Assistant-initiated: never auto-open. Show draft + explicit URL button.
+      if (draft.initiatedBy === "assistant" && !opts.explicitOpenUrl) {
+        setIssueDraft(draft);
+        setSection("report");
+        setFileFallbackUrl(url);
+        setFileStatus(
+          desktop
+            ? "No GitHub token — use “Open prefilled issue” to file manually."
+            : "Direct filing unavailable in the web build — use “Open prefilled issue”.",
+        );
+        return;
+      }
+      setFileStatus(
+        desktop
+          ? "No GitHub token — opening prefilled issue URL."
+          : "Direct filing is available in the desktop app — opening prefilled issue URL.",
+      );
+      await openReportUrl(url);
+      return;
+    }
+
     const fullLog = snapshot.lines.map((l) => `[${l.source}] ${l.text}`).join("\n");
-    const result = await fileIssue({
+    const payload: Record<string, unknown> = {
       title: draft.title,
       summary: draft.summary,
       severity: draft.severity,
@@ -393,12 +471,18 @@ export function AssistantPanel() {
       frames: draft.frames,
       attachFullCapture: draft.attachFullCapture ?? attachFullCapture,
       fullCapture: draft.attachFullCapture || attachFullCapture ? fullLog : draft.fullCapture || "",
-    });
+    };
+    // userConfirmed only on explicit File click / approved comment repeats — never for automatic.
+    if (opts.userConfirmed === true) payload.userConfirmed = true;
+
+    const result = await fileIssue(payload);
     await handleFileResult(result, draft);
   }
 
   async function handleFileResult(result: FileIssueResult, draft: IssueDraft) {
     await refreshGithub();
+    const url = issueUrl({ title: draft.title, body: draft.body });
+
     if (result.status === "created" || result.status === "commented") {
       setFileStatus(
         result.status === "created"
@@ -406,6 +490,7 @@ export function AssistantPanel() {
           : `Commented on #${result.number} (${result.occurrenceCount ?? draft.occurrenceCount} occurrences)`,
       );
       setIssueDraft(null);
+      setFileFallbackUrl(null);
       return;
     }
     if (result.status === "batched") {
@@ -413,23 +498,85 @@ export function AssistantPanel() {
         `Batched for comment on #${result.number ?? "?"} (${result.occurrenceCount ?? draft.occurrenceCount} occurrences; at most every 10 minutes).`,
       );
       setIssueDraft(null);
+      setFileFallbackUrl(null);
       return;
     }
     if (result.status === "queued") {
-      setFileStatus(`Queued offline (${result.error ?? "will retry"}). Opening URL fallback.`);
-      await openReportUrl(issueUrl({ title: draft.title, body: draft.body }));
+      setFileStatus("Queued; will retry automatically.");
+      setFileFallbackUrl(url);
+      return;
+    }
+    if (result.status === "mode-off") {
+      setFileStatus("Assistant filing is Off");
+      return;
+    }
+    if (result.status === "needs-confirmation") {
+      setFingerprintDecision(draft.fingerprint, "show");
+      setIssueDraft(draft);
+      setSection("report");
+      setFileStatus("Needs confirmation — review the draft and click File.");
       return;
     }
     if (result.status === "paused-safety" || result.status === "rate-limited") {
       setFileStatus(result.error ?? result.status);
+      setFileFallbackUrl(url);
       return;
     }
     if (result.status === "duplicate-cooldown") {
       setFileStatus(result.error ?? result.status);
       return;
     }
-    setFileStatus(result.error ?? "Filing failed — opening URL fallback.");
-    await openReportUrl(issueUrl({ title: draft.title, body: draft.body }));
+    const err = result.error ?? "Filing failed";
+    const authFail = /auth|401|403|permission|token|forbidden|unauthorized/i.test(err);
+    setFileStatus(authFail ? `Auth/permission error: ${err}` : err);
+    setFileFallbackUrl(url);
+  }
+
+  function onFileDraftClick() {
+    if (!issueDraft) return;
+    setFingerprintDecision(issueDraft.fingerprint, "file");
+    const next = {
+      ...issueDraft,
+      summary: reportNote.trim() ? reportNote.slice(0, 4000) : issueDraft.summary,
+      body: buildReport({
+        appVersion: appVersion(),
+        platform: appPlatform(),
+        dmeIdent: snapshot.dmeIdent,
+        connection: snapshot.connection,
+        logExcerpt: snapshot.lines
+          .slice(-80)
+          .map((l) => `[${l.source}] ${l.text}`)
+          .join("\n"),
+        error: snapshot.lastErrors.slice(-1)[0] ?? null,
+        flags,
+        userNote: reportNote.trim() || issueDraft.summary,
+        knowledgeEntries,
+        fingerprint: issueDraft.fingerprint,
+        initiatedBy: issueDraft.initiatedBy,
+        category: issueDraft.category,
+        severity: issueDraft.severity,
+      }).body,
+    };
+    setIssueDraft(next);
+    void submitDraft(next, { userConfirmed: true });
+  }
+
+  function onDiscardDraftClick() {
+    if (!issueDraft) return;
+    setFingerprintDecision(issueDraft.fingerprint, "discard");
+    setIssueDraft(null);
+    setFileFallbackUrl(null);
+    setFileStatus(null);
+  }
+
+  function onUndoDeclined() {
+    for (const [fp, state] of Object.entries(fingerprintDecisions.current)) {
+      if (state === "declined") {
+        fingerprintDecisions.current[fp] = nextFingerprintState(state, "undo-decline");
+      }
+    }
+    syncDeclinedCount();
+    setFileStatus("Declined reports cleared — new matches may prompt again.");
   }
 
   async function persist(next: KnowledgeStore) {
@@ -489,7 +636,12 @@ export function AssistantPanel() {
             const frames = trimFrameExcerpt(
               snap.lines.slice(-200).map((l) => `[${l.source}] ${l.text}`),
             );
-            const fingerprint = computeFingerprint(args.category, `${args.title}\n${args.summary}`);
+            const fingerprint = fingerprintForToolDraft({
+              category: args.category,
+              title: args.title,
+              lastErrors: snap.lastErrors,
+              flagKeys: liveFlags.slice(0, 3).map((f) => ({ channelId: f.channelId, kind: f.kind })),
+            });
             const built = buildReport({
               appVersion: appVersion(),
               platform: appPlatform(),
@@ -622,7 +774,8 @@ export function AssistantPanel() {
         ? snapshot.lines.map((l) => `[${l.source}] ${l.text}`).join("\n")
         : undefined,
     };
-    await submitDraft(draft);
+    // Manual "File to GitHub" is an explicit user action.
+    await submitDraft(draft, { userConfirmed: true });
   }
 
   async function previewRemoteUpdates() {
@@ -1166,39 +1319,34 @@ export function AssistantPanel() {
                 <span className="text-muted">Severity / category:</span> {issueDraft.severity} · {issueDraft.category}
               </p>
               <p className="mt-1 whitespace-pre-wrap">{issueDraft.summary}</p>
-              <p className="mt-2 text-xs text-muted">Edit the note above and File again, or discard.</p>
+              <p className="mt-2 text-xs text-muted">
+                Occurrences: {issueDraft.occurrenceCount}. Edit the note above and File, or Discard (won’t re-prompt this
+                fingerprint this session).
+              </p>
               <div className="mt-2 flex flex-wrap gap-2">
+                {desktop && hasGhToken ? (
+                  <button
+                    type="button"
+                    className="h-10 rounded-md bg-lamp px-3 text-sm text-bg"
+                    onClick={() => onFileDraftClick()}
+                  >
+                    File to GitHub
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  className="h-10 rounded-md bg-lamp px-3 text-sm text-bg"
+                  className="h-10 rounded-md border border-line px-3 text-sm"
                   onClick={() =>
-                    void submitDraft({
-                      ...issueDraft,
-                      summary: reportNote.trim() ? reportNote.slice(0, 4000) : issueDraft.summary,
-                      body: buildReport({
-                        appVersion: appVersion(),
-                        platform: appPlatform(),
-                        dmeIdent: snapshot.dmeIdent,
-                        connection: snapshot.connection,
-                        logExcerpt: snapshot.lines
-                          .slice(-80)
-                          .map((l) => `[${l.source}] ${l.text}`)
-                          .join("\n"),
-                        error: snapshot.lastErrors.slice(-1)[0] ?? null,
-                        flags,
-                        userNote: reportNote.trim() || issueDraft.summary,
-                        knowledgeEntries,
-                        fingerprint: issueDraft.fingerprint,
-                        initiatedBy: issueDraft.initiatedBy,
-                        category: issueDraft.category,
-                        severity: issueDraft.severity,
-                      }).body,
-                    })
+                    void openReportUrl(issueUrl({ title: issueDraft.title, body: issueDraft.body }))
                   }
                 >
-                  File
+                  Open prefilled issue
                 </button>
-                <button type="button" className="h-10 rounded-md border border-line px-3 text-sm" onClick={() => setIssueDraft(null)}>
+                <button
+                  type="button"
+                  className="h-10 rounded-md border border-line px-3 text-sm"
+                  onClick={() => onDiscardDraftClick()}
+                >
                   Discard
                 </button>
               </div>
@@ -1222,6 +1370,23 @@ export function AssistantPanel() {
             </button>
           </div>
           {fileStatus ? <p className="mt-2 text-sm text-muted">{fileStatus}</p> : null}
+          {fileFallbackUrl ? (
+            <button
+              type="button"
+              className="mt-2 text-sm text-lamp underline"
+              onClick={() => void openReportUrl(fileFallbackUrl)}
+            >
+              Open prefilled issue
+            </button>
+          ) : null}
+          {declinedCount > 0 ? (
+            <p className="mt-2 text-xs text-muted">
+              Declined reports ({declinedCount}) —{" "}
+              <button type="button" className="underline text-lamp" onClick={() => onUndoDeclined()}>
+                Undo
+              </button>
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -1271,7 +1436,11 @@ function StatusBadge({ status }: { status: string }) {
   const tone =
     status === "created" || status === "commented" || status === "batched"
       ? "border-lamp/40 bg-lamp-dim"
-      : status === "queued" || status === "rate-limited" || status === "paused-safety"
+      : status === "queued" ||
+          status === "rate-limited" ||
+          status === "paused-safety" ||
+          status === "needs-confirmation" ||
+          status === "mode-off"
         ? "border-line bg-bg"
         : "border-danger/40 text-danger";
   return <span className={cx("rounded px-1.5 py-0.5 text-xs uppercase", tone)}>{status}</span>;

@@ -1,4 +1,4 @@
-import { checkUserRequest, sanitizeModelReply } from "./limits.ts";
+import { checkToolOutput, sanitizeModelReply } from "./limits.ts";
 
 export const FILE_GITHUB_ISSUE_TOOL = "file_github_issue";
 
@@ -98,7 +98,8 @@ export function validateToolCall(
 
   const title = sanitizeModelReply(obj.title).slice(0, MAX_TITLE);
   const summary = sanitizeModelReply(obj.summary).slice(0, MAX_SUMMARY);
-  const refused = checkUserRequest(`${title}\n${summary}`);
+  // Output-style filter only — do NOT apply write-intent / checkUserRequest here.
+  const refused = checkToolOutput(`${title}\n${summary}`);
   if (refused.refused) {
     return { ok: false, error: "Issue draft refused: content hits assistant hard limits." };
   }

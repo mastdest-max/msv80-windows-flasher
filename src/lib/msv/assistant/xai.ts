@@ -34,6 +34,8 @@ export type FileIssueResult = {
     | "rate-limited"
     | "paused-safety"
     | "duplicate-cooldown"
+    | "mode-off"
+    | "needs-confirmation"
     | "error";
   number?: number;
   url?: string;
