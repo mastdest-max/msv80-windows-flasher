@@ -14,4 +14,4 @@ npm install
 npm run dev
 ```
 
-Open the site in Chrome or Edge on the computer the lead is plugged into. For the xHP adapter, join its Wi-Fi and run `python public/xhp-bridge.py`, then press Connect xHP Wi-Fi.
+Open the site in Chrome or Edge on the computer the lead is plugged into. For the xHP adapter, join its Wi-Fi and run `python public/xhp-bridge.py --allow-origin https://<your-site-origin>`, then press Connect xHP Wi-Fi. The hosted page shows the exact command with a Copy button; localhost origins are allowed without the flag; the desktop app needs none of this.

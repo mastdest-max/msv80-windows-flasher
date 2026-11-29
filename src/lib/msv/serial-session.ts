@@ -22,6 +22,8 @@ import {
   voltageRequest,
   type AdapterStatus,
 } from "./kdcan";
+import { PortSession, WRITE_TIMEOUT_MS, WriteTimeoutError, writeWithTimeout } from "./serial-io";
+import { publishLogLine } from "./diagnostics";
 
 export type SerialPortLike = {
   open(options: {
@@ -37,6 +39,8 @@ export type SerialPortLike = {
   setSignals?(signals: { dataTerminalReady?: boolean; requestToSend?: boolean }): Promise<void>;
   /** Bytes go out at once. Wi-Fi bridge, not a USB lead that has to drop DTR. */
   direct?: boolean;
+  /** Explicit transport marker (xHP Wi-Fi ports set this even when opened via the bridge). */
+  transport?: "xhp" | "kdcan";
   getSignals?(): Promise<{
     dataCarrierDetect?: boolean;
     clearToSend?: boolean;
@@ -99,11 +103,7 @@ export type LineState = {
 };
 
 export class CableLink {
-  private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-  private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
-  private rx = new Uint8Array(0);
-  private closed = false;
-  private generation = 0;
+  private readonly session: PortSession;
   private mode: "unknown" | "bmw" | "elm" | "kwp" = "unknown";
   private baud = 115200;
   private obdReady = false;
@@ -112,42 +112,66 @@ export class CableLink {
   private obdPacked: boolean | null = false;
   private lastObdNrc: number | null = null;
   private gate: Promise<void> = Promise.resolve();
+  private readonly port: SerialPortLike;
+  private readonly log: CableLog;
 
-  constructor(
-    private readonly port: SerialPortLike,
-    private readonly log: CableLog,
-  ) {}
+  constructor(port: SerialPortLike, log: CableLog) {
+    this.port = port;
+    const wrappedLog: CableLog = (line: string) => {
+      try {
+        log(line);
+      } finally {
+        try {
+          const source = inferTransportSource(port);
+          publishLogLine(source, line);
+        } catch {
+          /* publishing must never throw into the cable path */
+        }
+      }
+    };
+    this.log = wrappedLog;
+    this.session = new PortSession(port, wrappedLog);
+  }
+
+  /** False after an unexpected disconnect or after close(). */
+  get connected(): boolean {
+    return this.session.connected;
+  }
+
+  private get rx(): Uint8Array {
+    return this.session.rx.bytes;
+  }
 
   async open(baudRate: number): Promise<void> {
+    this.session.beginOpen();
     await this.bind(baudRate, true);
   }
 
   async retune(baudRate: number): Promise<void> {
+    // stopIo first (via attach releasePrevious) before reopening at the new baud.
     await this.bind(baudRate, false);
   }
 
   private async bind(baudRate: number, first: boolean): Promise<void> {
-    if (!first) await this.stopIo();
     this.baud = baudRate;
-    await this.port.open({ baudRate, dataBits: 8, stopBits: 1, parity: "none", bufferSize: 4096 });
-    if (this.port.setSignals) {
-      await this.port.setSignals({ dataTerminalReady: true, requestToSend: false });
-    }
-    if (!this.port.readable || !this.port.writable) throw new Error("The serial port has no data streams.");
-    this.writer = this.port.writable.getWriter();
-    this.reader = this.port.readable.getReader();
-    const generation = this.generation;
-    void this.pump(generation);
+    await this.session.attach(baudRate, !first, {
+      afterOpen: async () => {
+        if (this.port.setSignals) {
+          await this.port.setSignals({ dataTerminalReady: true, requestToSend: false });
+        }
+      },
+    });
     this.log(`Port open at ${baudRate} baud. Waiting for the lead to wake.`);
     await sleep(900);
-    if (this.rx.length > 0) {
-      const text = decodeText(this.rx);
-      this.log(`Wake ${hexBytes(this.rx.subarray(0, 48))}`);
+    if (this.session.rx.size > 0) {
+      const wake = this.rx;
+      const text = decodeText(wake);
+      this.log(`Wake ${hexBytes(wake.subarray(0, 48))}`);
       if (looksLikeElm(text)) {
         this.mode = "elm";
         this.log("ELM327-style banner.");
       }
-      this.rx = new Uint8Array(0);
+      this.session.rx.clear();
     }
   }
 
@@ -170,9 +194,7 @@ export class CableLink {
   }
 
   async close(): Promise<void> {
-    this.closed = true;
-    await this.stopIo();
-    this.log("Port closed.");
+    await this.session.close();
   }
 
   async lines(): Promise<LineState> {
@@ -500,13 +522,23 @@ export class CableLink {
   }
 
   private async exchange(bytes: Uint8Array, timeoutMs: number, quiet: boolean, releaseDtr: boolean, fast: boolean): Promise<Uint8Array> {
-    const start = this.rx.length;
+    if (!this.session.connected) throw new Error("Lead disconnected.");
+    const rxBuf = this.session.rx;
+    rxBuf.markExchangeStart();
     if (!quiet) this.log(`TX ${hexBytes(bytes)}`);
-    if (!this.writer) throw new Error("Port is not open.");
+    if (!this.session.writer) throw new Error("Port is not open.");
     if (releaseDtr && this.port.setSignals) {
       await this.port.setSignals({ dataTerminalReady: true, requestToSend: false });
     }
-    await this.writer.write(bytes);
+    try {
+      await writeWithTimeout(this.session.writer, bytes, WRITE_TIMEOUT_MS);
+    } catch (err) {
+      if (err instanceof WriteTimeoutError) {
+        this.session.noteWriteTimeout();
+        throw err;
+      }
+      throw err;
+    }
     if (releaseDtr && this.port.setSignals) {
       if (!this.port.direct) {
         const byteMs = Math.ceil((bytes.length * 10 * 1000) / this.baud) + (fast ? 1 : 3);
@@ -516,19 +548,22 @@ export class CableLink {
       if (!quiet) this.log("DTR released so the lead can answer.");
     }
     const deadline = Date.now() + timeoutMs;
-    let last = start;
+    const receivedAtStart = rxBuf.received;
+    let last = receivedAtStart;
     let echoSince = 0;
     let lastByteAt = 0;
     while (Date.now() < deadline) {
-      if (this.rx.length > last) {
-        last = this.rx.length;
+      if (!this.session.connected) throw new Error("Lead disconnected.");
+      const start = rxBuf.exchangeStart;
+      if (rxBuf.received > last) {
+        last = rxBuf.received;
         lastByteAt = Date.now();
-        const soFar = this.rx.subarray(start, this.rx.length);
+        const soFar = this.rx.subarray(start, rxBuf.size);
         const extra = beyondEcho(bytes, soFar);
         if (extra.length > 0 && faultReady(extra)) {
           if (fast) break;
           await sleep(12);
-          if (this.rx.length === last) break;
+          if (rxBuf.received === last) break;
           continue;
         }
         if (fast) {
@@ -542,7 +577,7 @@ export class CableLink {
         } else {
           echoSince = 0;
         }
-      } else if (fast && last > start && lastByteAt > 0 && Date.now() - lastByteAt >= 8) {
+      } else if (fast && last > receivedAtStart && lastByteAt > 0 && Date.now() - lastByteAt >= 8) {
         const extra = beyondEcho(bytes, this.rx.subarray(start));
         if (extra.length > 0) break;
         await sleep(1);
@@ -550,57 +585,9 @@ export class CableLink {
         await sleep(fast ? 1 : 8);
       }
     }
-    const slice = this.rx.subarray(start);
+    const slice = rxBuf.sliceFromExchange();
     if (!quiet) this.log(slice.length ? `RX ${hexBytes(slice)}` : "RX timeout");
     return slice;
-  }
-
-  private async stopIo(): Promise<void> {
-    this.generation += 1;
-    const reader = this.reader;
-    const writer = this.writer;
-    this.reader = null;
-    this.writer = null;
-    try {
-      await reader?.cancel();
-    } catch {
-      /* already closed */
-    }
-    try {
-      reader?.releaseLock();
-    } catch {
-      /* already released */
-    }
-    try {
-      writer?.releaseLock();
-    } catch {
-      /* already released */
-    }
-    try {
-      await this.port.close();
-    } catch {
-      /* already closed */
-    }
-  }
-
-  private async pump(generation: number): Promise<void> {
-    const reader = this.reader;
-    if (!reader) return;
-    while (!this.closed && generation === this.generation) {
-      let next: ReadableStreamReadResult<Uint8Array>;
-      try {
-        next = await reader.read();
-      } catch {
-        break;
-      }
-      if (generation !== this.generation || this.closed) break;
-      if (next.done) break;
-      if (!next.value?.length) continue;
-      const merged = new Uint8Array(this.rx.length + next.value.length);
-      merged.set(this.rx, 0);
-      merged.set(next.value, this.rx.length);
-      this.rx = merged.length > 65536 ? merged.subarray(merged.length - 65536) : merged;
-    }
   }
 }
 
@@ -646,4 +633,14 @@ function decodeText(bytes: Uint8Array): string {
     text += value >= 0x20 && value < 0x7f ? String.fromCharCode(value) : ".";
   }
   return text;
+}
+
+function inferTransportSource(port: SerialPortLike): "kdcan" | "xhp" {
+  try {
+    if (port.transport === "xhp") return "xhp";
+    if (port.direct) return "xhp";
+  } catch {
+    /* ignore */
+  }
+  return "kdcan";
 }

@@ -6,6 +6,7 @@ import { CAL_BASE, CAL_SIZE, FULL_SIZE } from "@/lib/msv/read-job";
 import { rsaDeleteUrl, RSA_PROGRAM } from "@/lib/msv/security-access";
 import { useSession } from "@/lib/msv/session";
 import { parseWinkfpControl, type WinkfpControl } from "@/lib/msv/winkfp-job";
+import { publishJob } from "@/lib/msv/diagnostics";
 
 const FAMILIES = ["MSV80", "MSV80.1", "MSV70"] as const;
 
@@ -90,12 +91,58 @@ export function FlashPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
     setDone(null);
     onLock?.(true);
     try {
-      await flashSpans(link, can500, selected.image.spans, setProgress);
+      publishJob({
+        kind: "flash",
+        active: true,
+        phase: "starting",
+        progress: 0,
+        total: null,
+        lastMessage: null,
+        error: null,
+      });
+      await flashSpans(link, can500, selected.image.spans, (progress) => {
+        setProgress(progress);
+        try {
+          publishJob({
+            kind: "flash",
+            active: true,
+            phase: progress.phase,
+            progress: progress.sent,
+            total: progress.total,
+            lastMessage: progress.phase,
+            error: null,
+          });
+        } catch {
+          /* ignore */
+        }
+      });
       setDone(`${selected.name} was written. Turn the ignition off, then back on, before you try to start the engine.`);
       setProgress(null);
+      try {
+        publishJob({
+          kind: "flash",
+          active: false,
+          phase: "done",
+          lastMessage: `${selected.name} was written.`,
+          error: null,
+        });
+      } catch {
+        /* ignore */
+      }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The write stopped.");
+      const message = caught instanceof Error ? caught.message : "The write stopped.";
+      setError(message);
+      try {
+        publishJob({ kind: "flash", active: false, phase: "error", error: message, lastMessage: message });
+      } catch {
+        /* ignore */
+      }
     } finally {
+      try {
+        publishJob({ active: false });
+      } catch {
+        /* ignore */
+      }
       setBusy(false);
       onLock?.(false);
     }

@@ -4,6 +4,7 @@ import { SAMPLE_TRACE, type CodingRow } from "@/lib/msv/modules";
 import { NCS_CHASSIS, modulesBySection, ncsChassis, type NcsModule } from "@/lib/msv/ncs-chassis";
 import { backupNettodata, codingBytesFromRead, codingTarget, exportNettodata, identBytes, nrcText, parseNettodataBlock, responseNrc, responseOk, traceRows } from "@/lib/msv/ncs-code";
 import { previewPathPrefix } from "@/lib/preview-path-prefix";
+import { publishJob } from "@/lib/msv/diagnostics";
 import { useSession } from "@/lib/msv/session";
 
 function sameModule(traceName: string, moduleId: string) {
@@ -92,6 +93,19 @@ export function CodingPanel({ onLock }: { onLock?: (locked: boolean) => void }) 
     setBusy(true);
     setStatus("Reading this module before anything is written.");
     try {
+      try {
+        publishJob({
+          kind: "coding",
+          active: true,
+          phase: "starting",
+          progress: 0,
+          total: null,
+          lastMessage: null,
+          error: null,
+        });
+      } catch {
+        /* ignore */
+      }
       const read = await link.requestModule(target, Uint8Array.of(0x21, block.localId), 800);
       const current = codingBytesFromRead(read, block.localId);
       if (!current || current.length === 0) {
@@ -125,9 +139,30 @@ export function CodingPanel({ onLock }: { onLock?: (locked: boolean) => void }) 
         throw new Error(nrc != null ? nrcText(nrc) : "The module did not accept the nettodata.");
       }
       setStatus(`Wrote ${block.bytes.length} nettodata bytes to ${selected.id}.`);
+      try {
+        publishJob({ kind: "coding", active: false, phase: "done", error: null });
+      } catch {
+        /* ignore */
+      }
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "The coding stopped.");
+      try {
+        publishJob({
+          kind: "coding",
+          active: false,
+          phase: "error",
+          error: err instanceof Error ? err.message : "The coding stopped.",
+          lastMessage: err instanceof Error ? err.message : "The coding stopped.",
+        });
+      } catch {
+        /* ignore */
+      }
     } finally {
+      try {
+        publishJob({ active: false });
+      } catch {
+        /* ignore */
+      }
       setBusy(false);
       onLock?.(false);
     }

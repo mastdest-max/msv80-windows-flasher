@@ -6,3 +6,8 @@ node_modules/
 
 __pycache__/
 *.pyc
+
+desktop/dist/
+desktop/release/
+desktop/node_modules/
+.vercel/
