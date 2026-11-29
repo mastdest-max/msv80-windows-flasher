@@ -10,6 +10,7 @@ import { CablePanel } from "@/components/bench/cable-panel";
 import { LoggerPanel } from "@/components/bench/logger-panel";
 import { ReadChoices } from "@/components/bench/read-choices";
 import { AssistantPanel } from "@/components/bench/assistant-panel";
+import { useLiveLearner } from "@/lib/msv/assistant/local/learn-live";
 import { formatAddress, formatBytes, findQuery, downloadBytes } from "@/lib/msv/format";
 import {
   imageFromBinary,
@@ -48,6 +49,8 @@ function cx(...parts: Array<string | false | null | undefined>) {
 }
 
 export function BenchApp() {
+  // Always-on learner — independent of the Assistant tab.
+  useLiveLearner();
   const [tab, setTab] = useState<Tab>("cable");
   const [image, setImage] = useState<LoadedImage | null>(null);
   const [xdf, setXdf] = useState<LoadedXdf | null>(null);

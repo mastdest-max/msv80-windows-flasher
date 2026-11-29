@@ -24,6 +24,25 @@ export type GithubStatus = {
   pause?: { status: string; resumeAt: number } | null;
 };
 
+export type FileIssueInput = {
+  title: string;
+  summary: string;
+  severity: string;
+  category: string;
+  body: string;
+  initiatedBy: "user" | "assistant";
+  fingerprint: string;
+  occurrenceCount?: number;
+  firstSeen?: number | null;
+  lastSeen?: number | null;
+  frames?: string[];
+  attachFullCapture?: boolean;
+  fullCapture?: string;
+  userConfirmed?: boolean;
+  /** When true, only comment on an open issue — never create. */
+  commentOnly?: boolean;
+};
+
 export type FileIssueResult = {
   ok: boolean;
   status:
@@ -73,7 +92,7 @@ export type AssistantDesktopApi = {
   githubStatus: () => Promise<GithubStatus>;
   githubSetToken: (token: string) => Promise<{ ok: boolean; repoAccess?: boolean; error?: string }>;
   githubClearToken: () => Promise<{ ok: boolean }>;
-  fileIssue: (input: Record<string, unknown>) => Promise<FileIssueResult>;
+  fileIssue: (input: FileIssueInput | Record<string, unknown>) => Promise<FileIssueResult>;
   githubHistory: () => Promise<IssueHistoryEntry[]>;
   githubFlushQueue: () => Promise<{ ok: boolean; flushed?: number; error?: string }>;
   githubSetMode: (mode: GithubFileMode) => Promise<{ ok: boolean; mode?: GithubFileMode; error?: string }>;
@@ -350,7 +369,7 @@ export async function githubClearToken(): Promise<{ ok: boolean }> {
   return desk.githubClearToken();
 }
 
-export async function fileIssue(input: Record<string, unknown>): Promise<FileIssueResult> {
+export async function fileIssue(input: FileIssueInput | Record<string, unknown>): Promise<FileIssueResult> {
   const desk = desktopAssistant();
   if (!desk?.fileIssue) {
     return { ok: false, status: "error", error: "Direct filing is available in the desktop app." };

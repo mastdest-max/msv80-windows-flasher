@@ -6,6 +6,7 @@ import { describeBlock, localPayload, words } from "@/lib/msv/chassis";
 import { ChassisPanel } from "@/components/bench/chassis-panel";
 import { useSession } from "@/lib/msv/session";
 import { publishChannels, publishError } from "@/lib/msv/diagnostics";
+import { LearningStatusLine } from "@/lib/msv/assistant/local/learn-live";
 
 const MAX_SAMPLES = 1200;
 
@@ -415,6 +416,7 @@ export function LoggerPanel() {
             {lead ? ` · ${lead}` : ""}
             {connected ? " · Lead is open." : " · Nothing is connected. This is the sample."}
           </p>
+          <LearningStatusLine className="mt-1 text-xs text-muted" />
         </div>
         {watch.length > 0 ? (
           <ul className="rounded-lg border border-line bg-surface p-4 text-sm">

@@ -7,6 +7,7 @@ import { useSession } from "@/lib/msv/session";
 import { E89Panel } from "@/components/bench/e89-panel";
 import { desktopXhp, xhpWifiPort } from "@/lib/msv/wifi-port";
 import { clearDemoOverlay, publishConnection, publishDmeIdent, publishError, publishLogLine } from "@/lib/msv/diagnostics";
+import { LearningStatusLine } from "@/lib/msv/assistant/local/learn-live";
 
 type LogLine = { id: number; text: string };
 
@@ -461,6 +462,7 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
           <p className="mt-2 text-sm text-muted">
             Opens the USB serial port on a K+DCAN lead. The processor in the plug only runs when the OBD end is in the car.
           </p>
+          <LearningStatusLine className="mt-2 text-xs text-muted" />
           {access === "framed" ? (
             <div className="mt-3 rounded-lg border border-lamp/40 bg-lamp-dim px-3 py-2 text-sm">
               <p>
