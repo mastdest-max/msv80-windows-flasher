@@ -78,8 +78,10 @@ const KEY_VALUE_RE =
 const LONG_B64_RE = /\b(?:[A-Za-z0-9+/]{40,}={0,2})\b/g;
 const LONG_HEX_RE = /\b(?:[0-9a-fA-F]{32,})\b/g;
 const WIN_USER_RE = /([A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
-/** UNC \\host\share\user\... — only the username segment (3rd path part), not share or filename. */
+/** UNC \\host\share\user\... — username (3rd path part) when followed by more path. */
 const WIN_UNC_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/]+)(?=\\)/gi;
+/** Bare UNC \\host\share\user (no trailing path) — mask username-like 3rd segment (no file extension). */
+const WIN_UNC_BARE_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/.\s]+)(?=\s|$)/gi;
 const FILE_URL_USER_RE = /(file:\/\/\/[A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
 const POSIX_HOME_RE = /(\/(?:home|Users)\/)([^/\s]+)(\/|$)/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
@@ -131,6 +133,7 @@ export function validateIssueInput(input) {
     "attachFullCapture",
     "fullCapture",
     "userConfirmed",
+    "commentOnly",
   ]);
   for (const key of Object.keys(obj)) {
     if (!allowed.has(key)) return { ok: false, error: `Unknown field: ${key}` };
@@ -197,6 +200,7 @@ export function validateIssueInput(input) {
   }
 
   const userConfirmed = obj.userConfirmed === true;
+  const commentOnly = obj.commentOnly === true;
 
   return {
     ok: true,
@@ -215,6 +219,7 @@ export function validateIssueInput(input) {
       attachFullCapture,
       fullCapture,
       userConfirmed,
+      commentOnly,
     },
   };
 }
@@ -339,6 +344,86 @@ function redactSplitVins(text) {
 }
 
 /**
+ * Mask a VIN encoded as hex byte pairs split across up to 3 consecutive
+ * `[source] RX|TX` / `RX|TX` frame lines (e.g. WBA… as `57 42 41 …`).
+ */
+function redactSplitHexVins(text) {
+  const lines = String(text || "").split(/(\r?\n)/);
+  const contentIdx = [];
+  for (let i = 0; i < lines.length; i += 2) contentIdx.push(i);
+
+  const frameRe =
+    /^(?:\[([^\]]{1,32})\]\s+)?(?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\s+)?(RX|TX)\s+((?:[0-9A-Fa-f]{2}(?:\s+[0-9A-Fa-f]{2})*)+)\s*$/;
+
+  /** @type {{ contentPos: number, lineIndex: number, pairs: string[], prefix: string }[]} */
+  const frames = [];
+  for (let pos = 0; pos < contentIdx.length; pos++) {
+    const lineIndex = contentIdx[pos];
+    const line = lines[lineIndex] ?? "";
+    const m = line.match(frameRe);
+    if (!m) continue;
+    const hex = m[3];
+    const pairs = hex.trim().split(/\s+/).filter(Boolean);
+    if (pairs.length < 1) continue;
+    const hexStart = line.indexOf(hex);
+    frames.push({
+      contentPos: pos,
+      lineIndex,
+      pairs,
+      prefix: hexStart >= 0 ? line.slice(0, hexStart) : line,
+    });
+  }
+
+  for (let start = 0; start < frames.length; start++) {
+    for (let n = 3; n >= 2; n--) {
+      if (start + n > frames.length) continue;
+      const group = frames.slice(start, start + n);
+      let consecutive = true;
+      for (let k = 1; k < group.length; k++) {
+        if (group[k].contentPos !== group[0].contentPos + k) {
+          consecutive = false;
+          break;
+        }
+      }
+      if (!consecutive) continue;
+
+      const allPairs = group.flatMap((g) => g.pairs);
+      if (allPairs.length < 17) continue;
+
+      let decoded = "";
+      for (const p of allPairs) {
+        const num = Number.parseInt(p, 16);
+        if (!Number.isFinite(num) || num < 0x20 || num > 0x7e) {
+          decoded = "";
+          break;
+        }
+        decoded += String.fromCharCode(num);
+      }
+      if (!decoded || decoded.length < 17) continue;
+
+      let foundVin = null;
+      for (let j = 0; j <= decoded.length - 17; j++) {
+        const win = decoded.slice(j, j + 17);
+        if (isVinCandidate(win)) {
+          foundVin = win;
+          break;
+        }
+      }
+      if (!foundVin) continue;
+
+      const first = group[0];
+      const last = group[group.length - 1];
+      const from = first.lineIndex;
+      const to = last.lineIndex;
+      const masked = maskVin(foundVin);
+      const rebuilt = [...lines.slice(0, from), masked, ...lines.slice(to + 1)];
+      return redactSplitHexVins(rebuilt.join(""));
+    }
+  }
+  return lines.join("");
+}
+
+/**
  * Strip secrets / PII before anything is filed or shown.
  * @param {unknown} text
  * @param {{ skipLongBinary?: boolean }} [opts] skipLongBinary skips long-b64 / long-hex (for pre-redacted capture fences)
@@ -351,8 +436,10 @@ export function redactForIssue(text, opts = {}) {
   out = out.replace(FILE_URL_USER_RE, "$1<user>$3");
   out = out.replace(WIN_USER_RE, "$1<user>$3");
   out = out.replace(WIN_UNC_USER_RE, "$1<user>");
+  out = out.replace(WIN_UNC_BARE_USER_RE, "$1<user>");
   out = out.replace(POSIX_HOME_RE, "$1<user>$3");
   out = redactSplitVins(out);
+  out = redactSplitHexVins(out);
   out = redactAsciiHexPrintableRuns(out);
   out = redactVinMatches(out);
   if (!opts.skipLongBinary) {
@@ -442,6 +529,74 @@ export function decideFilingPermission(args) {
     return { allowed: true, status: "allowed", confirmed: false };
   }
   return { allowed: false, status: "needs-confirmation", confirmed: false };
+}
+
+/**
+ * Pure decision for assistant:file-issue (testable).
+ * commentOnly gates comment-vs-create — never inferred from userConfirmed alone.
+ * @param {{
+ *   mode: string,
+ *   input: { initiatedBy?: string, userConfirmed?: boolean, commentOnly?: boolean },
+ *   local: { state?: string } | null | undefined,
+ *   hasConfirmed: boolean,
+ * }} args
+ * @returns {{
+ *   allowed: boolean,
+ *   status: string,
+ *   confirmed: boolean,
+ *   asComment: boolean,
+ *   error?: string,
+ * }}
+ */
+export function decideFileIssue(args) {
+  const mode = args.mode === "off" || args.mode === "ask" || args.mode === "auto" ? args.mode : "ask";
+  const input = args.input || {};
+  const initiatedBy = input.initiatedBy === "assistant" ? "assistant" : "user";
+  const commentOnly = input.commentOnly === true;
+  const userConfirmed = input.userConfirmed === true;
+  const local = args.local || null;
+  const hasConfirmed = args.hasConfirmed === true;
+  const isOpen = Boolean(local && local.state === "open");
+
+  // Explicit comment-only with no open record: never create; surface draft for File.
+  if (commentOnly && !isOpen) {
+    return {
+      allowed: false,
+      status: "needs-confirmation",
+      confirmed: false,
+      asComment: false,
+      error: "No open issue for this fingerprint; review and click File to create one.",
+    };
+  }
+
+  const isComment = isOpen && (commentOnly || (!userConfirmed && hasConfirmed));
+  const decision = decideFilingPermission({
+    mode,
+    initiatedBy,
+    userConfirmed,
+    hasConfirmedIssueForFingerprint: hasConfirmed,
+    isComment,
+  });
+
+  if (!decision.allowed) {
+    return {
+      allowed: false,
+      status: decision.status,
+      confirmed: false,
+      asComment: false,
+      error:
+        decision.status === "mode-off"
+          ? "GitHub auto-filing is Off. Manual File still works when initiatedBy is user."
+          : "Confirmation required before filing this assistant draft.",
+    };
+  }
+
+  return {
+    allowed: true,
+    status: "allowed",
+    confirmed: decision.confirmed === true || userConfirmed,
+    asComment: commentOnly && isOpen,
+  };
 }
 
 /**
@@ -817,6 +972,89 @@ export function computeFingerprint(category, errorSignature) {
   const norm = normalizeErrorSignature(errorSignature);
   const hash = createHash("sha256").update(`${cat}\0${norm}`, "utf8").digest("hex");
   return hash.slice(0, 16);
+}
+
+/**
+ * Pre-1.3.1 normalize: standalone 1–8 hex tokens included letter-only words (bad/dead/cafe).
+ * Used only for dedupe migration so an already-open issue is found and commented.
+ */
+export function normalizeErrorSignatureLegacy(signature) {
+  /** @type {string[]} */
+  const preserved = [];
+  const park = (m) => {
+    preserved.push(m.toLowerCase());
+    return `__p${preserved.length - 1}__`;
+  };
+  const text = String(signature || "")
+    .toLowerCase()
+    .replace(
+      /\b(nrc:7f[0-9a-f]{4}|sid:[0-9a-f]{2}|channel:[a-z0-9_\-]+|ex:[a-z0-9_.]+|timeout:[a-z0-9\-]+)\b/g,
+      park,
+    )
+    .replace(/\b0x[0-9a-f]+\b/g, "<hex>")
+    .replace(/\b[0-9a-f]{2}(?:[\s:,-][0-9a-f]{2}){2,}\b/g, "<bytes>")
+    .replace(/"[^"]{1,200}"/g, "<q>")
+    .replace(/'[^']{1,200}'/g, "<q>")
+    .replace(/\bhttps?:\/\/\S+/gi, "<url>")
+    .replace(/\bfile:\/\/\S+/gi, "<url>")
+    .replace(/\b[a-z]:\\[^\s]+/gi, "<path>")
+    .replace(/\\\\[^\s]+/g, "<path>")
+    .replace(/\/(?:home|users|var|tmp|opt|etc)\/[^\s]+/gi, "<path>")
+    .replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, "<id>")
+    .replace(/\b\d{4}-\d{2}-\d{2}[t\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?z?\b/gi, "<ts>")
+    .replace(/\b\d{10,13}\b/g, "<ts>")
+    .replace(/\b\d+:\d{1,5}\b/g, "<loc>")
+    .replace(/\bcom\d+\b/gi, "comN")
+    .replace(/\b(?:frame|seq|counter|cnt|idx|index|n)\s*[:=#]?\s*\d+\b/gi, "<counter>")
+    .replace(/\b[0-9a-f]{1,8}\b/g, "<hex>")
+    .replace(/\b\d+\b/g, "<n>")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.replace(/__p(\d+)__/g, (_, i) => preserved[Number(i)] || "");
+}
+
+export function computeFingerprintLegacy(category, errorSignature) {
+  const cat = String(category || "other");
+  const norm = normalizeErrorSignatureLegacy(errorSignature);
+  const hash = createHash("sha256").update(`${cat}\0${norm}`, "utf8").digest("hex");
+  return hash.slice(0, 16);
+}
+
+/**
+ * Look up an open dedupe record by current fingerprint, legacy fingerprint, or prefix.
+ * When a legacy/prefix open hit is found, also alias it under the new fingerprint (no extra issue).
+ * @param {{ get: Function, set: Function, toJSON: Function }} dedupe
+ * @param {string} fingerprint
+ * @param {{ category?: string, signature?: string }} [opts]
+ */
+export function lookupDedupeEntry(dedupe, fingerprint, opts = {}) {
+  const fp = String(fingerprint || "");
+  let entry = dedupe.get(fp);
+  if (entry) return { fingerprint: fp, entry, alias: false };
+
+  const category = opts.category;
+  const signature = opts.signature;
+  if (category != null && signature != null) {
+    const legacyFp = computeFingerprintLegacy(category, signature);
+    if (legacyFp && legacyFp !== fp) {
+      entry = dedupe.get(legacyFp);
+      if (entry && entry.state === "open") {
+        dedupe.set(fp, { ...entry });
+        return { fingerprint: legacyFp, entry, alias: true };
+      }
+    }
+  }
+
+  const all = typeof dedupe.toJSON === "function" ? dedupe.toJSON() : {};
+  for (const [key, e] of Object.entries(all || {})) {
+    if (!e || e.state !== "open") continue;
+    if (!key || key === fp) continue;
+    if (fp.startsWith(key) || key.startsWith(fp)) {
+      dedupe.set(fp, { ...e });
+      return { fingerprint: key, entry: e, alias: true };
+    }
+  }
+  return { fingerprint: fp, entry: null, alias: false };
 }
 
 export function fingerprintMarker(fingerprint, partLabel) {
@@ -1984,8 +2222,21 @@ export function createGitHubClient(opts) {
     const batcher = stores.batcher;
 
     try {
-      const existing = await findExistingIssue(value.fingerprint, stores.dedupe);
+      // Prefer an already-open local record under current or legacy fingerprint (1.3.1 migration).
+      const resolved = lookupDedupeEntry(stores.dedupe, value.fingerprint, {
+        category: value.category,
+        signature: value.title || value.summary,
+      });
+      const existing = await findExistingIssue(resolved.fingerprint, stores.dedupe);
       if (existing && existing.state === "open") {
+        if (resolved.alias && resolved.fingerprint !== value.fingerprint) {
+          stores.dedupe.set(value.fingerprint, {
+            number: existing.number,
+            url: existing.url,
+            state: "open",
+            lastSeen: now(),
+          });
+        }
         if (!batcher) {
           // Fallback without batcher: single immediate comment (tests).
           const commentBody = [
@@ -2099,6 +2350,15 @@ export function createGitHubClient(opts) {
           url: existing.url || commented?.url,
           occurrenceCount: agg?.count || value.occurrenceCount,
           commentsPosted: posted,
+        };
+      }
+
+      // commentOnly must never create: no open record → surface for explicit File click.
+      if (value.commentOnly === true) {
+        return {
+          ok: false,
+          status: "needs-confirmation",
+          error: "No open issue for this fingerprint; review and click File to create one.",
         };
       }
 

@@ -11,16 +11,21 @@ import {
   classifyOperatingState,
   clearAll,
   clearCar,
-  emptyKnowledge,
   mergeDeveloperUpdates,
   relevantEntries,
   removeEntry,
   serialize,
-  updateBaseline,
   type KnowledgeStore,
   type OperatingState,
 } from "@/lib/msv/assistant/knowledge";
-import { loadKnowledge, saveKnowledge } from "@/lib/msv/assistant/persist";
+import {
+  getKnowledgeStore,
+  updateKnowledgeStore,
+  useLearnControl,
+  useLearningStatus,
+  useSharedKnowledge,
+  setLearnWhileConnected,
+} from "@/lib/msv/assistant/local/learn-live";
 import { checkPlausibility, type PlausibilityFlag } from "@/lib/msv/assistant/plausibility";
 import { checkUserRequest, sanitizeModelReply } from "@/lib/msv/assistant/limits";
 import { buildMessages } from "@/lib/msv/assistant/prompt";
@@ -40,9 +45,9 @@ import {
 import {
   countDeclined,
   decideDraftAction,
+  filePayloadFlags,
   getFingerprintState,
   nextFingerprintState,
-  requiresUserConfirmed,
   type FingerprintDecision,
 } from "@/lib/msv/assistant/draft-policy";
 import { validateToolCall } from "@/lib/msv/assistant/tools";
@@ -103,7 +108,11 @@ const LOCAL_CHIPS = [
   "read live data",
   "show codes",
   "explain this RPM",
+  "PID 5C is oil temp on this car",
+  "forget PID 5C",
   "what has this car learned",
+  "start learning",
+  "pause learning",
   "undo",
   "demo N52 MSV80",
   "demo N54 MSD80",
@@ -176,7 +185,9 @@ function cx(...parts: Array<string | false | null | undefined>) {
 
 export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => void } = {}) {
   const diag = useDiagnostics();
-  const [knowledge, setKnowledge] = useState<KnowledgeStore>(() => emptyKnowledge());
+  const knowledge = useSharedKnowledge();
+  const learnControl = useLearnControl();
+  const learningStatus = useLearningStatus();
   const [messages, setMessages] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -185,7 +196,6 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
   const [ollamaEnabled, setOllamaEnabled] = useState(false);
   const [ollamaModel, setOllamaModel] = useState("llama3.2");
   const [ollamaAvailable, setOllamaAvailable] = useState(false);
-  const [learnBaseline, setLearnBaseline] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   const [section, setSection] = useState<"chat" | "knowledge" | "settings" | "report" | "history">("chat");
   const [apiKeyDraft, setApiKeyDraft] = useState("");
@@ -204,7 +214,6 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
   const [correctionChannel, setCorrectionChannel] = useState("");
   const [correctionExpected, setCorrectionExpected] = useState("");
   const abortRef = useRef<AbortController | null>(null);
-  const learnedAt = useRef(0);
 
   const [ghTokenDraft, setGhTokenDraft] = useState("");
   const [hasGhToken, setHasGhToken] = useState(false);
@@ -305,7 +314,6 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
   }
 
   useEffect(() => {
-    void loadKnowledge().then(setKnowledge);
     setModel(loadModelName());
     void keyStatus().then(async (status) => {
       setHasKey(status.hasKey);
@@ -324,24 +332,6 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
     void githubGetMode().then(setGhMode);
     syncDeclinedCount();
   }, []);
-
-  useEffect(() => {
-    if (!learnBaseline) return;
-    if (snapshot.demo.active) return; // never learn from demo
-    const now = Date.now();
-    if (now - learnedAt.current < 2000) return;
-    const live = snapshot.channels.filter((c) => c.value != null);
-    if (live.length === 0) return;
-    learnedAt.current = now;
-    let next = knowledge;
-    for (const ch of live) {
-      next = updateBaseline(next, carKey, ch.id, operatingState, ch.value as number, ch.unit, carKey);
-    }
-    if (next !== knowledge) {
-      setKnowledge(next);
-      void saveKnowledge(next);
-    }
-  }, [learnBaseline, snapshot.channels, carKey, operatingState, knowledge, snapshot.demo.active]);
 
   // Autofile local triggers
   useEffect(() => {
@@ -514,14 +504,16 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
     }
 
     // submit | submit-comment-only
+    const flags = filePayloadFlags(action);
     await submitDraft(draft, {
-      userConfirmed: requiresUserConfirmed(action) || undefined,
+      userConfirmed: flags.userConfirmed,
+      commentOnly: flags.commentOnly,
     });
   }
 
   async function submitDraft(
     draft: IssueDraft,
-    opts: { userConfirmed?: boolean; explicitOpenUrl?: boolean } = {},
+    opts: { userConfirmed?: boolean; commentOnly?: boolean; explicitOpenUrl?: boolean } = {},
   ) {
     setFileStatus(null);
     setFileFallbackUrl(null);
@@ -565,8 +557,10 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
       attachFullCapture: draft.attachFullCapture ?? attachFullCapture,
       fullCapture: draft.attachFullCapture || attachFullCapture ? fullLog : draft.fullCapture || "",
     };
-    // userConfirmed only on explicit File click / approved comment repeats — never for automatic.
+    // userConfirmed on explicit File click / approved comment repeats — never for automatic.
+    // commentOnly only for submit-comment-only (approved repeat); explicit File never sets it.
     if (opts.userConfirmed === true) payload.userConfirmed = true;
+    if (opts.commentOnly === true) payload.commentOnly = true;
 
     const result = await fileIssue(payload);
     if (result.origin === "persist" || (result.error && isPersistOrFileIssueError(result.error))) {
@@ -678,17 +672,16 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
   }
 
   async function persist(next: KnowledgeStore) {
-    setKnowledge(next);
-    await saveKnowledge(next);
+    updateKnowledgeStore(next, { save: "now" });
   }
 
   async function askLocal(trimmed: string) {
     const cmd = parseAssistantCommand(trimmed);
     const result = await executeLocalCommand(cmd, {
-      knowledge,
+      // Always start from the shared singleton so the learner cannot be overwritten by a stale panel snapshot.
+      knowledge: getKnowledgeStore(),
       setKnowledge: async (next) => {
-        setKnowledge(next);
-        await saveKnowledge(next);
+        updateKnowledgeStore(next, { save: "now" });
       },
       link: sessionLink,
       can500: sessionCan500,
@@ -706,7 +699,7 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
             }
           : undefined,
     });
-    setKnowledge(result.knowledge);
+    updateKnowledgeStore(result.knowledge, { save: "now" });
     setMessages((m) => [...m, { role: "assistant", content: result.reply, tag: result.tag }]);
   }
 
@@ -762,14 +755,15 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
     abortRef.current = controller;
     try {
       const snap = diagnosticsSnapshot();
-      const entries = relevantEntries(knowledge, carKeyFor(snap.dmeIdent), {
+      const liveKnowledge = getKnowledgeStore();
+      const entries = relevantEntries(liveKnowledge, carKeyFor(snap.dmeIdent), {
         logText: snap.lines.map((l) => l.text).join("\n"),
         errorText: snap.lastErrors.join("\n"),
         channelIds: snap.channels.map((c) => c.id),
       });
       const liveFlags = checkPlausibility({
         channels: snap.channels,
-        knowledge,
+        knowledge: liveKnowledge,
         carKey: carKeyFor(snap.dmeIdent),
       });
       const payload = buildMessages(snap, entries, liveFlags, historyChat, trimmed);
@@ -1127,16 +1121,22 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
               {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
             </div>
 
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={learnBaseline}
-                disabled={snapshot.demo.active}
-                onChange={(event) => setLearnBaseline(event.target.checked)}
-              />
-              Learn baseline now ({operatingState.replace(/_/g, " ")})
-              {snapshot.demo.active ? " — disabled in demo" : ""}
-            </label>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-muted" aria-live="polite">
+                {learningStatus.text}
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={learnControl.learnWhileConnected}
+                  disabled={snapshot.demo.active}
+                  onChange={(event) => setLearnWhileConnected(event.target.checked)}
+                />
+                Learn from this car while connected
+                {snapshot.demo.active ? " — disabled in demo" : ""}
+                {!snapshot.demo.active && learnControl.paused ? " (paused)" : ""}
+              </label>
+            </div>
           </div>
 
           <div className="flex flex-col gap-3 lg:col-span-2">
@@ -1199,7 +1199,10 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
                     </li>
                   ))
                 ) : (
-                  <li className="text-muted">No labels. Say “PID 5C is oil temp on this car” in Local mode.</li>
+                  <li className="text-muted">
+                    No labels. Say “PID 5C is oil temp on this car”, “coolant is engine coolant temp”, or “forget PID 5C” in
+                    Local mode.
+                  </li>
                 )}
               </ul>
             </div>
@@ -1278,7 +1281,9 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
                     )),
                   )
                 ) : (
-                  <li className="text-muted">No baselines yet. Enable “Learn baseline now” while logging.</li>
+                  <li className="text-muted">
+                    No baselines yet. Keep “Learn from this car while connected” on and start the Logger while the Cable is linked.
+                  </li>
                 )}
               </ul>
             </div>

@@ -27,8 +27,9 @@ import {
   createDedupeStore,
   createGitHubClient,
   createPendingQueue,
-  decideFilingPermission,
+  decideFileIssue,
   decideTokenSave,
+  lookupDedupeEntry,
   guardOwnSender,
   isAllowedIssueUrl,
   pruneBatcherState,
@@ -602,18 +603,19 @@ function persistStores(stores) {
  * Skipped items stay queued (not dropped).
  */
 function mayFlushItem(item, settings, stores) {
-  const initiatedBy = item?.initiatedBy === "assistant" ? "assistant" : "user";
   const fingerprint = typeof item?.fingerprint === "string" ? item.fingerprint : "";
   const hasConfirmed = fingerprint ? stores.dedupe.hasConfirmed(fingerprint) : false;
-  const isComment = hasConfirmed;
-  const decision = decideFilingPermission({
+  const local = fingerprint ? stores.dedupe.get(fingerprint) : null;
+  return decideFileIssue({
     mode: settings.mode,
-    initiatedBy,
-    userConfirmed: item?.confirmed === true || item?.userConfirmed === true,
-    hasConfirmedIssueForFingerprint: hasConfirmed,
-    isComment,
+    input: {
+      initiatedBy: item?.initiatedBy === "assistant" ? "assistant" : "user",
+      userConfirmed: item?.confirmed === true || item?.userConfirmed === true,
+      commentOnly: item?.commentOnly === true,
+    },
+    local,
+    hasConfirmed,
   });
-  return decision;
 }
 
 async function flushOneCommentBatch(fingerprint) {
@@ -695,15 +697,28 @@ async function flushGithubQueue() {
         // Keep queued; do not drop; never create a new issue for unconfirmed items.
         continue;
       }
-      // Never create a NEW issue for an unconfirmed ask-mode item (comment-only ok via hasConfirmed).
+      // Never create a NEW issue for commentOnly / unconfirmed ask-mode items.
       const stripped = stripQueueMetadata(item);
       const local = stores.dedupe.get(stripped.fingerprint);
+      const commentOnly = item.commentOnly === true || stripped.commentOnly === true;
       const wouldCreateNew = !local || local.state !== "open";
-      if (wouldCreateNew && settings.mode === "ask" && item.confirmed !== true && item.initiatedBy === "assistant") {
+      if (commentOnly && wouldCreateNew) {
+        continue;
+      }
+      if (
+        wouldCreateNew &&
+        settings.mode === "ask" &&
+        item.confirmed !== true &&
+        item.initiatedBy === "assistant"
+      ) {
         continue;
       }
       const result = await client.fileIssue(
-        { ...stripped, userConfirmed: item.confirmed === true || stripped.userConfirmed === true },
+        {
+          ...stripped,
+          userConfirmed: item.confirmed === true || stripped.userConfirmed === true,
+          commentOnly,
+        },
         stores,
       );
       if (result.status === "created" || result.status === "commented") {
@@ -980,65 +995,26 @@ function registerAssistantIpc() {
 
       const settings = loadGithubSettings();
       const stores = githubStores();
-      const hasConfirmed = stores.dedupe.hasConfirmed(validated.value.fingerprint);
-      const local = stores.dedupe.get(validated.value.fingerprint);
-      const isComment = Boolean(local && local.state === "open");
-      // Approved/comment-only: assistant repeats for a user-confirmed fingerprint may only
-      // comment. If the dedupe store has no record (issue closed / pruned), require confirmation again.
-      if (
-        validated.value.initiatedBy === "assistant" &&
-        validated.value.userConfirmed === true &&
-        !local
-      ) {
-        return {
-          ok: false,
-          status: "needs-confirmation",
-          error: "Confirmation required before creating a new issue (no open record for this fingerprint).",
-          origin: "fileIssue",
-        };
-      }
-      if (
-        validated.value.initiatedBy === "assistant" &&
-        hasConfirmed &&
-        local &&
-        local.state !== "open"
-      ) {
-        return {
-          ok: false,
-          status: "needs-confirmation",
-          error: "Fingerprint was confirmed before but the issue is no longer open — confirm to file a new one.",
-          origin: "fileIssue",
-        };
-      }
-      const decision = decideFilingPermission({
+      const resolved = lookupDedupeEntry(stores.dedupe, validated.value.fingerprint, {
+        category: validated.value.category,
+        signature: validated.value.title || validated.value.summary,
+      });
+      const local = resolved.entry;
+      const hasConfirmed =
+        stores.dedupe.hasConfirmed(validated.value.fingerprint) ||
+        (resolved.fingerprint !== validated.value.fingerprint &&
+          stores.dedupe.hasConfirmed(resolved.fingerprint));
+      const decision = decideFileIssue({
         mode: settings.mode,
-        initiatedBy: validated.value.initiatedBy,
-        userConfirmed: validated.value.userConfirmed === true,
-        hasConfirmedIssueForFingerprint: hasConfirmed,
-        isComment,
+        input: validated.value,
+        local,
+        hasConfirmed,
       });
       if (!decision.allowed) {
         return {
           ok: false,
           status: decision.status,
-          error:
-            decision.status === "mode-off"
-              ? "GitHub auto-filing is Off. Manual File still works when initiatedBy is user."
-              : "Confirmation required before filing this assistant draft.",
-          origin: "fileIssue",
-        };
-      }
-      // Ask-mode unconfirmed must never create a NEW issue (comments only if confirmed fingerprint exists).
-      if (
-        validated.value.initiatedBy === "assistant" &&
-        settings.mode === "ask" &&
-        validated.value.userConfirmed !== true &&
-        !isComment
-      ) {
-        return {
-          ok: false,
-          status: "needs-confirmation",
-          error: "Confirmation required before creating a new issue.",
+          error: decision.error || "Confirmation required before filing this assistant draft.",
           origin: "fileIssue",
         };
       }
@@ -1049,6 +1025,7 @@ function registerAssistantIpc() {
         summary: redactForIssue(validated.value.summary),
         body: redactForIssue(validated.value.body),
         userConfirmed: decision.confirmed || validated.value.userConfirmed === true,
+        commentOnly: validated.value.commentOnly === true,
       };
 
       const token = readGithubToken();
@@ -1076,17 +1053,7 @@ function registerAssistantIpc() {
           stores.dedupe.set(value.fingerprint, { ...entry, confirmed: true });
         }
       }
-      const persisted = persistStores(stores);
-      if (!persisted.ok) {
-        return {
-          ok: false,
-          status: "error",
-          error: persisted.error || "persist failed",
-          origin: "persist",
-          number: result.number,
-          url: result.url,
-        };
-      }
+      // History / queue bookkeeping must survive persist-fail (in-memory queue already updated).
       if (result.status === "created" || result.status === "commented") {
         const history = pushHistory(loadHistory(), {
           at: Date.now(),
@@ -1105,11 +1072,12 @@ function registerAssistantIpc() {
         result.status === "rate-limited" ||
         result.status === "batched"
       ) {
-        // Remember confirmation on queued items so flush can replay.
         if (result.status === "queued" || result.status === "paused-safety" || result.status === "rate-limited") {
           const pendingItem = stores.pending.list().find((q) => q.fingerprint === value.fingerprint);
-          if (pendingItem) pendingItem.confirmed = value.userConfirmed === true || decision.confirmed;
-          persistStores(stores);
+          if (pendingItem) {
+            pendingItem.confirmed = value.userConfirmed === true || decision.confirmed;
+            if (value.commentOnly === true) pendingItem.commentOnly = true;
+          }
         }
         const history = pushHistory(loadHistory(), {
           at: Date.now(),
@@ -1122,6 +1090,17 @@ function registerAssistantIpc() {
           occurrenceCount: result.occurrenceCount ?? value.occurrenceCount,
         });
         saveHistory(history);
+      }
+      const persisted = persistStores(stores);
+      if (!persisted.ok) {
+        return {
+          ok: false,
+          status: "error",
+          error: persisted.error || "persist failed",
+          origin: "persist",
+          number: result.number,
+          url: result.url,
+        };
       }
       const safe = {
         ok: result.ok,
