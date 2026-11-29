@@ -33,6 +33,28 @@ describe("atomicWriteJson / readJsonFile", () => {
     }
   });
 
+  it("oversized pending capture can be stripped and retried under 512 KB cap", () => {
+    const dir = mkdtempSync(join(tmpdir(), "msv-atomic-"));
+    try {
+      const file = join(dir, "pending.json");
+      const huge = "x".repeat(400_000);
+      const items = [
+        { fingerprint: "aaaaaaaaaaaaaaaa", fullCapture: huge, title: "a" },
+        { fingerprint: "bbbbbbbbbbbbbbbb", fullCapture: huge, title: "b" },
+      ];
+      const oversized = JSON.stringify(items);
+      assert.ok(oversized.length > 512 * 1024);
+      assert.throws(() => atomicWriteJson(file, oversized, { maxBytes: 512 * 1024 }));
+      for (const item of items) item.fullCapture = "";
+      const pruned = JSON.stringify(items);
+      assert.ok(pruned.length < 512 * 1024);
+      atomicWriteJson(file, pruned, { maxBytes: 512 * 1024 });
+      assert.equal(JSON.parse(readFileSync(file, "utf8")).length, 2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("quarantines corrupt / oversize files instead of silent reset without rename", () => {
     const dir = mkdtempSync(join(tmpdir(), "msv-atomic-"));
     try {

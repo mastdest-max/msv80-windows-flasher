@@ -51,4 +51,12 @@ describe("fingerprint parity (src ↔ desktop)", () => {
       desktopFp("connection", desktopSig("7F 22 33")),
     );
   });
+
+  it("ordinary words bad/add/dead/cafe/face stay (parity)", () => {
+    const msg = "bad add dead cafe face frame";
+    assert.equal(srcNorm(msg), desktopNorm(msg));
+    assert.match(srcNorm(msg), /\bbad\b/);
+    assert.match(srcNorm(msg), /\bdead\b/);
+    assert.match(srcNorm(msg), /\bcafe\b/);
+  });
 });

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   OLLAMA_HOST,
+  ollamaStatus,
   prepareOllamaFacts,
   rephraseWithOllama,
   validateOllamaModel,
@@ -13,6 +14,35 @@ describe("ollama-local", () => {
     assert.equal(validateOllamaModel("llama3.2"), true);
     assert.equal(validateOllamaModel("http://evil"), false);
     assert.equal(validateOllamaModel("a".repeat(65)), false);
+  });
+
+  it("skips network probe when disabled (0 fetch calls)", async () => {
+    let calls = 0;
+    const status = await ollamaStatus({
+      enabled: false,
+      fetchImpl: async () => {
+        calls += 1;
+        return { ok: true };
+      },
+    });
+    assert.equal(calls, 0);
+    assert.equal(status.enabled, false);
+    assert.equal(status.reachable, null);
+    assert.equal(status.available, false);
+  });
+
+  it("probes loopback only when enabled", async () => {
+    let calledUrl = "";
+    const status = await ollamaStatus({
+      enabled: true,
+      fetchImpl: async (url) => {
+        calledUrl = String(url);
+        return { ok: true };
+      },
+    });
+    assert.equal(calledUrl, `${OLLAMA_HOST}/api/tags`);
+    assert.equal(status.reachable, true);
+    assert.equal(status.enabled, true);
   });
 
   it("excludes VIN and does not accept renderer URL", async () => {

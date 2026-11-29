@@ -407,6 +407,11 @@ describe("redaction gaps", () => {
     assert.doesNotMatch(text, /xai-\s*abc/);
     assert.doesNotMatch(text, /sk-\s*abc/);
     assert.doesNotMatch(text, /Bearer\s+eyJ/);
+    // UNC: only username (3rd path part), share preserved
+    assert.match(text, /\\\\PC\\share\\<user>\\file\.txt/);
+    const bareFile = redactForIssue("\\\\host\\share\\readme.txt");
+    assert.match(bareFile, /readme\.txt/);
+    assert.doesNotMatch(bareFile, /<user>/);
   });
 
   it("masks VIN keeping only last 3; ASCII-hex VIN; split VIN; leaves hex frames", () => {
@@ -423,6 +428,12 @@ describe("redaction gaps", () => {
 
     const split = redactForIssue("WBAPN135\nRX 06PT12345");
     assert.match(split, /\*{14}345/);
+
+    const tagged = redactForIssue("[kdcan] RX WBAPN135\n[app] 06PT12345");
+    assert.match(tagged, /\*{14}345/);
+
+    const three = redactForIssue("WBAPN1\nRX 3506P\nTX T12345");
+    assert.match(three, /\*{14}345/);
 
     const frame = "RX 82 F1 F1 FE 12 34 56 78 9A BC DE F0 11 22 33 44";
     assert.equal(redactForIssue(frame), frame);
