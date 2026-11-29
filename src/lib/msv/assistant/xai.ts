@@ -76,6 +76,20 @@ export type AssistantDesktopApi = {
   githubFlushQueue: () => Promise<{ ok: boolean; flushed?: number; error?: string }>;
   githubSetMode: (mode: GithubFileMode) => Promise<{ ok: boolean; mode?: GithubFileMode; error?: string }>;
   githubSetLimit: (limit: NewIssueLimit) => Promise<{ ok: boolean; limit?: NewIssueLimit; error?: string }>;
+  chatModeGet?: () => Promise<{ mode: "local" | "grok" | null }>;
+  chatModeSet?: (mode: "local" | "grok") => Promise<{ ok: boolean; mode?: "local" | "grok"; error?: string }>;
+  ollamaStatus?: () => Promise<{
+    ok: boolean;
+    available?: boolean;
+    enabled?: boolean;
+    model?: string;
+    host?: string;
+    error?: string;
+  }>;
+  ollamaSet?: (opts: { enabled: boolean; model?: string }) => Promise<{ ok: boolean; enabled?: boolean; model?: string; error?: string }>;
+  ollamaRephrase?: (args: { facts: string }) => Promise<{ ok: boolean; text?: string; error?: string }>;
+  suggestionSave?: (ask: string) => Promise<{ ok: boolean; path?: string; name?: string; error?: string }>;
+  suggestionOpenFolder?: () => Promise<{ ok: boolean; path?: string; error?: string }>;
 };
 
 type DesktopBridge = {
@@ -373,4 +387,78 @@ export async function githubSetLimit(
     return { ok: false, error: "Direct filing is available in the desktop app." };
   }
   return desk.githubSetLimit(limit);
+}
+
+export async function loadChatMode(): Promise<"local" | "grok" | null> {
+  const desk = desktopAssistant();
+  if (desk?.chatModeGet) {
+    const result = await desk.chatModeGet();
+    return result.mode ?? null;
+  }
+  try {
+    const v = localStorage.getItem("msv-assistant-chat-mode");
+    if (v === "local" || v === "grok") return v;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+export async function saveChatMode(mode: "local" | "grok"): Promise<void> {
+  const desk = desktopAssistant();
+  if (desk?.chatModeSet) {
+    await desk.chatModeSet(mode);
+    return;
+  }
+  try {
+    localStorage.setItem("msv-assistant-chat-mode", mode);
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function getOllamaStatus(): Promise<{
+  available: boolean;
+  enabled: boolean;
+  model: string;
+  host?: string;
+  webUnavailable?: boolean;
+}> {
+  const desk = desktopAssistant();
+  if (!desk?.ollamaStatus) {
+    return { available: false, enabled: false, model: "llama3.2", webUnavailable: true };
+  }
+  const s = await desk.ollamaStatus();
+  return {
+    available: Boolean(s.available),
+    enabled: Boolean(s.enabled),
+    model: s.model || "llama3.2",
+    host: s.host,
+  };
+}
+
+export async function setOllamaSettings(opts: { enabled: boolean; model?: string }): Promise<{ ok: boolean; error?: string }> {
+  const desk = desktopAssistant();
+  if (!desk?.ollamaSet) return { ok: false, error: "Ollama is only available in the desktop app (127.0.0.1:11434)." };
+  return desk.ollamaSet(opts);
+}
+
+export async function ollamaRephrase(facts: string): Promise<string | null> {
+  const desk = desktopAssistant();
+  if (!desk?.ollamaRephrase) return null;
+  const result = await desk.ollamaRephrase({ facts });
+  if (result.ok && result.text) return result.text;
+  return null;
+}
+
+export async function saveSuggestionNote(ask: string): Promise<{ ok: boolean; path?: string; error?: string }> {
+  const desk = desktopAssistant();
+  if (!desk?.suggestionSave) return { ok: false, error: "web" };
+  return desk.suggestionSave(ask);
+}
+
+export async function openSuggestionsFolder(): Promise<{ ok: boolean; error?: string }> {
+  const desk = desktopAssistant();
+  if (!desk?.suggestionOpenFolder) return { ok: false, error: "Desktop only." };
+  return desk.suggestionOpenFolder();
 }

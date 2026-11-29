@@ -161,10 +161,17 @@ export function buildReport(input: ReportInput): BuiltReport {
   if (input.initiatedBy) meta.push(`- Initiated by: ${input.initiatedBy}`);
   if (input.fingerprint) meta.push(`- Fingerprint: ${input.fingerprint}`);
 
+  const demoNote =
+    ident &&
+    ((ident.program ?? "").startsWith("DEMO-") || (ident.note ?? "").toLowerCase().includes("demo"))
+      ? "\n\n**Demo data** — this report includes synthetic demo overlay values, not a live car.\n"
+      : "";
+
   const body = redactSecrets(
     [
       "## Summary",
       input.userNote?.trim() || "(no note)",
+      demoNote,
       "",
       "## Environment",
       `- App version: ${input.appVersion}`,

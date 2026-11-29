@@ -10,6 +10,9 @@ const emptyKnowledge: RelevantContext = {
   corrections: [],
   baselines: [],
   notes: [],
+  pidLabels: {},
+  expectedCodes: [],
+  lastSession: null,
 };
 
 function emptySnap(over: Partial<DiagnosticsSnapshot> = {}): DiagnosticsSnapshot {
@@ -27,6 +30,8 @@ function emptySnap(over: Partial<DiagnosticsSnapshot> = {}): DiagnosticsSnapshot
       error: null,
     },
     lastErrors: [],
+    faultCodes: [],
+    demo: { active: false, dme: null, engine: null, banner: null },
     ...over,
   };
 }

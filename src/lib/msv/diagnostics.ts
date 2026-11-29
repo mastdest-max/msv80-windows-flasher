@@ -28,12 +28,26 @@ export type LoggerChannelValue = {
 };
 
 export type JobStatus = {
-  kind: "flash" | "read" | null;
+  kind: "flash" | "read" | "coding" | null;
   phase: string | null;
   progress: number | null;
   total: number | null;
   lastMessage: string | null;
   error: string | null;
+};
+
+export type FaultCodeEntry = {
+  code: string;
+  source?: string;
+  detail?: string;
+  t: number;
+};
+
+export type DemoSnapshot = {
+  active: boolean;
+  dme: string | null;
+  engine: string | null;
+  banner: string | null;
 };
 
 export type ConnectionSnapshot = {
@@ -52,6 +66,8 @@ export type DiagnosticsState = {
   dmeIdent: DmeIdentSnapshot | null;
   channels: Record<string, LoggerChannelValue>;
   job: JobStatus;
+  faultCodes: FaultCodeEntry[];
+  demo: DemoSnapshot;
 };
 
 const emptyConnection = (): ConnectionSnapshot => ({
@@ -90,6 +106,8 @@ type Store = DiagnosticsState & {
   setDmeIdent: (ident: DmeIdentSnapshot | null) => void;
   setChannels: (channels: LoggerChannelValue[]) => void;
   setJob: (partial: Partial<JobStatus>) => void;
+  setFaultCodes: (codes: FaultCodeEntry[]) => void;
+  setDemo: (demo: DemoSnapshot) => void;
   pushError: (message: string) => void;
   snapshot: () => DiagnosticsSnapshot;
 };
@@ -101,7 +119,16 @@ export type DiagnosticsSnapshot = {
   dmeIdent: DmeIdentSnapshot | null;
   channels: LoggerChannelValue[];
   job: JobStatus;
+  faultCodes: FaultCodeEntry[];
+  demo: DemoSnapshot;
 };
+
+const emptyDemo = (): DemoSnapshot => ({
+  active: false,
+  dme: null,
+  engine: null,
+  banner: null,
+});
 
 export const useDiagnostics = create<Store>((set, get) => ({
   lines: [],
@@ -117,6 +144,8 @@ export const useDiagnostics = create<Store>((set, get) => ({
     lastMessage: null,
     error: null,
   },
+  faultCodes: [],
+  demo: emptyDemo(),
   pushLine: (line) => {
     const entry: DiagnosticsLogLine = {
       t: line.t ?? Date.now(),
@@ -145,6 +174,12 @@ export const useDiagnostics = create<Store>((set, get) => ({
   setJob: (partial) => {
     set((state) => ({ job: { ...state.job, ...partial } }));
   },
+  setFaultCodes: (codes) => {
+    set({ faultCodes: codes.slice(0, 64) });
+  },
+  setDemo: (demo) => {
+    set({ demo: { ...demo } });
+  },
   pushError: (message) => {
     set((state) => ({ lastErrors: [...state.lastErrors, message].slice(-20) }));
   },
@@ -157,6 +192,8 @@ export const useDiagnostics = create<Store>((set, get) => ({
       dmeIdent: state.dmeIdent ? { ...state.dmeIdent } : null,
       channels: Object.values(state.channels),
       job: { ...state.job },
+      faultCodes: state.faultCodes.slice(),
+      demo: { ...state.demo },
     };
   },
 }));
@@ -189,6 +226,53 @@ export function publishError(message: string): void {
   });
 }
 
+/** Passive publish of last-read fault codes (Bus/Tests/assistant). Never clears the DME. */
+export function publishFaultCodes(codes: Array<string | FaultCodeEntry>): void {
+  safeCall(() => {
+    const now = Date.now();
+    const entries: FaultCodeEntry[] = codes.map((c) =>
+      typeof c === "string" ? { code: c, t: now } : { ...c, t: c.t || now },
+    );
+    useDiagnostics.getState().setFaultCodes(entries);
+  });
+}
+
+/** Apply a synthetic demo overlay. Does not attach a session link. */
+export function publishDemoOverlay(args: {
+  dme: string;
+  engine: string;
+  banner: string;
+  ident: DmeIdentSnapshot;
+  channels: LoggerChannelValue[];
+  codes: string[];
+}): void {
+  safeCall(() => {
+    const store = useDiagnostics.getState();
+    store.setDemo({ active: true, dme: args.dme, engine: args.engine, banner: args.banner });
+    store.setDmeIdent(args.ident);
+    store.setChannels(args.channels);
+    store.setFaultCodes(args.codes.map((code) => ({ code, source: "demo", t: Date.now() })));
+    store.pushLine({ source: "app", text: args.banner, level: "warn" });
+  });
+}
+
+/** Clear demo overlay channels/ident/codes. Real connect should call this first. */
+export function clearDemoOverlay(): void {
+  safeCall(() => {
+    const store = useDiagnostics.getState();
+    if (!store.demo.active) return;
+    store.setDemo(emptyDemo());
+    store.setChannels([]);
+    store.setFaultCodes([]);
+    // Only clear demo-looking ident
+    const ident = store.dmeIdent;
+    if (ident && ((ident.program ?? "").startsWith("DEMO-") || (ident.note ?? "").toLowerCase().includes("demo"))) {
+      store.setDmeIdent(null);
+    }
+    store.pushLine({ source: "app", text: "Demo overlay cleared.", level: "info" });
+  });
+}
+
 export function diagnosticsSnapshot(): DiagnosticsSnapshot {
   try {
     return useDiagnostics.getState().snapshot();
@@ -200,6 +284,8 @@ export function diagnosticsSnapshot(): DiagnosticsSnapshot {
       dmeIdent: null,
       channels: [],
       job: emptyJob(),
+      faultCodes: [],
+      demo: emptyDemo(),
     };
   }
 }
