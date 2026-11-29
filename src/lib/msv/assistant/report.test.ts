@@ -45,17 +45,35 @@ describe("report", () => {
     assert.doesNotMatch(text, /xai-[a-z]/);
     assert.doesNotMatch(text, /sk-[a-z]/);
     assert.match(text, /C:\\Users\\<user>\\/);
-    assert.match(text, /WBA\*{10}3456/);
+    assert.match(text, /\*{14}456/);
 
     const model = redactForIssue(
       "Assistant wrote: token=github_pat_abcdefghijklmnopqrst and VIN WBA3A5C50EF123456",
     );
     assert.doesNotMatch(model, /github_pat_/);
-    assert.match(model, /WBA\*{10}3456/);
+    assert.match(model, /\*{14}456/);
+  });
+
+  it("masks ≥17 printable ASCII hex runs (VIN/serial) but keeps short framed hex", () => {
+    // WBA3A5C50EF123456 as spaced hex
+    const vin = "WBA3A5C50EF123456";
+    const vinHex = [...vin].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join(" ");
+    const masked = redactSecrets(`ID ${vinHex}`);
+    assert.doesNotMatch(masked, /57 42 41/);
+    assert.match(masked, /\*{14}456/);
+
+    const serialHex = [..."PARTNUMBER1234567"].map((c) => c.charCodeAt(0).toString(16)).join(" ");
+    const serialMasked = redactSecrets(`SN ${serialHex}`);
+    assert.match(serialMasked, /redacted-ascii-hex|PART|SN/);
+    assert.ok(!serialMasked.includes("50 41 52 54") || serialMasked.includes("redacted"));
+
+    const short = redactSecrets("RX 82 F1 F1 FE 12 34 56");
+    assert.match(short, /RX 82 F1 F1 FE 12 34 56/);
   });
 
   it("issue URL uses app-report label and stays under length cap", () => {
-    const huge = "x".repeat(20000);
+    // Use spaced text so long-b64 redaction does not collapse the body.
+    const huge = Array.from({ length: 4000 }, (_, i) => `line ${i} diagnostic detail`).join("\n");
     const report = buildReport({
       appVersion: "1.2.1",
       platform: "win32",

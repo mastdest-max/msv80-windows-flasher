@@ -26,18 +26,112 @@ export type BuiltReport = {
 const ISSUE_PREFIX = "https://github.com/mastdest-max/msv80-windows-flasher/issues/new?";
 const MAX_URL = 7500;
 
-const API_KEY_RE =
-  /(?:xai-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|(?:api[_-]?key|token|secret)\s*[:=]\s*['"]?[A-Za-z0-9+/=_-]{33,}|ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._\-+=/]{20,})/gi;
-const WIN_USER_RE = /([A-Za-z]:\\Users\\)([^\\/]+)(\\|$)/gi;
-const VIN_RE = /\b([A-HJ-NPR-Z0-9]{3})([A-HJ-NPR-Z0-9]{10})([A-HJ-NPR-Z0-9]{4})\b/g;
+/** Keep in sync with desktop/github-issues.mjs redactForIssue (mirrored rules). */
+const SECRET_TOKEN_RE =
+  /(?:(?:xai-|sk-)\s*[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._\-+=/]{20,}|(?:api[_-]?key|token|secret)\s*[:=]\s*['"]?[A-Za-z0-9+/=_-]{16,})/gi;
+const KEY_VALUE_RE =
+  /(?:^|[\s;,])(?:api[_-]?key|key|token|secret)\s*[:=]\s*['"]?[A-Za-z0-9+/=_\-.]{16,}['"]?/gi;
+const LONG_B64_RE = /\b(?:[A-Za-z0-9+/]{40,}={0,2})\b/g;
 const LONG_HEX_RE = /\b(?:[0-9a-fA-F]{32,})\b/g;
+const WIN_USER_RE = /([A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
+const WIN_UNC_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/]+)(\\|$)/gi;
+const FILE_URL_USER_RE = /(file:\/\/\/[A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
+const POSIX_HOME_RE = /(\/(?:home|Users)\/)([^/\s]+)(\/|$)/g;
+const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+const VIN_CANDIDATE_RE = /\b([A-HJ-NPR-Z0-9]{17})\b/g;
+const HEX_BYTE_RUN_RE = /\b(?:[0-9A-Fa-f]{2}(?:\s+[0-9A-Fa-f]{2}){16,})\b/g;
+
+function isVinCandidate(s: string): boolean {
+  if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(s)) return false;
+  return /[A-HJ-NPR-Z]/.test(s) && /[0-9]/.test(s);
+}
+
+function maskVin(vin: string): string {
+  if (vin.length !== 17) return "[redacted-vin]";
+  return `${"*".repeat(14)}${vin.slice(-3)}`;
+}
+
+function redactVinMatches(text: string): string {
+  return text.replace(VIN_CANDIDATE_RE, (m) => (isVinCandidate(m) ? maskVin(m) : m));
+}
+
+/**
+ * Mask identification payloads: any run of ≥17 hex byte pairs that decode to
+ * printable ASCII (VIN, serial/part strings). Short framed hex stays intact.
+ * VIN windows keep only the last 3 characters visible.
+ */
+function redactAsciiHexPrintableRuns(text: string): string {
+  return text.replace(HEX_BYTE_RUN_RE, (run) => {
+    const pairs = run.trim().split(/\s+/);
+    if (pairs.length < 17) return run;
+    let foundVin: string | null = null;
+    let foundAscii = false;
+    for (let len = Math.min(pairs.length, 64); len >= 17; len--) {
+      for (let i = 0; i <= pairs.length - len; i++) {
+        const slice = pairs.slice(i, i + len);
+        let decoded = "";
+        let ok = true;
+        for (const p of slice) {
+          const n = Number.parseInt(p, 16);
+          if (!Number.isFinite(n) || n < 0x20 || n > 0x7e) {
+            ok = false;
+            break;
+          }
+          decoded += String.fromCharCode(n);
+        }
+        if (!ok) continue;
+        foundAscii = true;
+        if (len === 17 && isVinCandidate(decoded)) {
+          foundVin = decoded;
+          break;
+        }
+        if (len > 17) {
+          for (let j = 0; j <= decoded.length - 17; j++) {
+            const win = decoded.slice(j, j + 17);
+            if (isVinCandidate(win)) {
+              foundVin = win;
+              break;
+            }
+          }
+        }
+        if (foundVin) break;
+      }
+      if (foundVin) break;
+    }
+    if (foundVin) return maskVin(foundVin);
+    if (foundAscii) return "[redacted-ascii-hex]";
+    return run;
+  });
+}
+
+function redactSplitVins(text: string): string {
+  return text.replace(
+    /\b([A-HJ-NPR-Z0-9]{6,16})\r?\n(?:(?:RX|TX)\s+)?([A-HJ-NPR-Z0-9]{1,11})\b/gi,
+    (full, a, b) => {
+      const combined = `${a}${b}`;
+      if (combined.length === 17 && isVinCandidate(combined.toUpperCase())) {
+        return maskVin(combined.toUpperCase());
+      }
+      return full;
+    },
+  );
+}
 
 export function redactSecrets(text: string): string {
-  return String(text || "")
-    .replace(API_KEY_RE, "[redacted-key]")
-    .replace(LONG_HEX_RE, "[redacted-hex]")
-    .replace(WIN_USER_RE, "$1<user>$3")
-    .replace(VIN_RE, (_, a, _mid, c) => `${a}${"*".repeat(10)}${c}`);
+  let out = String(text || "");
+  out = out.replace(SECRET_TOKEN_RE, "[redacted-key]");
+  out = out.replace(KEY_VALUE_RE, (m) => m.replace(/[:=].*$/, "=[redacted]"));
+  out = out.replace(EMAIL_RE, "[redacted-email]");
+  out = out.replace(FILE_URL_USER_RE, "$1<user>$3");
+  out = out.replace(WIN_USER_RE, "$1<user>$3");
+  out = out.replace(WIN_UNC_USER_RE, "$1<user>$3");
+  out = out.replace(POSIX_HOME_RE, "$1<user>$3");
+  out = redactSplitVins(out);
+  out = redactAsciiHexPrintableRuns(out);
+  out = redactVinMatches(out);
+  out = out.replace(LONG_HEX_RE, "[redacted-hex]");
+  out = out.replace(LONG_B64_RE, "[redacted-b64]");
+  return out;
 }
 
 /** Alias used by GitHub filing path — same redaction rules including VIN mask. */
