@@ -11,6 +11,11 @@ const TIMEOUT_RE =
 const CHANNEL_RE = /\b(?:channel|ch)\s*[#:=]?\s*([a-zA-Z][a-zA-Z0-9_\-]{1,40})\b/i;
 const EXCEPTION_RE = /\b([A-Za-z][A-Za-z0-9_.]*Error|[A-Za-z][A-Za-z0-9_.]*Exception)\b/;
 
+/**
+ * Normalize volatile tokens so the same bug collapses to one fingerprint.
+ * Hex addresses/bytes, quoted values, paths, URLs, line:col, uuids → placeholders.
+ * Keep exception class names and stable discriminator prefixes (nrc:/sid:/…).
+ */
 export function normalizeErrorSignature(signature: string): string {
   const preserved: string[] = [];
   const park = (m: string) => {
@@ -25,14 +30,34 @@ export function normalizeErrorSignature(signature: string): string {
     )
     .replace(/\b0x[0-9a-f]+\b/g, "<hex>")
     .replace(/\b[0-9a-f]{2}(?:[\s:,-][0-9a-f]{2}){2,}\b/g, "<bytes>")
-    .replace(/\bcom\d+\b/gi, "comN")
+    .replace(/"[^"]{1,200}"/g, "<q>")
+    .replace(/'[^']{1,200}'/g, "<q>")
+    .replace(/\bhttps?:\/\/\S+/gi, "<url>")
+    .replace(/\bfile:\/\/\S+/gi, "<url>")
+    .replace(/\b[a-z]:\\[^\s]+/gi, "<path>")
+    .replace(/\\\\[^\s]+/g, "<path>")
+    .replace(/\/(?:home|users|var|tmp|opt|etc)\/[^\s]+/gi, "<path>")
+    .replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, "<id>")
+    // Timestamps before line:col so "10:11:12" inside ISO times is not split
     .replace(/\b\d{4}-\d{2}-\d{2}[t\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?z?\b/gi, "<ts>")
     .replace(/\b\d{10,13}\b/g, "<ts>")
+    .replace(/\b\d+:\d{1,5}\b/g, "<loc>")
+    .replace(/\bcom\d+\b/gi, "comN")
     .replace(/\b(?:frame|seq|counter|cnt|idx|index|n)\s*[:=#]?\s*\d+\b/gi, "<counter>")
+    // Standalone 1–8 char hex tokens (e.g. "byte 5A" / "byte 7C")
+    .replace(/\b[0-9a-f]{1,8}\b/g, "<hex>")
     .replace(/\b\d+\b/g, "<n>")
     .replace(/\s+/g, " ")
     .trim();
   return text.replace(/__p(\d+)__/g, (_, i) => preserved[Number(i)] || "");
+}
+
+/**
+ * Title-only fallback for tool drafts when no stable error signature exists.
+ * Lowercase; strip numbers, hex, COM ports, timestamps — never use free-form summary.
+ */
+export function normalizeTitleForFingerprint(title: string): string {
+  return normalizeErrorSignature(String(title || ""));
 }
 
 /** Stable signature from an error / log message (NRC, SID, timeout, channel, exception). */
@@ -99,6 +124,28 @@ export function signatureFromFrames(frames: string[] | string): string {
 
   if (parts.length === 0) return normalizeErrorSignature(joined);
   return parts.join("|");
+}
+
+/**
+ * Fingerprint for a model tool draft: prefer stable error/flag discriminators;
+ * never hash the free-form summary.
+ */
+export function fingerprintForToolDraft(args: {
+  category: string;
+  title: string;
+  lastErrors?: string[];
+  flagKeys?: Array<{ channelId: string; kind: string }>;
+}): string {
+  const errLines = (args.lastErrors ?? []).filter(Boolean).slice(-5);
+  const flagParts = (args.flagKeys ?? [])
+    .slice(0, 3)
+    .map((f) => `channel:${f.channelId}:${f.kind}`);
+  const combined = [...errLines, ...flagParts].join("\n").trim();
+  if (combined) {
+    const sig = signatureFromError(combined);
+    if (sig) return computeFingerprint(args.category, sig);
+  }
+  return computeFingerprint(args.category, normalizeTitleForFingerprint(args.title));
 }
 
 export function computeFingerprint(category: string, errorSignature: string): string {
