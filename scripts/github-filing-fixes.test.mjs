@@ -412,6 +412,21 @@ describe("redaction gaps", () => {
     const bareFile = redactForIssue("\\\\host\\share\\readme.txt");
     assert.match(bareFile, /readme\.txt/);
     assert.doesNotMatch(bareFile, /<user>/);
+    const bareUser = redactForIssue("\\\\srv\\share\\user");
+    assert.match(bareUser, /\\\\srv\\share\\<user>/);
+    assert.doesNotMatch(bareUser, /\\\\srv\\share\\user$/);
+  });
+
+  it("redacts VIN hex split across consecutive [source] RX frames", () => {
+    const before = [
+      "[kdcan] RX 57 42 41 50 4E 31 33 35",
+      "[kdcan] RX 30 36 50 54 31 32 33 34 35",
+      "[xhp] TX 82 F1 F1 FE 12 34 56",
+    ].join("\n");
+    const after = redactForIssue(before);
+    assert.match(after, /\*{14}345/);
+    assert.doesNotMatch(after, /57 42 41 50 4E/);
+    assert.match(after, /82 F1 F1 FE 12 34 56/);
   });
 
   it("masks VIN keeping only last 3; ASCII-hex VIN; split VIN; leaves hex frames", () => {

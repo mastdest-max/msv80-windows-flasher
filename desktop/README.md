@@ -2,9 +2,9 @@
 
 This is the Windows program. It is the same bench as the site: cable, logger, bus, tests, coding, repository, and inspect. It is not a picture of Windows inside the browser.
 
-Unzip `MSV-Bench-1.3.1-win-x64.zip` and open `MSV Bench.exe`. Windows may say the publisher is unknown because the program is not signed. Choose Run anyway.
+Unzip `MSV-Bench-1.3.2-win-x64.zip` and open `MSV Bench.exe`. Windows may say the publisher is unknown because the program is not signed. Choose Run anyway.
 
-## Local assistant (1.3.1)
+## Local assistant (1.3.2)
 
 The Assistant tab has a **Local | Grok** switch. Local is the default when no xAI key is saved. With a saved xAI key and no saved choice the default is Grok — Local is one click away. Local works with no internet, no API key, and no credits.
 
@@ -23,8 +23,18 @@ what does SA2 mean
 save this as the profile for this car
 compare to last session
 PID 5C is oil temp on this car
+parameter rpm is engine speed on this car
+coolant is engine coolant temp on this car
+call MAP manifold pressure on this car
+forget PID 5C
+remove parameter rpm
+unlearn coolant
 ignore 30FF, it's expected
 what has this car learned
+start learning
+stop learning
+pause learning
+resume learning
 undo
 name this car …
 note: …
@@ -36,6 +46,8 @@ suggest …
 Connect / list ports never open a COM port from the assistant — they guide you to the Cable tab (Web Serial needs your click). Live data is read from the Logger diagnostics snapshot. Show codes uses last fault codes, or allowlisted KWP fault-memory read(s) on the existing Cable session (may send `18 02 FF FF` and then `18 02 FF 00` after NRC `0x11`/`0x12`).
 
 ### Learning / undo
+
+Learning runs while a real Cable link is up (not demo), independent of the Assistant tab, when **Learn from this car while connected** is on (default). It only watches Logger channel values already published into diagnostics — it never starts the Logger and never sends PID/live/KWP requests of its own. Channel values therefore only exist while the Logger is running; the status line says to start the Logger when connected with 0 samples. Sampling waits for DME ident (never writes an `unknown` car), pauses during flash/read/coding jobs, and skips implausible values. Knowledge saves are debounced; at most one session is auto-saved per connection when the link drops after real samples or codes (or when you say `save this as the profile`).
 
 Per-car knowledge (schema v2) stores labels, expected codes, notes, saved sessions, and an undo stack. Observed ranges from Logger samples stay unless you `reset learned ranges` (itself undoable). Demo data is never learned.
 
@@ -56,6 +68,14 @@ Desktop only. Host is hard-coded to `http://127.0.0.1:11434`. Rephrases an alrea
 - No separate ELM327 path — K+DCAN stays primary, xHP secondary; CableLink keeps its own ELM-style fallback.
 - No MSD80 flash/coding/security paths.
 - No clear codes, seed-key calculation, RSA delete, signature/checksum bypass, immobilizer/EWS, actuator tests, or adaptation resets from the assistant.
+
+## What changed in 1.3.2
+
+- Always-on live learner (shared knowledge store): learns while Cable is connected with Logger data, independent of the Assistant tab; start/stop/pause/resume learning commands; no unknown-car writes; debounced saves; one session auto-save per connection.
+- Parameter label add/remove commands (`PID … is …`, `parameter …`, `forget` / `unlearn` / `remove`).
+- Precise seed/security-access request refusals (obtain/transform/bytes-after-seed) with spaced-letter collapse; stronger output filters for seed-reply recipes.
+- Ask-mode File no longer loops on needs-confirmation: commentOnly is an explicit flag; explicit File creates after closed fingerprints.
+- Split hex VIN across RX/TX frames; bare UNC username; fingerprint legacy lookup; Local troubleshooting openers no longer blanket-refuse.
 
 ## What changed in 1.3.1
 
@@ -117,7 +137,7 @@ npm install
 npm run desktop:dist
 ```
 
-The zip lands in `desktop/release/` as `MSV-Bench-1.3.1-win-x64.zip`.
+The zip lands in `desktop/release/` as `MSV-Bench-1.3.2-win-x64.zip`.
 
 Plug the K+DCAN lead in, choose Cable, and press Connect. Windows asks which cable to use. For the xHP adapter, join its Wi-Fi and press Connect xHP Wi-Fi. The app opens the adapter port itself. You do not run the Python bridge.
 
