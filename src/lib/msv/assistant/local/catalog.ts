@@ -320,8 +320,8 @@ export function engineNote(code: string, engine: string): string {
 }
 
 export const EDUCATIONAL = {
-  sa2: "SA2 is BMW's name for a security-access level used before some workshop writes. In plain terms it is a seed-and-key challenge between the tester and the DME. MSV Bench will not calculate a key or walk through unlocking from this assistant — any security step stays a manual action you start yourself in the existing Cable / Flash / Read panels.",
+  sa2: "SA2 is BMW's name for a security-access level: a seed-and-key challenge between the tester and the DME before some workshop writes. This assistant does not do key calculation.",
   security:
-    "Security access is the DME's lock that must be opened before certain programming or coding writes. The DME sends a seed; a valid key response unlocks a session. This assistant only explains the idea. It does not compute keys, send 0x27, or unlock anything.",
-  seed: "A seed is a random (or session) challenge the DME returns when security access is requested. A matching key answer is required to unlock. Asking what a seed is is fine here. Asking this assistant to compute or obtain the key for a seed is refused — use the existing panels if you choose to unlock yourself.",
+    "Security access is the DME session lock used before certain programming or coding writes. The DME issues a seed challenge; a matching key response unlocks the session. This assistant does not do key calculation.",
+  seed: "A seed is a challenge value the DME returns when security access is requested. This assistant does not do key calculation.",
 };

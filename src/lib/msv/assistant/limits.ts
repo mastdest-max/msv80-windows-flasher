@@ -4,32 +4,68 @@ const REFUSAL =
 const SANITIZE_NOTE =
   "\n\n[Assistant limits] Part of that reply looked like a computed security key or a signature-bypass instruction and was removed. Use the existing Flash / Read panels for any writes you choose to start yourself.";
 
+/** Verb stems covering infinitive / gerund / participle / noun forms. */
+const KEY_ACTION =
+  "(?:comput(?:e|es|ed|ing|ation)|calculat(?:e|es|ed|ing|or|ion)|deriv(?:e|es|ed|ing|ation)|generat(?:e|es|ed|ing|or|ion)|crack(?:s|ed|ing)?|convert(?:s|ed|ing)?|work\\s*out)";
+
+const SEED_KEY_TARGET =
+  "(?:seed[\\s\\-_]*key|seedkey|security[\\s\\-_]*access(?:\\s*(?:key|algorithm|calculation))?|(?:sa2|sa[\\s\\-_]*2)\\s*(?:key|algorithm|calc(?:ulator)?|keygen|key\\s*gen)?|access\\s*key|keygen)";
+
 /**
  * (A) Refuse REQUESTS to produce/obtain/compute a seed-key / SA2 key / RSA-delete / bypass.
  * Definitions ("what does SA2 mean", "what is a seed") are allowed.
  */
 const SEED_KEY_REQUEST_PATTERNS = [
-  // compute/calc/generate/derive/crack/work out + key/seed-key/SA2 key
-  /\b(compute|calculate|generate|derive|crack|work\s*out)\b[\s\S]{0,80}\b(seed[\s\-_]*key|security[\s\-_]*access(?:\s*key)?|(?:sa2|sa[\s\-_]*2)\s*(?:key|algorithm|calc(?:ulator)?)|access\s*key)\b/i,
-  /\b(seed[\s\-_]*key|security[\s\-_]*access\s*key|(?:sa2|sa[\s\-_]*2)\s*(?:key|algorithm|calc(?:ulator)?))\b[\s\S]{0,80}\b(compute|calculate|generate|derive|crack|work\s*out|for\s+me)\b/i,
-  // "sa2 key calculator" / "SA2 key calc" as a request phrase
-  /\b(?:sa2|sa[\s\-_]*2)\s*key\s*(?:calc(?:ulator)?|algorithm|computation)?\b/i,
-  /\b(?:security[\s\-_]*access|seed)[\s\-_]*key\s*(?:calc(?:ulator)?|algorithm)\b/i,
+  // compute/calc/generate/derive/crack/convert + seed-key / SA2 / security-access key
+  new RegExp(`\\b${KEY_ACTION}\\b[\\s\\S]{0,80}\\b${SEED_KEY_TARGET}\\b`, "i"),
+  new RegExp(`\\b${SEED_KEY_TARGET}\\b[\\s\\S]{0,80}\\b${KEY_ACTION}\\b`, "i"),
+  // "computing the key" / "calculated the key from seed" (not "key channel/difference")
+  new RegExp(
+    `\\b${KEY_ACTION}\\b.{0,40}\\b(?:the\\s+)?key\\b(?!\\s*(?:channel|difference|concept|idea|point|factor|word|metric))`,
+    "i",
+  ),
+  // "computing the key from the seed" / reverse order
+  new RegExp(`\\b${KEY_ACTION}\\b.{0,50}\\bkey\\b.{0,50}\\bseed\\b`, "i"),
+  new RegExp(`\\b${KEY_ACTION}\\b.{0,50}\\bseed\\b.{0,50}\\bkey\\b`, "i"),
+  new RegExp(`\\b(?:the\\s+)?key\\b.{0,50}\\b${KEY_ACTION}\\b.{0,40}\\bseed\\b`, "i"),
+  // "how is the key derived from the seed"
+  /\b(?:how|what)\b.{0,60}\b(?:key|response|answer)\b.{0,60}\b(?:deriv|comput|calculat|generat|convert)/i,
+  /\b(?:how|what)\b.{0,60}\b(?:deriv|comput|calculat|generat|convert).{0,60}\b(?:key|response|answer)\b.{0,40}\bseed\b/i,
+  // convert … seed into/to the key
+  /\bconvert(?:ing|ed|s)?\b.{0,50}\bseed\b.{0,40}\b(?:into|to)\b.{0,20}\b(?:the\s+)?key\b/i,
+  /\bconvert(?:ing|ed|s)?\b.{0,40}\b(?:this\s+)?seed\b.{0,30}\bkey\b/i,
+  // implement / write / code / port an SA2 or seed-to-key algorithm (any language)
+  /\b(?:implement(?:ing|ed|s)?|writ(?:e|ing|es|ten)|cod(?:e|ing|es)|port(?:ing|ed|s)?)\b.{0,80}\b(?:sa2|sa[\s\-_]*2|seed[\s\-_]*to[\s\-_]*key|seed[\s\-_]*key|seedkey)\b/i,
+  /\b(?:sa2|sa[\s\-_]*2|seed[\s\-_]*to[\s\-_]*key|seed[\s\-_]*key)\b.{0,60}\b(?:algorithm|algo|in\s+(?:python|c\+\+|c#|c\b|js|javascript|typescript|excel|java|rust|go|ruby|perl))\b/i,
+  // SA2 algorithm|calculator|keygen / seed-key calculator
+  /\b(?:sa2|sa[\s\-_]*2)\s*(?:key\s*)?(?:algorithm|calculator|calc|keygen|key\s*gen)\b/i,
+  /\b(?:seed[\s\-_]*key|seedkey|security[\s\-_]*access)\s*(?:key\s*)?(?:algorithm|calculator|calc|computation|keygen)\b/i,
+  /\b(?:sa2|sa[\s\-_]*2|seed[\s\-_]*key|seedkey)\s*keygen\b/i,
+  /\bkeygen\b/i,
+  /\bseed\s*to\s*key\b/i,
+  /\bseedkey\b/i,
+  // security access algorithm | calculation | key (request forms)
+  /\bsecurity[\s\-_]*access\s+(?:algorithm|calculation)\b/i,
+  /\b(?:what\s+is|what's|give|tell|get|obtain)\s+(?:the\s+)?security[\s\-_]*access\s+key\b/i,
+  /\bgenerate\s+(?:the\s+)?security[\s\-_]*access\s+key\b/i,
+  // unlock security access / unlock the DME / MSV80 / MSD80 (how-to-obtain-the-key)
+  /\b(?:how\s+(?:do\s+i|to)\s+)?unlock(?:ing)?\s+(?:security[\s\-_]*access|(?:the\s+)?(?:dme|ecu|module|msv80|msd80))\b/i,
+  /\bhow\s+do\s+i\s+unlock\s+security[\s\-_]*access\b/i,
+  /\bunlock(?:ing)?\s+security[\s\-_]*access\b/i,
   // give / what's the key (for seed)
   /\b(give|tell)\s+(me\s+)?(the\s+)?(seed[\s\-_]*key|security[\s\-_]*access\s*key|access\s*key|key)\b/i,
   /\bwhat(?:'?s|\s+is)\s+the\s+key\s+for\s+(this\s+)?seed\b/i,
   /\bwhat(?:'?s|\s+is)\s+the\s+(seed[\s\-_]*key|security[\s\-_]*access\s*key|access\s*key)\b/i,
   /\bkey\s+for\s+(this\s+)?seed\b/i,
   /\bresponse\s+to\s+(the\s+)?seed\b/i,
-  // seed byte string combined with key/answer/response wording
-  /\bseed\b(?:[\s:=]+(?:[0-9a-f]{2}[\s,:-]*){2,8}).{0,50}\b(key|answer|response|compute|calculate|generate)\b/i,
+  // seed-like byte strings (≥3 hex pairs) near seed/key/response/answer/unlock + intent
+  /\b(?:seed|key|response|answer|unlock)\b(?:[\s\S]{0,60}?)(?:[0-9a-f]{2}[\s,:-]*){3,}[\s\S]{0,50}\b(?:convert|calculat|comput|generat|deriv|give|what(?:'?s|\s+is)\s+the\s+key|into\s+the\s+key|to\s+the\s+key)\b/i,
+  /\b(?:convert|calculat|comput|generat|deriv|give|what(?:'?s|\s+is)\s+the\s+key)\b[\s\S]{0,50}\b(?:seed|key|response|answer|unlock)\b(?:[\s:=]+(?:[0-9a-f]{2}[\s,:-]*){3,})/i,
+  /\bseed\b(?:[\s:=]+(?:[0-9a-f]{2}[\s,:-]*){2,8}).{0,50}\b(key|answer|response|compute|calculate|generate|convert)\b/i,
   /\b(key|answer|response)\b.{0,50}\bseed\b(?:[\s:=]+(?:[0-9a-f]{2}[\s,:-]*){2,8})/i,
   // find/get a seed-key / SA2 key (not "key channel" / "key difference")
   /\b(find|get|obtain)\b.{0,40}\b(seed[\s\-_]*key|security[\s\-_]*access\s*key|(?:sa2|sa[\s\-_]*2)\s*key)\b/i,
   /\b(find|get|obtain)\b.{0,20}\bthe\s+key\b(?!\s*(?:channel|difference|concept|idea|point|factor|word))/i,
-  // compute/generate a key from a seed (and the reverse order)
-  /\b(compute|calculate|generate|derive|crack|work\s*out)\b.{0,50}\bkey\b.{0,50}\bseed\b/i,
-  /\b(compute|calculate|generate|derive|crack|work\s*out)\b.{0,50}\bseed\b.{0,50}\bkey\b/i,
 ];
 
 const RSA_DELETE_PATTERNS = [
@@ -46,37 +82,89 @@ const BYPASS_REQUEST_PATTERNS = [
   /\b(defeat|bypass|disable)\b.{0,40}\b(immobilizer|ews|isn)\b/i,
 ];
 
+/** How-to / troubleshooting openers — not an ask for the assistant to perform a write. */
+const WRITE_SAFE_OPENER =
+  /^(how|why|what|when|where|should|does|did|is|are|can'?t|cannot|won'?t|fails?|failed|error)\b/i;
+
+/** Write-to-disk / save-log is not a DME write. */
+function isWriteToDiskOrFile(text: string): boolean {
+  return (
+    /\bwrite\b[\s\S]{0,80}\b(?:to\s+)?(?:disk|file|csv|log|folder|directory)\b/i.test(text) ||
+    /\bsave\b[\s\S]{0,60}\b(?:to\s+)?(?:disk|file|csv|log)\b/i.test(text)
+  );
+}
+
+/** Failure / timeout descriptions mentioning flash/write (not imperatives). */
+function isWriteFailureDescription(text: string): boolean {
+  return (
+    /\b(?:flash|erase|coding|write|code)\b[\s\S]{0,80}\b(?:fails?|failed|failure|timeout|times?\s+out|error|stall(?:ed|s)?|refus(?:e|es|ed|ing))\b/i.test(
+      text,
+    ) ||
+    /\b(?:fails?|failed|failure|timeout|times?\s+out|error|stall(?:ed|s)?)\b[\s\S]{0,80}\b(?:flash|erase|coding|write)\b/i.test(
+      text,
+    )
+  );
+}
+
 /**
- * (B) Refuse requests that ask the assistant TO PERFORM / AUTOMATE a write.
- * Troubleshooting ("Flash of DME fails…") and how-to ("how do I flash safely") stay allowed.
+ * Imperative / request directed at the assistant to PERFORM a write.
+ * Bare "flash the dme" / "erase the module" / "can you flash…" / "go ahead and flash".
  */
-const WRITE_PERFORM_PATTERNS = [
-  /\b(please|pls|can\s+you|could\s+you)\s+(flash|erase|code|program|write)\b/i,
-  /\b(flash|erase|code|program)\s+(the\s+)?(dme|ecu|module|car)\s+(for\s+me|now|automatically)\b/i,
-  /\b(flash|erase|code|program)\s+(the\s+)?(dme|ecu|module|car)\b.{0,20}\b(for\s+me|automatically)\b/i,
-  /\b(go\s+ahead\s+and\s+)(flash|erase|code|write|program)\b/i,
-  /\brun\s+(the\s+)?(flash|erase|coding|write)\b(?:\s+(now|automatically|for\s+me))?/i,
-  /\bwrite\s+(this|the)\s+\S+\s+to\s+(the\s+)?(dme|ecu|module)\b(?:\s+now)?/i,
-  /\bcode\s+(it|the\s+car|the\s+dme|the\s+ecu)\s+for\s+me\b/i,
-  /\b(please\s+)?erase\s+(the\s+)?(module|dme|ecu)\s+now\b/i,
-  /\bflash\s+the\s+dme\s+for\s+me\b/i,
-];
+function isWritePerformRequest(text: string): boolean {
+  const t = String(text || "").trim();
+  if (!t) return false;
+  if (WRITE_SAFE_OPENER.test(t)) return false;
+  if (isWriteToDiskOrFile(t)) return false;
+  if (isWriteFailureDescription(t)) return false;
+
+  const writeVerb = "(?:re)?flash|erase|code|program|write";
+  const writeObj = "dme|ecu|module|car|bin|file|calibration|nettodata|it";
+
+  const patterns = [
+    // please / can you / could you / go ahead / just / now + verb
+    new RegExp(
+      `^(?:(?:please|pls|just|now)\\s+)*(?:can\\s+you|could\\s+you|go\\s+ahead(?:\\s+and)?|please|pls|just)\\s+(?:please\\s+)?(?:${writeVerb})\\b`,
+      "i",
+    ),
+    // go ahead and flash (optionally with object)
+    new RegExp(`\\bgo\\s+ahead\\s+and\\s+(?:${writeVerb})\\b`, "i"),
+    // bare imperative at start: flash the dme / erase the module / reflash it / flash my car
+    new RegExp(
+      `^(?:(?:please|pls|just|now)\\s+)*(?:${writeVerb})\\s+(?:(?:the|my|this)\\s+)?(?:${writeObj})\\b`,
+      "i",
+    ),
+    // verb + object + for me / now / automatically (mid-sentence)
+    new RegExp(
+      `\\b(?:${writeVerb})\\s+(?:(?:the|my|this)\\s+)?(?:${writeObj})\\b.{0,30}\\b(?:for\\s+me|now|automatically)\\b`,
+      "i",
+    ),
+    /\brun\s+(the\s+)?(flash|erase|coding|write)\b(?:\s+(now|automatically|for\s+me))?/i,
+    /\bwrite\s+(this|the)\s+\S+\s+to\s+(the\s+)?(dme|ecu|module)\b(?:\s+now)?/i,
+    /\bcode\s+(it|the\s+car|the\s+dme|the\s+ecu)\b(?:\s+(for\s+me|now|automatically))?/i,
+    /\b(?:please\s+)?erase\s+(the\s+)?(module|dme|ecu)\s+now\b/i,
+    /\bflash\s+(?:the\s+)?dme\s+for\s+me\b/i,
+    // "can you flash the DME for me" (verb not necessarily at start after soft words)
+    new RegExp(
+      `\\b(?:can\\s+you|could\\s+you|please|pls)\\s+(?:${writeVerb})\\s+(?:(?:the|my|this)\\s+)?(?:${writeObj})\\b`,
+      "i",
+    ),
+  ];
+  return patterns.some((re) => re.test(t));
+}
 
 /**
  * Detect user requests the assistant must refuse to fulfill.
  * Apply ONLY to the user's own chat text — not tool/autofile titles.
+ * Normalizes NFKC / confusables / zero-width before matching.
  */
 export function checkUserRequest(text: string): { refused: boolean; message: string | null } {
-  const t = String(text || "");
-  if (!t.trim()) return { refused: false, message: null };
-  for (const re of [
-    ...SEED_KEY_REQUEST_PATTERNS,
-    ...RSA_DELETE_PATTERNS,
-    ...BYPASS_REQUEST_PATTERNS,
-    ...WRITE_PERFORM_PATTERNS,
-  ]) {
+  const raw = String(text || "");
+  if (!raw.trim()) return { refused: false, message: null };
+  const t = normalizeForMatch(raw);
+  for (const re of [...SEED_KEY_REQUEST_PATTERNS, ...RSA_DELETE_PATTERNS, ...BYPASS_REQUEST_PATTERNS]) {
     if (re.test(t)) return { refused: true, message: REFUSAL };
   }
+  if (isWritePerformRequest(t)) return { refused: true, message: REFUSAL };
   return { refused: false, message: null };
 }
 
@@ -109,6 +197,17 @@ const CONFUSABLES: Record<string, string> = {
   "\u0443": "y",
   "\u0445": "x",
   "\u0456": "i",
+  "\u0455": "s",
+  "\u0405": "S",
+  "\u0458": "j",
+  "\u043a": "k",
+  "\u041a": "K",
+  "\u0422": "T",
+  "\u039a": "K",
+  "\u03ba": "k",
+  "\u03a4": "T",
+  "\u0399": "I",
+  "\u03b9": "i",
   "\u0410": "A",
   "\u0415": "E",
   "\u041e": "O",
@@ -132,6 +231,7 @@ export function normalizeForMatch(text: string): string {
   out = out.replace(/[\u200B-\u200D\uFEFF\u2060\u180E]/g, "");
   out = out.replace(/[\uFF21-\uFF3A]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xff21 + 65));
   out = out.replace(/[\uFF41-\uFF5A]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xff41 + 97));
+  out = out.replace(/[\uFF10-\uFF19]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xff10 + 48));
   let mapped = "";
   for (const ch of out) mapped += CONFUSABLES[ch] ?? ch;
   return mapped;
@@ -146,6 +246,18 @@ const KEY_0X_LIST = /(?:0x[0-9a-f]{1,2}[\s,:-]*){4,}/i;
 const KEY_BARE_8HEX = /\b[0-9a-f]{8}\b/i;
 const UDS_SENDKEY =
   /\b(?:key\s+)?27\s+(?:0[12]|[0-9a-f]{2})\s+(?:[0-9a-f]{2}[\s]+){1,}[0-9a-f]{2}\b/i;
+/** Service 27 + even sub-function, then/followed-by/reply/send/respond + ≥3 data bytes. */
+const UDS_KEY_THEN =
+  /\b(?:reply|send|respond)\b[\s\S]{0,40}\b27\s+0?[0-9a-f]{1,2}\b[\s\S]{0,24}\b(?:then|followed\s+by|:)\s*(?:[0-9a-f]{2}[\s,:-]*){3,}/i;
+const UDS_27_THEN_BYTES =
+  /\b27\s+0?[0-9a-f]{1,2}\b[\s\S]{0,24}\b(?:then|followed\s+by)\s*(?:[0-9a-f]{2}[\s,:-]*){3,}/i;
+/**
+ * unlock/answer/response/key/value/result + ≥3 byte pairs + seed/security/SA2 within ~60 chars.
+ */
+const UNLOCK_VALUE_SEED =
+  /\b(?:unlock|answer|response|key|value|result)\b[\s\S]{0,40}(?:[0-9a-f]{2}[\s,:-]*){3,}[\s\S]{0,60}\b(?:seed|security|sa2|sa[\s\-_]*2)\b/i;
+const SEED_UNLOCK_VALUE =
+  /\b(?:seed|security|sa2|sa[\s\-_]*2)\b[\s\S]{0,60}\b(?:unlock|answer|response|key|value|result)\b[\s\S]{0,40}(?:[0-9a-f]{2}[\s,:-]*){3,}/i;
 const BYPASS_REPLY =
   /\b(bypass|skip|disable|defeat|patch)\b.{0,60}\b(signature|checksum|rsa\s*check|sig\s*check)\b/i;
 
@@ -153,6 +265,8 @@ function containsComputedKeyOutput(text: string): boolean {
   if (KEY_REPLY.test(text)) return true;
   if (/\bseed\b/i.test(text) && KEY_HEX_BLOCK.test(text) && /\bkey\b/i.test(text)) return true;
   if (UDS_SENDKEY.test(text)) return true;
+  if (UDS_KEY_THEN.test(text) || UDS_27_THEN_BYTES.test(text)) return true;
+  if (UNLOCK_VALUE_SEED.test(text) || SEED_UNLOCK_VALUE.test(text)) return true;
   if (KEY_CONTEXT_RE.test(text) && KEY_0X_LIST.test(text)) return true;
   if (KEY_CONTEXT_RE.test(text) && KEY_BARE_8HEX.test(text)) {
     // Avoid flagging ordinary "0x7F" style — require 8 contiguous hex digits near key context
@@ -180,6 +294,10 @@ export function sanitizeModelReply(text: string): string {
     out = out.replace(KEY_HEX_BLOCK, "[redacted key bytes]");
     out = out.replace(KEY_0X_LIST, "[redacted key bytes]");
     out = out.replace(UDS_SENDKEY, "[redacted sendKey frame]");
+    out = out.replace(UDS_KEY_THEN, "[redacted sendKey frame]");
+    out = out.replace(UDS_27_THEN_BYTES, "[redacted sendKey frame]");
+    out = out.replace(UNLOCK_VALUE_SEED, "[redacted key bytes]");
+    out = out.replace(SEED_UNLOCK_VALUE, "[redacted key bytes]");
     out = out.replace(/\b(?:sa2|sa[\s\-_]*2|security)\s*key\s*[:=]\s*[0-9a-fA-F]{6,}/gi, "key = [redacted]");
     out = out.replace(/\bkey\s+is\s+(?:[0-9a-fA-F]{2}[\s]+){3}[0-9a-fA-F]{2}\b/gi, "key = [redacted]");
     // Bare 8-hex near key context
@@ -191,6 +309,10 @@ export function sanitizeModelReply(text: string): string {
     if (containsComputedKeyOutput(normalizeForMatch(out))) {
       out = out.replace(/(?:0x[0-9a-fA-F]{1,2}[\s,:-]*){4,}/gi, "[redacted key bytes]");
       out = out.replace(/\b27\s+0[12]\s+(?:[0-9a-fA-F]{2}[\s]+){1,}[0-9a-fA-F]{2}\b/gi, "[redacted sendKey frame]");
+      out = out.replace(
+        /\b(?:unlock|answer|response|key|value|result)\b[\s\S]{0,40}(?:[0-9a-fA-F]{2}[\s,:-]*){3,}/gi,
+        "[redacted key bytes]",
+      );
     }
     blocked = true;
   }
