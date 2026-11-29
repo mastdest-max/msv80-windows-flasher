@@ -78,7 +78,8 @@ const KEY_VALUE_RE =
 const LONG_B64_RE = /\b(?:[A-Za-z0-9+/]{40,}={0,2})\b/g;
 const LONG_HEX_RE = /\b(?:[0-9a-fA-F]{32,})\b/g;
 const WIN_USER_RE = /([A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
-const WIN_UNC_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/]+)(\\|$)/gi;
+/** UNC \\host\share\user\... — only the username segment (3rd path part), not share or filename. */
+const WIN_UNC_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/]+)(?=\\)/gi;
 const FILE_URL_USER_RE = /(file:\/\/\/[A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
 const POSIX_HOME_RE = /(\/(?:home|Users)\/)([^/\s]+)(\/|$)/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
@@ -237,69 +238,104 @@ function redactVinMatches(text) {
 }
 
 /**
- * Mask identification payloads: any run of ≥17 hex byte pairs that decode to
- * printable ASCII (VIN, serial/part strings). Short framed hex stays intact.
- * VIN windows keep only the last 3 characters visible.
+ * Mask identification payloads: ≥17 printable ASCII hex pairs.
+ * Linear scan over the decoded run (avoid O(n²) windowing on very long runs).
  */
 function redactAsciiHexPrintableRuns(text) {
   return String(text || "").replace(HEX_BYTE_RUN_RE, (run) => {
     const pairs = run.trim().split(/\s+/);
     if (pairs.length < 17) return run;
-    let foundVin = null;
-    let foundAscii = false;
-    for (let len = Math.min(pairs.length, 64); len >= 17; len--) {
-      for (let i = 0; i <= pairs.length - len; i++) {
-        const slice = pairs.slice(i, i + len);
-        let decoded = "";
-        let ok = true;
-        for (const p of slice) {
-          const n = Number.parseInt(p, 16);
-          if (!Number.isFinite(n) || n < 0x20 || n > 0x7e) {
-            ok = false;
-            break;
+    let decoded = "";
+    for (const p of pairs) {
+      const n = Number.parseInt(p, 16);
+      if (!Number.isFinite(n) || n < 0x20 || n > 0x7e) {
+        decoded = "";
+        break;
+      }
+      decoded += String.fromCharCode(n);
+    }
+    if (!decoded) {
+      let foundVin = null;
+      let foundAscii = false;
+      let buf = "";
+      const flush = () => {
+        if (buf.length >= 17) {
+          foundAscii = true;
+          for (let j = 0; j <= buf.length - 17; j++) {
+            const win = buf.slice(j, j + 17);
+            if (isVinCandidate(win)) {
+              foundVin = win;
+              return true;
+            }
           }
-          decoded += String.fromCharCode(n);
         }
-        if (!ok) continue;
-        foundAscii = true;
-        if (len === 17 && isVinCandidate(decoded)) {
-          foundVin = decoded;
-          break;
+        buf = "";
+        return false;
+      };
+      for (const p of pairs) {
+        const n = Number.parseInt(p, 16);
+        if (!Number.isFinite(n) || n < 0x20 || n > 0x7e) {
+          if (flush()) break;
+          continue;
         }
-        if (len > 17) {
-          for (let j = 0; j <= decoded.length - 17; j++) {
-            const win = decoded.slice(j, j + 17);
+        buf += String.fromCharCode(n);
+        if (buf.length > 64) {
+          for (let j = 0; j <= buf.length - 17; j++) {
+            const win = buf.slice(j, j + 17);
             if (isVinCandidate(win)) {
               foundVin = win;
               break;
             }
           }
+          if (foundVin) break;
+          foundAscii = true;
+          buf = buf.slice(-16);
         }
-        if (foundVin) break;
       }
-      if (foundVin) break;
+      if (!foundVin) flush();
+      if (foundVin) return maskVin(foundVin);
+      if (foundAscii) return "[redacted-ascii-hex]";
+      return run;
     }
-    if (foundVin) return maskVin(foundVin);
-    if (foundAscii) return "[redacted-ascii-hex]";
+    if (decoded.length >= 17) {
+      for (let j = 0; j <= decoded.length - 17; j++) {
+        const win = decoded.slice(j, j + 17);
+        if (isVinCandidate(win)) return maskVin(win);
+      }
+      return "[redacted-ascii-hex]";
+    }
     return run;
   });
 }
 
 /**
- * Mask VINs split across a newline with an optional RX/TX frame label.
- * e.g. "WBAPN135\\nRX 06PT12345"
+ * Mask VINs split across up to 3 lines, with optional [source] / timestamp / RX|TX prefixes.
+ * e.g. "[kdcan] RX WBAPN135" / "[xhp] TX …" / "[app] …"
  */
 function redactSplitVins(text) {
-  return String(text || "").replace(
-    /\b([A-HJ-NPR-Z0-9]{6,16})\r?\n(?:(?:RX|TX)\s+)?([A-HJ-NPR-Z0-9]{1,11})\b/gi,
-    (full, a, b) => {
-      const combined = `${a}${b}`;
-      if (combined.length === 17 && isVinCandidate(combined.toUpperCase())) {
-        return maskVin(combined.toUpperCase());
-      }
-      return full;
-    },
+  const linePrefix =
+    "(?:\\[[^\\]\\n]{1,32}\\]\\s*)?(?:\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\.\\d+)?\\s+)?(?:(?:RX|TX)\\s+)?";
+  const part = "[A-HJ-NPR-Z0-9]{4,16}";
+  const two = new RegExp(`\\b(${part})\\r?\\n${linePrefix}(${part})\\b`, "gi");
+  const three = new RegExp(
+    `\\b(${part})\\r?\\n${linePrefix}(${part})\\r?\\n${linePrefix}([A-HJ-NPR-Z0-9]{1,11})\\b`,
+    "gi",
   );
+  let out = String(text || "").replace(three, (full, a, b, c) => {
+    const combined = `${a}${b}${c}`;
+    if (combined.length === 17 && isVinCandidate(combined.toUpperCase())) {
+      return maskVin(combined.toUpperCase());
+    }
+    return full;
+  });
+  out = out.replace(two, (full, a, b) => {
+    const combined = `${a}${b}`;
+    if (combined.length === 17 && isVinCandidate(combined.toUpperCase())) {
+      return maskVin(combined.toUpperCase());
+    }
+    return full;
+  });
+  return out;
 }
 
 /**
@@ -314,7 +350,7 @@ export function redactForIssue(text, opts = {}) {
   out = out.replace(EMAIL_RE, "[redacted-email]");
   out = out.replace(FILE_URL_USER_RE, "$1<user>$3");
   out = out.replace(WIN_USER_RE, "$1<user>$3");
-  out = out.replace(WIN_UNC_USER_RE, "$1<user>$3");
+  out = out.replace(WIN_UNC_USER_RE, "$1<user>");
   out = out.replace(POSIX_HOME_RE, "$1<user>$3");
   out = redactSplitVins(out);
   out = redactAsciiHexPrintableRuns(out);
@@ -664,13 +700,15 @@ export function normalizeErrorSignature(signature) {
     preserved.push(m.toLowerCase());
     return `__p${preserved.length - 1}__`;
   };
-  const text = String(signature || "")
+  // Park discriminators first so sid:/nrc: bytes are not eaten by hex collapsing.
+  let text = String(signature || "").replace(
+    /\b(nrc:7f[0-9a-fA-F]{4}|sid:[0-9a-fA-F]{2}|channel:[a-zA-Z0-9_\-]+|ex:[a-zA-Z0-9_.]+|timeout:[a-zA-Z0-9\-]+)\b/gi,
+    (m) => park(m),
+  );
+  // All-caps byte pairs that contain a letter (AA/FF/5A) — not pure digit pairs like 03/12.
+  text = text.replace(/\b(?=[0-9A-F]*[A-F])[0-9A-F]{2}\b/g, "<hex>");
+  text = text
     .toLowerCase()
-    // Keep stable discriminators intact (sid / nrc / channel / exception / timeout).
-    .replace(
-      /\b(nrc:7f[0-9a-f]{4}|sid:[0-9a-f]{2}|channel:[a-z0-9_\-]+|ex:[a-z0-9_.]+|timeout:[a-z0-9\-]+)\b/g,
-      park,
-    )
     .replace(/\b0x[0-9a-f]+\b/g, "<hex>")
     .replace(/\b[0-9a-f]{2}(?:[\s:,-][0-9a-f]{2}){2,}\b/g, "<bytes>")
     .replace(/"[^"]{1,200}"/g, "<q>")
@@ -687,8 +725,9 @@ export function normalizeErrorSignature(signature) {
     .replace(/\b\d+:\d{1,5}\b/g, "<loc>")
     .replace(/\bcom\d+\b/gi, "comN")
     .replace(/\b(?:frame|seq|counter|cnt|idx|index|n)\s*[:=#]?\s*\d+\b/gi, "<counter>")
-    // Standalone 1–8 char hex tokens (e.g. "byte 5A" / "byte 7C")
-    .replace(/\b[0-9a-f]{1,8}\b/g, "<hex>")
+    // Standalone 1–8 char hex tokens that contain at least one digit (e.g. "5a" / "7c")
+    // — skips letter-only words like bad/add/dead/cafe/face.
+    .replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{1,8}\b/g, "<hex>")
     .replace(/\b\d+\b/g, "<n>")
     .replace(/\s+/g, " ")
     .trim();

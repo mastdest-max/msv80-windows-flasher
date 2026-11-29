@@ -555,11 +555,46 @@ function githubStores() {
   };
 }
 
+/**
+ * Persist assistant GitHub stores. Never throws — oversized captures are pruned
+ * and retried once so IPC can always return a structured result.
+ */
 function persistStores(stores) {
-  saveRateLimiter(stores.rate);
-  saveDedupe(stores.dedupe);
-  savePending(stores.pending);
-  persistBatcher();
+  const stripCaptures = () => {
+    try {
+      const list = stores?.pending?.list?.() ?? [];
+      for (const item of list) {
+        if (item && typeof item.fullCapture === "string" && item.fullCapture.length > 0) {
+          item.fullCapture = "";
+        }
+      }
+    } catch {
+      /* keep queue in memory */
+    }
+  };
+  try {
+    saveRateLimiter(stores.rate);
+    saveDedupe(stores.dedupe);
+    savePending(stores.pending);
+    persistBatcher();
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    logLine(`persistStores failed: ${msg}`);
+    stripCaptures();
+    try {
+      saveRateLimiter(stores.rate);
+      saveDedupe(stores.dedupe);
+      savePending(stores.pending);
+      persistBatcher();
+      return { ok: true, pruned: true };
+    } catch (err2) {
+      const msg2 = err2 instanceof Error ? err2.message : String(err2);
+      logLine(`persistStores retry failed: ${msg2}`);
+      // Keep queue in memory; never reject IPC callers.
+      return { ok: false, error: `persist:${msg2}`, origin: "persist" };
+    }
+  }
 }
 
 /**
@@ -937,16 +972,44 @@ function registerAssistantIpc() {
   });
 
   ipcMain.handle("assistant:file-issue", async (event, input) => {
-    if (!isOwnSender(event)) return { ok: false, status: "error", error: "Unauthorized sender." };
-    return githubMutex(async () => {
+    if (!isOwnSender(event)) return { ok: false, status: "error", error: "Unauthorized sender.", origin: "fileIssue" };
+    try {
+    return await githubMutex(async () => {
       const validated = validateIssueInput(input);
-      if (!validated.ok) return { ok: false, status: "error", error: validated.error };
+      if (!validated.ok) return { ok: false, status: "error", error: validated.error, origin: "fileIssue" };
 
       const settings = loadGithubSettings();
       const stores = githubStores();
       const hasConfirmed = stores.dedupe.hasConfirmed(validated.value.fingerprint);
       const local = stores.dedupe.get(validated.value.fingerprint);
       const isComment = Boolean(local && local.state === "open");
+      // Approved/comment-only: assistant repeats for a user-confirmed fingerprint may only
+      // comment. If the dedupe store has no record (issue closed / pruned), require confirmation again.
+      if (
+        validated.value.initiatedBy === "assistant" &&
+        validated.value.userConfirmed === true &&
+        !local
+      ) {
+        return {
+          ok: false,
+          status: "needs-confirmation",
+          error: "Confirmation required before creating a new issue (no open record for this fingerprint).",
+          origin: "fileIssue",
+        };
+      }
+      if (
+        validated.value.initiatedBy === "assistant" &&
+        hasConfirmed &&
+        local &&
+        local.state !== "open"
+      ) {
+        return {
+          ok: false,
+          status: "needs-confirmation",
+          error: "Fingerprint was confirmed before but the issue is no longer open — confirm to file a new one.",
+          origin: "fileIssue",
+        };
+      }
       const decision = decideFilingPermission({
         mode: settings.mode,
         initiatedBy: validated.value.initiatedBy,
@@ -962,6 +1025,7 @@ function registerAssistantIpc() {
             decision.status === "mode-off"
               ? "GitHub auto-filing is Off. Manual File still works when initiatedBy is user."
               : "Confirmation required before filing this assistant draft.",
+          origin: "fileIssue",
         };
       }
       // Ask-mode unconfirmed must never create a NEW issue (comments only if confirmed fingerprint exists).
@@ -975,6 +1039,7 @@ function registerAssistantIpc() {
           ok: false,
           status: "needs-confirmation",
           error: "Confirmation required before creating a new issue.",
+          origin: "fileIssue",
         };
       }
 
@@ -992,6 +1057,7 @@ function registerAssistantIpc() {
           ok: false,
           status: "error",
           error: "No GitHub token saved. Add one in Assistant settings, or use Open prefilled issue.",
+          origin: "fileIssue",
         };
       }
 
@@ -1010,7 +1076,17 @@ function registerAssistantIpc() {
           stores.dedupe.set(value.fingerprint, { ...entry, confirmed: true });
         }
       }
-      persistStores(stores);
+      const persisted = persistStores(stores);
+      if (!persisted.ok) {
+        return {
+          ok: false,
+          status: "error",
+          error: persisted.error || "persist failed",
+          origin: "persist",
+          number: result.number,
+          url: result.url,
+        };
+      }
       if (result.status === "created" || result.status === "commented") {
         const history = pushHistory(loadHistory(), {
           at: Date.now(),
@@ -1057,10 +1133,20 @@ function registerAssistantIpc() {
         resumeAt: result.resumeAt,
       };
       if (!assertNoTokenLeak(safe, token)) {
-        return { ok: false, status: "error", error: "Internal error." };
+        return { ok: false, status: "error", error: "Internal error.", origin: "fileIssue" };
       }
       return safe;
     });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logLine(`assistant:file-issue failed: ${msg}`);
+      return {
+        ok: false,
+        status: "error",
+        error: `persist:${msg}`,
+        origin: /persist|atomicWrite|oversized/i.test(msg) ? "persist" : "fileIssue",
+      };
+    }
   });
 
   ipcMain.handle("assistant:github-history", (event) => {
@@ -1118,14 +1204,18 @@ function registerAssistantIpc() {
     return { ok: true, mode };
   });
 
-  ipcMain.handle("assistant:ollama-status", async (event) => {
-    if (!isOwnSender(event)) return { ok: false, available: false, enabled: false };
+  ipcMain.handle("assistant:ollama-status", async (event, opts) => {
+    if (!isOwnSender(event)) return { ok: false, available: false, enabled: false, reachable: null };
     const settings = loadGithubSettings();
-    const status = await ollamaStatus();
+    const enabled = settings.ollamaEnabled === true;
+    const forceCheck = opts && opts.check === true;
+    // Skip loopback probe when disabled unless the user presses Check.
+    const status = await ollamaStatus({ enabled: enabled || forceCheck });
     return {
       ok: true,
-      available: status.available,
-      enabled: settings.ollamaEnabled === true,
+      available: enabled || forceCheck ? status.available : false,
+      enabled,
+      reachable: enabled || forceCheck ? status.reachable : null,
       model: settings.ollamaModel || "llama3.2",
       host: status.host,
     };

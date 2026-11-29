@@ -10,7 +10,7 @@ function readArg(name) {
 
 contextBridge.exposeInMainWorld("msvDesktop", {
   xhp: true,
-  version: readArg("msv-desktop-version") || "1.3.0",
+  version: readArg("msv-desktop-version") || "1.3.1",
   platform: process.platform,
   xhpBridgeStatus() {
     return ipcRenderer.invoke(CHANNEL);
@@ -70,8 +70,8 @@ contextBridge.exposeInMainWorld("msvDesktop", {
     chatModeSet(mode) {
       return ipcRenderer.invoke("assistant:chat-mode-set", mode);
     },
-    ollamaStatus() {
-      return ipcRenderer.invoke("assistant:ollama-status");
+    ollamaStatus(opts) {
+      return ipcRenderer.invoke("assistant:ollama-status", opts || {});
     },
     ollamaSet(opts) {
       return ipcRenderer.invoke("assistant:ollama-set", opts);
