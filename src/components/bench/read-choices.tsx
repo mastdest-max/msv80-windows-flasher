@@ -177,7 +177,15 @@ export function ReadChoices({
         onCapture(name.endsWith(".0da") ? name.replace(/\.0da$/, ".bin") : name, taken.slice());
         setProgress({ done: got, total: size });
         try {
-          publishJob({ kind: "read", phase: kind, progress: got, total: size, lastMessage: kind, error: null });
+          publishJob({
+            kind: "read",
+            active: true,
+            phase: kind,
+            progress: got,
+            total: size,
+            lastMessage: kind,
+            error: null,
+          });
         } catch {
           /* ignore */
         }
@@ -198,7 +206,15 @@ export function ReadChoices({
     setNote(kind);
     onCapture(name.endsWith(".0da") ? name.replace(/\.0da$/, ".bin") : name, taken.slice());
     try {
-      publishJob({ kind: "read", phase: kind, progress: got, total: size, lastMessage: kind, error: null });
+      publishJob({
+        kind: "read",
+        active: true,
+        phase: kind,
+        progress: got,
+        total: size,
+        lastMessage: kind,
+        error: null,
+      });
     } catch {
       /* ignore */
     }
@@ -213,7 +229,15 @@ export function ReadChoices({
     setFile(null);
     setProgress(null);
     try {
-      publishJob({ kind: "read", phase: "starting", progress: 0, total: null, lastMessage: null, error: null });
+      publishJob({
+        kind: "read",
+        active: true,
+        phase: "starting",
+        progress: 0,
+        total: null,
+        lastMessage: null,
+        error: null,
+      });
       if (job === "programs") await readPrograms();
       else if (job === "scalars") await readScalars();
       else {
@@ -231,15 +255,25 @@ export function ReadChoices({
         if (job === "0da") await readImage(CAL_BASE, CAL_SIZE, "DME_calibration.0da");
         else await readImage(0, FULL_SIZE, "DME_full.bin");
       }
+      try {
+        publishJob({ kind: "read", active: false, phase: "done", error: null });
+      } catch {
+        /* ignore */
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : "The read stopped.";
       setNote(message);
       try {
-        publishJob({ kind: "read", error: message, lastMessage: message });
+        publishJob({ kind: "read", active: false, phase: "error", error: message, lastMessage: message });
       } catch {
         /* ignore */
       }
     } finally {
+      try {
+        publishJob({ active: false });
+      } catch {
+        /* ignore */
+      }
       setBusy(false);
     }
   }

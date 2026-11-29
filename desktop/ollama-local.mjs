@@ -79,17 +79,22 @@ export async function rephraseWithOllama(args) {
 
 /**
  * Probe whether Ollama is listening on the pinned host.
- * @param {{ fetchImpl?: typeof fetch }} [opts]
+ * When disabled, skip the network probe entirely (reachable: null).
+ * @param {{ fetchImpl?: typeof fetch, enabled?: boolean }} [opts]
  */
 export async function ollamaStatus(opts = {}) {
+  const enabled = opts.enabled === true;
+  if (!enabled) {
+    return { ok: true, available: false, enabled: false, reachable: null, host: OLLAMA_HOST };
+  }
   const fetchImpl = opts.fetchImpl || fetch;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 2000);
   try {
     const res = await fetchImpl(`${OLLAMA_HOST}/api/tags`, { signal: ctrl.signal });
-    return { ok: true, available: res.ok, host: OLLAMA_HOST };
+    return { ok: true, available: res.ok, enabled: true, reachable: res.ok, host: OLLAMA_HOST };
   } catch {
-    return { ok: true, available: false, host: OLLAMA_HOST };
+    return { ok: true, available: false, enabled: true, reachable: false, host: OLLAMA_HOST };
   } finally {
     clearTimeout(timer);
   }

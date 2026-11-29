@@ -138,6 +138,38 @@ const NEW_ISSUE_LIMIT_OPTIONS: Array<{ value: NewIssueLimit; label: string }> = 
 
 const QUICK = ["Why did the connection fail?", "Check my live data"];
 
+/** Session-scoped declined fingerprints — survives Assistant tab remount. */
+const DECLINED_FP_KEY = "msv-assistant-declined-fps";
+let declinedFingerprintSession: Record<string, FingerprintDecision> = {};
+try {
+  if (typeof sessionStorage !== "undefined") {
+    const raw = sessionStorage.getItem(DECLINED_FP_KEY);
+    if (raw) declinedFingerprintSession = JSON.parse(raw) as Record<string, FingerprintDecision>;
+  }
+} catch {
+  declinedFingerprintSession = {};
+}
+
+function persistDeclinedFingerprints(map: Record<string, FingerprintDecision>) {
+  declinedFingerprintSession = { ...map };
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      const declined: Record<string, FingerprintDecision> = {};
+      for (const [k, v] of Object.entries(map)) {
+        if (v === "declined" || v === "approved") declined[k] = v;
+      }
+      sessionStorage.setItem(DECLINED_FP_KEY, JSON.stringify(declined));
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Errors from fileIssue/persist must not spawn a new autofile draft. */
+function isPersistOrFileIssueError(message: string): boolean {
+  return /\borigin[=:]?\s*(persist|fileIssue)\b/i.test(message) || /^persist:/i.test(message) || /\bpersistStores\b/i.test(message);
+}
+
 function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
@@ -189,7 +221,9 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
   const [attachFullCapture, setAttachFullCapture] = useState(false);
   const [declinedCount, setDeclinedCount] = useState(0);
   const autofileRef = useRef<AutofileState>(emptyAutofileState());
-  const fingerprintDecisions = useRef<Record<string, FingerprintDecision>>({});
+  const fingerprintDecisions = useRef<Record<string, FingerprintDecision>>({
+    ...declinedFingerprintSession,
+  });
   const prevLink = useRef(false);
   const connectFailSeen = useRef(0);
 
@@ -280,13 +314,15 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
       const saved = await loadChatMode();
       setChatMode(defaultAssistantMode(status.hasKey, saved));
     });
+    // Mount: read enabled flag only — no loopback probe while Ollama is off.
     void getOllamaStatus().then((s) => {
       setOllamaEnabled(s.enabled);
       setOllamaModel(s.model);
-      setOllamaAvailable(s.available);
+      setOllamaAvailable(s.enabled ? s.available : false);
     });
     void refreshGithub();
     void githubGetMode().then(setGhMode);
+    syncDeclinedCount();
   }, []);
 
   useEffect(() => {
@@ -338,25 +374,32 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
     }
   }, [snapshot.lastErrors, snapshot.connection.linkPresent, snapshot.job, flags, ghMode]);
 
-  // Flush deferred drafts when job ends
+  // Flush deferred drafts when job ends (active flag, not stale kind)
   useEffect(() => {
     if (isJobRunning(snapshot.job) || pendingDrafts.length === 0) return;
     const next = pendingDrafts.slice();
     setPendingDrafts([]);
     for (const draft of next) void applyDraft(draft);
-  }, [snapshot.job.kind, pendingDrafts.length]);
+  }, [snapshot.job.active, snapshot.job.kind, pendingDrafts.length]);
 
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
+      const message = event.message || "window error";
+      if (isPersistOrFileIssueError(message)) return;
       handleAutofileEvent(
-        { type: "exception", message: event.message || "window error", kind: "error" },
+        { type: "exception", message, kind: "error" },
         isJobRunning(diagnosticsSnapshot().job),
       );
     };
     const onReject = (event: PromiseRejectionEvent) => {
       const reason = event.reason instanceof Error ? event.reason.message : String(event.reason ?? "rejection");
+      const tagged =
+        event.reason && typeof event.reason === "object" && "origin" in event.reason
+          ? `origin:${String((event.reason as { origin?: string }).origin)} ${reason}`
+          : reason;
+      if (isPersistOrFileIssueError(tagged)) return;
       handleAutofileEvent(
-        { type: "exception", message: reason, kind: "unhandledrejection" },
+        { type: "exception", message: tagged, kind: "unhandledrejection" },
         isJobRunning(diagnosticsSnapshot().job),
       );
     };
@@ -423,6 +466,7 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
   function setFingerprintDecision(fingerprint: string, event: "show" | "file" | "discard" | "undo-decline") {
     const cur = getFingerprintState(fingerprintDecisions.current, fingerprint);
     fingerprintDecisions.current[fingerprint] = nextFingerprintState(cur, event);
+    persistDeclinedFingerprints(fingerprintDecisions.current);
     syncDeclinedCount();
   }
 
@@ -525,6 +569,10 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
     if (opts.userConfirmed === true) payload.userConfirmed = true;
 
     const result = await fileIssue(payload);
+    if (result.origin === "persist" || (result.error && isPersistOrFileIssueError(result.error))) {
+      setFileStatus(result.error || "Could not save filing state (queue kept in memory).");
+      return;
+    }
     await handleFileResult(result, draft);
   }
 
@@ -624,6 +672,7 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
         fingerprintDecisions.current[fp] = nextFingerprintState(state, "undo-decline");
       }
     }
+    persistDeclinedFingerprints(fingerprintDecisions.current);
     syncDeclinedCount();
     setFileStatus("Declined reports cleared — new matches may prompt again.");
   }
@@ -1008,7 +1057,9 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
               <p className="mb-3 text-xs text-muted">
                 {chatMode === "local"
                   ? "Local (on-device): no internet, no xAI key. Command bar for live data, codes, learning, and demo."
-                  : "Grok: optional xAI upgrade. Needs an API key in Settings."}
+                  : hasKey
+                    ? "Grok is the default when an xAI key is saved and no mode was chosen — Local is one click away."
+                    : "Grok: optional xAI upgrade. Needs an API key in Settings."}
               </p>
               <div className="flex max-h-96 flex-col gap-3 overflow-y-auto">
                 {messages.length === 0 ? (
@@ -1379,7 +1430,11 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
               <>
                 <p className="mt-1 text-muted">
                   Off by default. Host is fixed at 127.0.0.1:11434. Rephrase only — output is never parsed into commands.
-                  {ollamaAvailable ? " Ollama looks available." : " Ollama not detected."}
+                  {ollamaEnabled
+                    ? ollamaAvailable
+                      ? " Ollama looks available."
+                      : " Ollama not detected."
+                    : " Probe skipped while off — press Check or enable to test loopback."}
                 </p>
                 <label className="mt-2 flex items-center gap-2">
                   <input
@@ -1388,7 +1443,13 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
                     onChange={(e) => {
                       const enabled = e.target.checked;
                       setOllamaEnabled(enabled);
-                      void setOllamaSettings({ enabled, model: ollamaModel });
+                      void setOllamaSettings({ enabled, model: ollamaModel }).then(() => {
+                        if (enabled) {
+                          void getOllamaStatus({ check: true }).then((s) => setOllamaAvailable(s.available));
+                        } else {
+                          setOllamaAvailable(false);
+                        }
+                      });
                     }}
                   />
                   Ask local Ollama to rephrase Local answers
@@ -1400,13 +1461,27 @@ export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => v
                   onBlur={() => void setOllamaSettings({ enabled: ollamaEnabled, model: ollamaModel })}
                   placeholder="llama3.2"
                 />
-                <button
-                  type="button"
-                  className="mt-2 h-9 rounded-md border border-line px-3 text-sm"
-                  onClick={() => void openSuggestionsFolder()}
-                >
-                  Open suggestions folder
-                </button>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="h-9 rounded-md border border-line px-3 text-sm"
+                    onClick={() =>
+                      void getOllamaStatus({ check: true }).then((s) => {
+                        setOllamaAvailable(s.available);
+                        setOllamaEnabled(s.enabled);
+                      })
+                    }
+                  >
+                    Check
+                  </button>
+                  <button
+                    type="button"
+                    className="h-9 rounded-md border border-line px-3 text-sm"
+                    onClick={() => void openSuggestionsFolder()}
+                  >
+                    Open suggestions folder
+                  </button>
+                </div>
               </>
             ) : (
               <p className="mt-1 text-muted">

@@ -91,12 +91,21 @@ export function FlashPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
     setDone(null);
     onLock?.(true);
     try {
-      publishJob({ kind: "flash", phase: "starting", progress: 0, total: null, lastMessage: null, error: null });
+      publishJob({
+        kind: "flash",
+        active: true,
+        phase: "starting",
+        progress: 0,
+        total: null,
+        lastMessage: null,
+        error: null,
+      });
       await flashSpans(link, can500, selected.image.spans, (progress) => {
         setProgress(progress);
         try {
           publishJob({
             kind: "flash",
+            active: true,
             phase: progress.phase,
             progress: progress.sent,
             total: progress.total,
@@ -110,7 +119,13 @@ export function FlashPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
       setDone(`${selected.name} was written. Turn the ignition off, then back on, before you try to start the engine.`);
       setProgress(null);
       try {
-        publishJob({ kind: "flash", phase: "done", lastMessage: `${selected.name} was written.`, error: null });
+        publishJob({
+          kind: "flash",
+          active: false,
+          phase: "done",
+          lastMessage: `${selected.name} was written.`,
+          error: null,
+        });
       } catch {
         /* ignore */
       }
@@ -118,11 +133,16 @@ export function FlashPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
       const message = caught instanceof Error ? caught.message : "The write stopped.";
       setError(message);
       try {
-        publishJob({ kind: "flash", error: message, lastMessage: message });
+        publishJob({ kind: "flash", active: false, phase: "error", error: message, lastMessage: message });
       } catch {
         /* ignore */
       }
     } finally {
+      try {
+        publishJob({ active: false });
+      } catch {
+        /* ignore */
+      }
       setBusy(false);
       onLock?.(false);
     }
