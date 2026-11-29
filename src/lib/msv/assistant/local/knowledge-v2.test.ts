@@ -4,8 +4,11 @@ import {
   addExpectedCode,
   addNote,
   emptyKnowledge,
+  lookupPidLabel,
+  normalizePidLabelKey,
   parse,
   removeExpectedCode,
+  removePidLabel,
   resetLearnedRanges,
   saveSession,
   setCarName,
@@ -87,5 +90,52 @@ describe("knowledge v2 learning / undo", () => {
     let store = emptyKnowledge();
     store = saveSession(store, "car1", ["2A82"]);
     assert.equal(store.cars.car1.sessions[0].demo, false);
+  });
+
+  it("adds labels by channel name with normalized keys and length caps", () => {
+    let store = emptyKnowledge();
+    store = setPidLabel(store, "car1", "RPM", "Engine Speed");
+    assert.equal(normalizePidLabelKey("RPM"), "rpm");
+    assert.equal(normalizePidLabelKey("5c"), "5C");
+    assert.equal(store.cars.car1.pidLabels.rpm, "Engine Speed");
+    assert.equal(lookupPidLabel(store.cars.car1.pidLabels, "Rpm")?.label, "Engine Speed");
+
+    const longKey = "k".repeat(80);
+    const longLabel = "L".repeat(200);
+    store = setPidLabel(store, "car1", longKey, longLabel);
+    const storedKey = Object.keys(store.cars.car1.pidLabels).find((k) => k.startsWith("k"));
+    assert.ok(storedKey);
+    assert.equal(storedKey!.length, 64);
+    assert.equal(store.cars.car1.pidLabels[storedKey!].length, 128);
+
+    const before = store;
+    store = setPidLabel(store, "car1", "rpm", "   ");
+    assert.equal(store, before);
+    store = setPidLabel(store, "car1", "", "x");
+    assert.equal(store, before);
+  });
+
+  it("removePidLabel is undoable and case-insensitive; missing is a no-op", () => {
+    let store = emptyKnowledge();
+    store = setPidLabel(store, "car1", "5C", "oil temp");
+    store = setPidLabel(store, "car1", "coolant", "engine coolant temp");
+    const undoBefore = store.undo.length;
+
+    const missing = removePidLabel(store, "car1", "map");
+    assert.equal(missing.removed, null);
+    assert.equal(missing.store, store);
+    assert.equal(missing.store.undo.length, undoBefore);
+
+    const removed = removePidLabel(store, "car1", "5c");
+    assert.equal(removed.removed, "oil temp");
+    store = removed.store;
+    assert.equal(store.cars.car1.pidLabels["5C"], undefined);
+    assert.equal(store.cars.car1.pidLabels.coolant, "engine coolant temp");
+    assert.equal(store.undo[store.undo.length - 1]?.kind, "label-remove");
+
+    const r = undoLast(store, "car1");
+    store = r.store;
+    assert.match(r.summary || "", /Removed label/i);
+    assert.equal(store.cars.car1.pidLabels["5C"], "oil temp");
   });
 });
