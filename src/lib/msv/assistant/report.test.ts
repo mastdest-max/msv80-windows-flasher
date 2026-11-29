@@ -61,6 +61,10 @@ describe("report", () => {
     // Bare 3rd segment filename (no further path) is not treated as a username
     const bare = redactSecrets(String.raw`\\host\share\readme.txt`);
     assert.match(bare, /readme\.txt/);
+    // Bare UNC \\srv\share\user (no trailing path) masks username
+    const bareUser = redactSecrets(String.raw`path \\srv\share\user end`);
+    assert.match(bareUser, /\\\\srv\\share\\<user>/);
+    assert.doesNotMatch(bareUser, /\\\\srv\\share\\user(?:\s|$)/);
 
     const split = redactSecrets("[kdcan] RX WBAPN135\n[xhp] TX 06PT12345");
     assert.match(split, /\*{14}345/);
@@ -68,6 +72,21 @@ describe("report", () => {
 
     const three = redactSecrets("WBAPN1\nRX 3506P\nTX T12345");
     assert.match(three, /\*{14}345/);
+  });
+
+  it("redacts VIN hex split across consecutive [source] RX/TX frames", () => {
+    // WBAPN13506PT12345 as hex across two kdcan RX frames
+    const before = [
+      "[kdcan] RX 57 42 41 50 4E 31 33 35",
+      "[kdcan] RX 30 36 50 54 31 32 33 34 35",
+      "[kdcan] RX 82 F1 F1 FE 12 34 56",
+    ].join("\n");
+    const after = redactSecrets(before);
+    assert.match(after, /\*{14}345/);
+    assert.doesNotMatch(after, /57 42 41 50 4E/);
+    assert.doesNotMatch(after, /WBAPN/);
+    // Ordinary short ident frame kept
+    assert.match(after, /82 F1 F1 FE 12 34 56/);
   });
 
   it("masks ≥17 printable ASCII hex runs (VIN/serial) but keeps short framed hex", () => {

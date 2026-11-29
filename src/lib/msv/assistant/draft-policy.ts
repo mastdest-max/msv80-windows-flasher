@@ -68,6 +68,20 @@ export function requiresUserConfirmed(action: DraftAction): boolean {
   return action === "submit-comment-only";
 }
 
+/**
+ * Derive IPC confirmation flags from a draft action.
+ * - submit-comment-only → userConfirmed + commentOnly (never creates a new issue)
+ * - submit (auto) → neither
+ * Explicit File click is not an action here — the panel sends { userConfirmed:true } with no commentOnly.
+ */
+export function filePayloadFlags(action: DraftAction): {
+  userConfirmed?: true;
+  commentOnly?: true;
+} {
+  if (action === "submit-comment-only") return { userConfirmed: true, commentOnly: true };
+  return {};
+}
+
 /** Assistant-initiated path must never auto-open a prefilled GitHub URL. */
 export function mayAutoOpenReportUrl(args: {
   initiatedBy: DraftInitiator;

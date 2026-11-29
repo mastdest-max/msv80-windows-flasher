@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   countDeclined,
   decideDraftAction,
+  filePayloadFlags,
   getFingerprintState,
   mayAutoOpenReportUrl,
   nextFingerprintState,
@@ -52,7 +53,7 @@ describe("decideDraftAction", () => {
     );
   });
 
-  it("File then repeat → submit-comment-only with userConfirmed", () => {
+  it("File then repeat → submit-comment-only with userConfirmed + commentOnly", () => {
     const state = nextFingerprintState("pending", "file");
     assert.equal(state, "approved");
     const action = decideDraftAction({
@@ -64,9 +65,10 @@ describe("decideDraftAction", () => {
     });
     assert.equal(action, "submit-comment-only");
     assert.equal(requiresUserConfirmed(action), true);
+    assert.deepEqual(filePayloadFlags(action), { userConfirmed: true, commentOnly: true });
   });
 
-  it("auto + desktop+token → submit (no userConfirmed)", () => {
+  it("auto + desktop+token → submit (no userConfirmed / commentOnly)", () => {
     const action = decideDraftAction({
       mode: "auto",
       desktop: true,
@@ -76,6 +78,13 @@ describe("decideDraftAction", () => {
     });
     assert.equal(action, "submit");
     assert.equal(requiresUserConfirmed(action), false);
+    assert.deepEqual(filePayloadFlags(action), {});
+  });
+
+  it("filePayloadFlags: explicit File is not commentOnly", () => {
+    // Explicit File click bypasses filePayloadFlags and sends { userConfirmed:true } only.
+    assert.deepEqual(filePayloadFlags("show-draft"), {});
+    assert.deepEqual(filePayloadFlags("drop"), {});
   });
 
   it("auto without token / web → show-draft (never auto-open)", () => {

@@ -34,8 +34,10 @@ const KEY_VALUE_RE =
 const LONG_B64_RE = /\b(?:[A-Za-z0-9+/]{40,}={0,2})\b/g;
 const LONG_HEX_RE = /\b(?:[0-9a-fA-F]{32,})\b/g;
 const WIN_USER_RE = /([A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
-/** UNC \\host\share\user\... — only the username segment (3rd path part), not share or filename. */
+/** UNC \\host\share\user\... — username (3rd path part) when followed by more path. */
 const WIN_UNC_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/]+)(?=\\)/gi;
+/** Bare UNC \\host\share\user (no trailing path) — mask username-like 3rd segment (no file extension). */
+const WIN_UNC_BARE_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/.\s]+)(?=\s|$)/gi;
 const FILE_URL_USER_RE = /(file:\/\/\/[A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
 const POSIX_HOME_RE = /(\/(?:home|Users)\/)([^/\s]+)(\/|$)/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
@@ -173,6 +175,94 @@ function redactSplitVins(text: string): string {
   return out;
 }
 
+/**
+ * Mask a VIN encoded as hex byte pairs split across up to 3 consecutive
+ * `[source] RX|TX` / `RX|TX` frame lines (e.g. WBA… as `57 42 41 …`).
+ */
+function redactSplitHexVins(text: string): string {
+  const lines = String(text || "").split(/(\r?\n)/);
+  // Even indices are content lines; odd are newline separators when split with capture.
+  const contentIdx: number[] = [];
+  for (let i = 0; i < lines.length; i += 2) contentIdx.push(i);
+
+  const frameRe =
+    /^(?:\[([^\]]{1,32})\]\s+)?(?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\s+)?(RX|TX)\s+((?:[0-9A-Fa-f]{2}(?:\s+[0-9A-Fa-f]{2})*)+)\s*$/;
+
+  type FrameHit = { contentPos: number; lineIndex: number; pairs: string[]; prefix: string };
+  const frames: FrameHit[] = [];
+  for (let pos = 0; pos < contentIdx.length; pos++) {
+    const lineIndex = contentIdx[pos];
+    const line = lines[lineIndex] ?? "";
+    const m = line.match(frameRe);
+    if (!m) continue;
+    const hex = m[3];
+    const pairs = hex.trim().split(/\s+/).filter(Boolean);
+    if (pairs.length < 1) continue;
+    const hexStart = line.indexOf(hex);
+    frames.push({
+      contentPos: pos,
+      lineIndex,
+      pairs,
+      prefix: hexStart >= 0 ? line.slice(0, hexStart) : line,
+    });
+  }
+
+  const consumed = new Set<number>();
+  for (let start = 0; start < frames.length; start++) {
+    if (consumed.has(start)) continue;
+    for (let n = 3; n >= 2; n--) {
+      if (start + n > frames.length) continue;
+      const group = frames.slice(start, start + n);
+      // Must be consecutive content lines (no intervening non-frame lines).
+      let consecutive = true;
+      for (let k = 1; k < group.length; k++) {
+        if (group[k].contentPos !== group[0].contentPos + k) {
+          consecutive = false;
+          break;
+        }
+      }
+      if (!consecutive) continue;
+
+      const allPairs = group.flatMap((g) => g.pairs);
+      if (allPairs.length < 17) continue;
+
+      let decoded = "";
+      for (const p of allPairs) {
+        const num = Number.parseInt(p, 16);
+        if (!Number.isFinite(num) || num < 0x20 || num > 0x7e) {
+          decoded = "";
+          break;
+        }
+        decoded += String.fromCharCode(num);
+      }
+      if (!decoded || decoded.length < 17) continue;
+
+      let foundVin: string | null = null;
+      for (let j = 0; j <= decoded.length - 17; j++) {
+        const win = decoded.slice(j, j + 17);
+        if (isVinCandidate(win)) {
+          foundVin = win;
+          break;
+        }
+      }
+      if (!foundVin) continue;
+
+      // Replace the multi-line frame span with the masked VIN (parity with text split).
+      const first = group[0];
+      const last = group[group.length - 1];
+      const from = first.lineIndex;
+      const to = last.lineIndex;
+      const masked = maskVin(foundVin);
+      const before = lines.slice(0, from);
+      const after = lines.slice(to + 1);
+      // Keep a single newline after the mask when the span had trailing content.
+      const rebuilt = [...before, masked, ...after];
+      return redactSplitHexVins(rebuilt.join(""));
+    }
+  }
+  return lines.join("");
+}
+
 export function redactSecrets(text: string): string {
   let out = String(text || "");
   out = out.replace(SECRET_TOKEN_RE, "[redacted-key]");
@@ -181,8 +271,10 @@ export function redactSecrets(text: string): string {
   out = out.replace(FILE_URL_USER_RE, "$1<user>$3");
   out = out.replace(WIN_USER_RE, "$1<user>$3");
   out = out.replace(WIN_UNC_USER_RE, "$1<user>");
+  out = out.replace(WIN_UNC_BARE_USER_RE, "$1<user>");
   out = out.replace(POSIX_HOME_RE, "$1<user>$3");
   out = redactSplitVins(out);
+  out = redactSplitHexVins(out);
   out = redactAsciiHexPrintableRuns(out);
   out = redactVinMatches(out);
   out = out.replace(LONG_HEX_RE, "[redacted-hex]");
