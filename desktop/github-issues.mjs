@@ -52,6 +52,15 @@ export const SAFETY_PAUSE_MS = 60_000;
 export const MUTATING_MIN_GAP_MS = 1_000;
 export const MAX_RATE_LIMIT_WAIT_MS = 60 * 60 * 1000;
 export const COMMENT_HOUR_MS = 60 * 60 * 1000;
+export const MIN_REQUEUE_DELAY_MS = 1_000;
+export const COMMENT_BACKOFF_START_MS = 30_000;
+export const COMMENT_BACKOFF_CAP_MS = 30 * 60 * 1000;
+export const MAX_DEDUPE_ENTRIES = 500;
+export const DEDUPE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+export const MAX_PENDING_CAPTURE_CHARS = 256 * 1024;
+export const MAX_BATCH_EXCERPT_FRAMES = 200;
+export const BATCH_COMMENT_AT_MAX_AGE_MS = COMMENT_HOUR_MS;
+export const BATCH_LAST_COMMENT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** @deprecated Replaced by COMMENT_BATCH_MS comment batching. */
 export const FINGERPRINT_COOLDOWN_MS = COMMENT_BATCH_MS;
@@ -61,14 +70,28 @@ const TOKEN_PREFIX_RE = /^(ghp_|github_pat_|gho_)/;
 const ISSUE_URL_RE =
   /^https:\/\/github\.com\/mastdest-max\/msv80-windows-flasher\/issues\/(\d+)(?:[/?#]|$)/i;
 
+/** Tokens with optional whitespace after the prefix (e.g. "xai- key…", "Bearer  token"). */
 const SECRET_TOKEN_RE =
-  /(?:xai-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._\-+=/]{20,})/gi;
+  /(?:(?:xai-|sk-)\s*[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._\-+=/]{20,})/gi;
 const KEY_VALUE_RE =
   /(?:^|[\s;,])(?:api[_-]?key|key|token|secret)\s*[:=]\s*['"]?[A-Za-z0-9+/=_\-.]{16,}['"]?/gi;
 const LONG_B64_RE = /\b(?:[A-Za-z0-9+/]{40,}={0,2})\b/g;
 const LONG_HEX_RE = /\b(?:[0-9a-fA-F]{32,})\b/g;
-const WIN_USER_RE = /([A-Za-z]:\\Users\\)([^\\/]+)(\\|$)/gi;
-const VIN_RE = /\b([A-HJ-NPR-Z0-9]{3})([A-HJ-NPR-Z0-9]{10})([A-HJ-NPR-Z0-9]{4})\b/g;
+const WIN_USER_RE = /([A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
+const WIN_UNC_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/]+)(\\|$)/gi;
+const FILE_URL_USER_RE = /(file:\/\/\/[A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
+const POSIX_HOME_RE = /(\/(?:home|Users)\/)([^/\s]+)(\/|$)/g;
+const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+/** 17-char VIN: no I/O/Q, must contain ≥1 letter and ≥1 digit. */
+const VIN_CANDIDATE_RE = /\b([A-HJ-NPR-Z0-9]{17})\b/g;
+const HEX_BYTE_RUN_RE = /\b(?:[0-9A-Fa-f]{2}(?:\s+[0-9A-Fa-f]{2}){16,})\b/g;
+const QUEUE_META_KEYS = Object.freeze([
+  "createdAt",
+  "attempts",
+  "nextAttemptAt",
+  "lastError",
+  "confirmed",
+]);
 
 const NRC_RE = /\b7[fF][\s:,-]*([0-9a-fA-F]{2})[\s:,-]*([0-9a-fA-F]{2})\b/;
 const SERVICE_RE =
@@ -106,6 +129,7 @@ export function validateIssueInput(input) {
     "frames",
     "attachFullCapture",
     "fullCapture",
+    "userConfirmed",
   ]);
   for (const key of Object.keys(obj)) {
     if (!allowed.has(key)) return { ok: false, error: `Unknown field: ${key}` };
@@ -171,6 +195,8 @@ export function validateIssueInput(input) {
     fullCapture = obj.fullCapture;
   }
 
+  const userConfirmed = obj.userConfirmed === true;
+
   return {
     ok: true,
     value: {
@@ -187,19 +213,447 @@ export function validateIssueInput(input) {
       frames,
       attachFullCapture,
       fullCapture,
+      userConfirmed,
     },
   };
 }
 
-/** Strip secrets / PII before anything is filed or shown. */
-export function redactForIssue(text) {
-  return String(text || "")
-    .replace(SECRET_TOKEN_RE, "[redacted-token]")
-    .replace(KEY_VALUE_RE, (m) => m.replace(/[:=].*$/, "=[redacted]"))
-    .replace(LONG_HEX_RE, "[redacted-hex]")
-    .replace(LONG_B64_RE, "[redacted-b64]")
-    .replace(WIN_USER_RE, "$1<user>$3")
-    .replace(VIN_RE, (_, a, _mid, c) => `${a}${"*".repeat(10)}${c}`);
+/** True when a 17-char candidate is a VIN-shaped token (letter+digit, no I/O/Q). */
+export function isVinCandidate(s) {
+  const v = String(s || "");
+  if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(v)) return false;
+  return /[A-HJ-NPR-Z]/.test(v) && /[0-9]/.test(v);
+}
+
+/** Mask a VIN keeping only the last 3 characters. */
+export function maskVin(vin) {
+  const v = String(vin || "");
+  if (v.length !== 17) return "[redacted-vin]";
+  return `${"*".repeat(14)}${v.slice(-3)}`;
+}
+
+function redactVinMatches(text) {
+  return String(text || "").replace(VIN_CANDIDATE_RE, (m) => (isVinCandidate(m) ? maskVin(m) : m));
+}
+
+/**
+ * Mask identification payloads: any run of ≥17 hex byte pairs that decode to
+ * printable ASCII (VIN, serial/part strings). Short framed hex stays intact.
+ * VIN windows keep only the last 3 characters visible.
+ */
+function redactAsciiHexPrintableRuns(text) {
+  return String(text || "").replace(HEX_BYTE_RUN_RE, (run) => {
+    const pairs = run.trim().split(/\s+/);
+    if (pairs.length < 17) return run;
+    let foundVin = null;
+    let foundAscii = false;
+    for (let len = Math.min(pairs.length, 64); len >= 17; len--) {
+      for (let i = 0; i <= pairs.length - len; i++) {
+        const slice = pairs.slice(i, i + len);
+        let decoded = "";
+        let ok = true;
+        for (const p of slice) {
+          const n = Number.parseInt(p, 16);
+          if (!Number.isFinite(n) || n < 0x20 || n > 0x7e) {
+            ok = false;
+            break;
+          }
+          decoded += String.fromCharCode(n);
+        }
+        if (!ok) continue;
+        foundAscii = true;
+        if (len === 17 && isVinCandidate(decoded)) {
+          foundVin = decoded;
+          break;
+        }
+        if (len > 17) {
+          for (let j = 0; j <= decoded.length - 17; j++) {
+            const win = decoded.slice(j, j + 17);
+            if (isVinCandidate(win)) {
+              foundVin = win;
+              break;
+            }
+          }
+        }
+        if (foundVin) break;
+      }
+      if (foundVin) break;
+    }
+    if (foundVin) return maskVin(foundVin);
+    if (foundAscii) return "[redacted-ascii-hex]";
+    return run;
+  });
+}
+
+/**
+ * Mask VINs split across a newline with an optional RX/TX frame label.
+ * e.g. "WBAPN135\\nRX 06PT12345"
+ */
+function redactSplitVins(text) {
+  return String(text || "").replace(
+    /\b([A-HJ-NPR-Z0-9]{6,16})\r?\n(?:(?:RX|TX)\s+)?([A-HJ-NPR-Z0-9]{1,11})\b/gi,
+    (full, a, b) => {
+      const combined = `${a}${b}`;
+      if (combined.length === 17 && isVinCandidate(combined.toUpperCase())) {
+        return maskVin(combined.toUpperCase());
+      }
+      return full;
+    },
+  );
+}
+
+/**
+ * Strip secrets / PII before anything is filed or shown.
+ * @param {unknown} text
+ * @param {{ skipLongBinary?: boolean }} [opts] skipLongBinary skips long-b64 / long-hex (for pre-redacted capture fences)
+ */
+export function redactForIssue(text, opts = {}) {
+  let out = String(text || "");
+  out = out.replace(SECRET_TOKEN_RE, "[redacted-token]");
+  out = out.replace(KEY_VALUE_RE, (m) => m.replace(/[:=].*$/, "=[redacted]"));
+  out = out.replace(EMAIL_RE, "[redacted-email]");
+  out = out.replace(FILE_URL_USER_RE, "$1<user>$3");
+  out = out.replace(WIN_USER_RE, "$1<user>$3");
+  out = out.replace(WIN_UNC_USER_RE, "$1<user>$3");
+  out = out.replace(POSIX_HOME_RE, "$1<user>$3");
+  out = redactSplitVins(out);
+  out = redactAsciiHexPrintableRuns(out);
+  out = redactVinMatches(out);
+  if (!opts.skipLongBinary) {
+    out = out.replace(LONG_HEX_RE, "[redacted-hex]");
+    out = out.replace(LONG_B64_RE, "[redacted-b64]");
+  }
+  return out;
+}
+
+/**
+ * Redact comment text while preserving already-redacted gzip+base64 capture fences.
+ * Non-fence text gets full redaction; fence payload skips long-b64/hex but still strips tokens/paths/emails/VIN.
+ * @param {string} body
+ */
+export function redactCommentPreservingCapture(body) {
+  const raw = String(body || "");
+  /** @type {string[]} */
+  const out = [];
+  let idx = 0;
+  const fenceRe = /```([^\n]*)\n([\s\S]*?)```/g;
+  let m;
+  while ((m = fenceRe.exec(raw))) {
+    out.push(redactForIssue(raw.slice(idx, m.index)));
+    const lang = m[1] || "";
+    const payload = m[2];
+    const redactedPayload = redactForIssue(payload, { skipLongBinary: true });
+    out.push("```" + lang + "\n" + redactedPayload + "```");
+    idx = m.index + m[0].length;
+  }
+  out.push(redactForIssue(raw.slice(idx)));
+  return out.join("");
+}
+
+/**
+ * Verify a capture comment's gzip+base64 payload is already clean; refuse if not.
+ * @param {string} commentBody
+ * @returns {{ ok: true, body: string } | { ok: false, error: string }}
+ */
+export function prepareCaptureCommentForPost(commentBody) {
+  const body = redactCommentPreservingCapture(commentBody);
+  const fenceRe = /```[^\n]*\n([\s\S]*?)```/g;
+  let m;
+  while ((m = fenceRe.exec(body))) {
+    const payload = m[1].trim();
+    if (!/^[A-Za-z0-9+/=\s]+$/.test(payload) || payload.length < 40) continue;
+    try {
+      const decoded = decodeCaptureGzipBase64(payload.replace(/\s+/g, ""));
+      if (redactForIssue(decoded) !== decoded) {
+        return { ok: false, error: "Capture payload still contains secrets after redaction; refusing to post." };
+      }
+    } catch {
+      // Not a gzip capture fence — leave as-is.
+    }
+  }
+  return { ok: true, body };
+}
+
+/**
+ * Mode / confirmation gate for GitHub filing (main-process).
+ * Manual user-initiated filing is always allowed (even when mode is Off).
+ * Mode governs only assistant/auto-initiated filing.
+ * @param {{
+ *   mode: string,
+ *   initiatedBy: string,
+ *   userConfirmed?: boolean,
+ *   hasConfirmedIssueForFingerprint?: boolean,
+ *   isComment?: boolean,
+ * }} args
+ */
+export function decideFilingPermission(args) {
+  const mode = args.mode === "off" || args.mode === "ask" || args.mode === "auto" ? args.mode : "ask";
+  const initiatedBy = args.initiatedBy === "assistant" ? "assistant" : "user";
+  if (initiatedBy === "user") {
+    return { allowed: true, status: "allowed", confirmed: true };
+  }
+  if (mode === "off") {
+    return { allowed: false, status: "mode-off", confirmed: false };
+  }
+  if (mode === "auto") {
+    return { allowed: true, status: "allowed", confirmed: true };
+  }
+  // ask
+  if (args.userConfirmed === true) {
+    return { allowed: true, status: "allowed", confirmed: true };
+  }
+  if (args.isComment && args.hasConfirmedIssueForFingerprint) {
+    return { allowed: true, status: "allowed", confirmed: false };
+  }
+  return { allowed: false, status: "needs-confirmation", confirmed: false };
+}
+
+/**
+ * Compute delay until the next eligible comment flush.
+ * @param {{
+ *   lastCommentAt?: number,
+ *   commentAt?: number[],
+ *   backoffUntil?: number,
+ *   now: number,
+ *   isFirstFlush?: boolean,
+ * }} state
+ */
+export function computeNextFlushDelay(state) {
+  const now = state.now;
+  const last = typeof state.lastCommentAt === "number" ? state.lastCommentAt : 0;
+  const backoffUntil = typeof state.backoffUntil === "number" ? state.backoffUntil : 0;
+  const comments = Array.isArray(state.commentAt)
+    ? state.commentAt.filter((t) => now - t < COMMENT_HOUR_MS)
+    : [];
+
+  const neverCommented = !last;
+  const batchEligibleAt = neverCommented ? now : last + COMMENT_BATCH_MS;
+
+  let hourEligibleAt = now;
+  if (comments.length >= MAX_CAPTURE_COMMENTS_PER_HOUR) {
+    const oldest = Math.min(...comments);
+    hourEligibleAt = oldest + COMMENT_HOUR_MS;
+  }
+
+  const eligibleAt = Math.max(batchEligibleAt, hourEligibleAt, backoffUntil);
+  let delay = Math.max(0, eligibleAt - now);
+
+  const isFirstFlush = state.isFirstFlush === true || (neverCommented && backoffUntil <= now);
+  if (!isFirstFlush && delay < MIN_REQUEUE_DELAY_MS) {
+    delay = MIN_REQUEUE_DELAY_MS;
+  }
+  return delay;
+}
+
+/** Serialize async work through a promise chain (filing mutex). */
+export function createAsyncMutex() {
+  /** @type {Promise<unknown>} */
+  let chain = Promise.resolve();
+  /**
+   * @template T
+   * @param {() => Promise<T> | T} fn
+   * @returns {Promise<T>}
+   */
+  return function runExclusive(fn) {
+    const run = () => Promise.resolve().then(fn);
+    const next = chain.then(run, run);
+    chain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  };
+}
+
+/**
+ * Strip queue metadata / unwrap `{ input }` before validateIssueInput.
+ * @param {unknown} item
+ */
+export function stripQueueMetadata(item) {
+  if (item == null || typeof item !== "object" || Array.isArray(item)) return item;
+  const obj = /** @type {Record<string, unknown>} */ (item);
+  const base =
+    obj.input && typeof obj.input === "object" && !Array.isArray(obj.input)
+      ? { .../** @type {Record<string, unknown>} */ (obj.input) }
+      : { ...obj };
+  for (const key of QUEUE_META_KEYS) delete base[key];
+  delete base.input;
+  return base;
+}
+
+/**
+ * Redact sensitive fields on a queue / batch aggregate before disk persist.
+ * @param {Record<string, unknown>} item
+ */
+export function redactPersistedIssueFields(item) {
+  if (!item || typeof item !== "object") return item;
+  const out = { ...item };
+  for (const key of ["title", "summary", "body", "fullCapture", "lastError"]) {
+    if (typeof out[key] === "string") out[key] = redactForIssue(out[key]);
+  }
+  if (Array.isArray(out.frames)) {
+    out.frames = out.frames.map((f) => redactForIssue(String(f ?? "")));
+  }
+  if (Array.isArray(out.excerpt)) {
+    out.excerpt = out.excerpt.map((f) => redactForIssue(String(f ?? "")));
+  }
+  if (out.input && typeof out.input === "object" && !Array.isArray(out.input)) {
+    out.input = redactPersistedIssueFields(/** @type {Record<string, unknown>} */ (out.input));
+  }
+  return out;
+}
+
+/**
+ * Decide whether a 403/429 is a real rate limit (pause) vs auth/permission error.
+ * @param {{ status: number, headers: { get: (n: string) => string | null } }} response
+ * @param {string} [bodyText]
+ */
+export function isGithubRateLimitResponse(response, bodyText = "") {
+  if (response.status === 429) return true;
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter != null && String(retryAfter).trim() !== "") return true;
+  const remaining = response.headers.get("x-ratelimit-remaining");
+  if (remaining === "0") return true;
+  if (/rate\s*limit/i.test(bodyText || "")) return true;
+  return false;
+}
+
+/**
+ * Pure helper: whether to save a GitHub token after verifyRepoAccess.
+ * @param {{
+ *   verifyOk: boolean,
+ *   repoAccess: boolean,
+ *   httpStatus?: number,
+ *   networkError?: boolean,
+ *   error?: string,
+ * }} result
+ */
+export function decideTokenSave(result) {
+  const clearMsg =
+    "Token needs a fine-grained personal access token with Issues Read & write on mastdest-max/msv80-windows-flasher only.";
+  if (result.networkError) {
+    return { save: true, ok: true, warning: "could not verify (offline)" };
+  }
+  if (result.repoAccess) {
+    return { save: true, ok: true };
+  }
+  const status = result.httpStatus;
+  if (status === 401 || status === 403 || status === 404) {
+    return { save: false, ok: false, error: clearMsg };
+  }
+  const err = String(result.error || "");
+  if (/401|403|404|rejected|cannot see/i.test(err)) {
+    return { save: false, ok: false, error: clearMsg };
+  }
+  return { save: false, ok: false, error: clearMsg };
+}
+
+/**
+ * Prune rate / dedupe / pending / batcher JSON models so serialized size stays under caps.
+ * Never truncates JSON text — prunes the data model.
+ */
+export function pruneRateState(state, now = Date.now()) {
+  const filedAt = Array.isArray(state?.filedAt)
+    ? state.filedAt.filter((t) => typeof t === "number" && now - t < RATE_WINDOW_MS)
+    : [];
+  return {
+    filedAt,
+    cooldownUntil: {},
+    newIssueLimit: state?.newIssueLimit !== undefined ? state.newIssueLimit : DEFAULT_NEW_ISSUE_LIMIT,
+  };
+}
+
+/**
+ * @param {Record<string, { number?: number, url?: string, state?: string, lastSeen?: number, confirmed?: boolean }>} map
+ */
+export function pruneDedupeState(map, now = Date.now()) {
+  /** @type {Array<[string, { number: number, url: string, state: string, lastSeen: number, confirmed?: boolean }]>} */
+  const entries = [];
+  for (const [fp, entry] of Object.entries(map || {})) {
+    if (!entry || typeof entry !== "object") continue;
+    const lastSeen = typeof entry.lastSeen === "number" ? entry.lastSeen : 0;
+    if (now - lastSeen > DEDUPE_MAX_AGE_MS) continue;
+    entries.push([
+      fp,
+      {
+        number: entry.number || 0,
+        url: String(entry.url || ""),
+        state: entry.state || "open",
+        lastSeen,
+        confirmed: entry.confirmed === true,
+      },
+    ]);
+  }
+  entries.sort((a, b) => b[1].lastSeen - a[1].lastSeen);
+  const kept = entries.slice(0, MAX_DEDUPE_ENTRIES);
+  return Object.fromEntries(kept);
+}
+
+/**
+ * Cap pending queue item sizes and redact before persist.
+ * @param {Array<Record<string, unknown>>} items
+ */
+export function prunePendingState(items, now = Date.now()) {
+  let list = Array.isArray(items) ? items.slice() : [];
+  list = list.filter((item) => {
+    const created = typeof item.createdAt === "number" ? item.createdAt : now;
+    return now - created < PENDING_MAX_AGE_MS;
+  });
+  if (list.length > MAX_PENDING) list = list.slice(-MAX_PENDING);
+  return list.map((item) => {
+    const redacted = redactPersistedIssueFields(item);
+    if (typeof redacted.fullCapture === "string" && redacted.fullCapture.length > MAX_PENDING_CAPTURE_CHARS) {
+      redacted.fullCapture = redacted.fullCapture.slice(0, MAX_PENDING_CAPTURE_CHARS);
+    }
+    if (redacted.input && typeof redacted.input === "object") {
+      const inp = /** @type {Record<string, unknown>} */ (redacted.input);
+      if (typeof inp.fullCapture === "string" && inp.fullCapture.length > MAX_PENDING_CAPTURE_CHARS) {
+        inp.fullCapture = inp.fullCapture.slice(0, MAX_PENDING_CAPTURE_CHARS);
+      }
+      if (Array.isArray(inp.frames) && inp.frames.length > MAX_EXCERPT_FRAMES) {
+        inp.frames = inp.frames.slice(-MAX_EXCERPT_FRAMES);
+      }
+    }
+    if (Array.isArray(redacted.frames) && redacted.frames.length > MAX_EXCERPT_FRAMES) {
+      redacted.frames = redacted.frames.slice(-MAX_EXCERPT_FRAMES);
+    }
+    return redacted;
+  });
+}
+
+/**
+ * @param {{ pending?: Record<string, Record<string, unknown>>, lastCommentAt?: Record<string, number>, commentAt?: Record<string, number[]>, backoffUntil?: Record<string, number>, backoffStep?: Record<string, number> }} state
+ */
+export function pruneBatcherState(state, now = Date.now()) {
+  const pending = {};
+  for (const [fp, agg] of Object.entries(state?.pending || {})) {
+    if (!agg || typeof agg !== "object") continue;
+    const redacted = redactPersistedIssueFields(agg);
+    if (Array.isArray(redacted.excerpt) && redacted.excerpt.length > MAX_BATCH_EXCERPT_FRAMES) {
+      redacted.excerpt = redacted.excerpt.slice(-MAX_BATCH_EXCERPT_FRAMES);
+    }
+    pending[fp] = redacted;
+  }
+  /** @type {Record<string, number>} */
+  const lastCommentAt = {};
+  for (const [fp, t] of Object.entries(state?.lastCommentAt || {})) {
+    if (typeof t === "number" && now - t < BATCH_LAST_COMMENT_MAX_AGE_MS) lastCommentAt[fp] = t;
+  }
+  /** @type {Record<string, number[]>} */
+  const commentAt = {};
+  for (const [fp, list] of Object.entries(state?.commentAt || {})) {
+    const filtered = (Array.isArray(list) ? list : []).filter(
+      (t) => typeof t === "number" && now - t < BATCH_COMMENT_AT_MAX_AGE_MS,
+    );
+    if (filtered.length) commentAt[fp] = filtered;
+  }
+  return {
+    pending,
+    lastCommentAt,
+    commentAt,
+    backoffUntil: { ...(state?.backoffUntil || {}) },
+    backoffStep: { ...(state?.backoffStep || {}) },
+  };
 }
 
 /** Normalize error signatures so the same bug collapses to one fingerprint. */
@@ -219,10 +673,22 @@ export function normalizeErrorSignature(signature) {
     )
     .replace(/\b0x[0-9a-f]+\b/g, "<hex>")
     .replace(/\b[0-9a-f]{2}(?:[\s:,-][0-9a-f]{2}){2,}\b/g, "<bytes>")
-    .replace(/\bcom\d+\b/gi, "comN")
+    .replace(/"[^"]{1,200}"/g, "<q>")
+    .replace(/'[^']{1,200}'/g, "<q>")
+    .replace(/\bhttps?:\/\/\S+/gi, "<url>")
+    .replace(/\bfile:\/\/\S+/gi, "<url>")
+    .replace(/\b[a-z]:\\[^\s]+/gi, "<path>")
+    .replace(/\\\\[^\s]+/g, "<path>")
+    .replace(/\/(?:home|users|var|tmp|opt|etc)\/[^\s]+/gi, "<path>")
+    .replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, "<id>")
+    // Timestamps before line:col so "10:11:12" inside ISO times is not split
     .replace(/\b\d{4}-\d{2}-\d{2}[t\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?z?\b/gi, "<ts>")
     .replace(/\b\d{10,13}\b/g, "<ts>")
+    .replace(/\b\d+:\d{1,5}\b/g, "<loc>")
+    .replace(/\bcom\d+\b/gi, "comN")
     .replace(/\b(?:frame|seq|counter|cnt|idx|index|n)\s*[:=#]?\s*\d+\b/gi, "<counter>")
+    // Standalone 1–8 char hex tokens (e.g. "byte 5A" / "byte 7C")
+    .replace(/\b[0-9a-f]{1,8}\b/g, "<hex>")
     .replace(/\b\d+\b/g, "<n>")
     .replace(/\s+/g, " ")
     .trim();
@@ -617,6 +1083,8 @@ export class RateLimiter {
  *   pending?: Record<string, Record<string, unknown>>,
  *   lastCommentAt?: Record<string, number>,
  *   commentAt?: Record<string, number[]>,
+ *   backoffUntil?: Record<string, number>,
+ *   backoffStep?: Record<string, number>,
  * }} [state]
  * @param {{ now?: () => number, setTimeoutImpl?: typeof setTimeout, clearTimeoutImpl?: typeof clearTimeout }} [opts]
  */
@@ -625,21 +1093,27 @@ export function createCommentBatcher(state = {}, opts = {}) {
   const setTimeoutImpl = opts.setTimeoutImpl || setTimeout;
   const clearTimeoutImpl = opts.clearTimeoutImpl || clearTimeout;
 
+  const pruned = pruneBatcherState(state, nowFn());
+
   /** @type {Record<string, {
    *   count: number, firstSeen: number, lastSeen: number,
    *   title?: string, summary?: string, severity?: string, category?: string,
-   *   excerpt?: string[], body?: string, initiatedBy?: string
+   *   excerpt?: string[], body?: string, initiatedBy?: string, confirmed?: boolean
    * }>} */
   let pending =
-    state.pending && typeof state.pending === "object" ? { ...state.pending } : {};
-  /** @type {Record<string, number>} */
-  let lastCommentAt =
-    state.lastCommentAt && typeof state.lastCommentAt === "object" ? { ...state.lastCommentAt } : {};
-  /** @type {Record<string, number[]>} */
-  let commentAt =
-    state.commentAt && typeof state.commentAt === "object"
-      ? Object.fromEntries(Object.entries(state.commentAt).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : []]))
+    pruned.pending && typeof pruned.pending === "object"
+      ? /** @type {typeof pending} */ ({ ...pruned.pending })
       : {};
+  /** @type {Record<string, number>} */
+  let lastCommentAt = { ...pruned.lastCommentAt };
+  /** @type {Record<string, number[]>} */
+  let commentAt = Object.fromEntries(
+    Object.entries(pruned.commentAt).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : []]),
+  );
+  /** @type {Record<string, number>} */
+  let backoffUntil = { ...pruned.backoffUntil };
+  /** @type {Record<string, number>} */
+  let backoffStep = { ...pruned.backoffStep };
 
   /** @type {Map<string, ReturnType<typeof setTimeout>>} */
   const timers = new Map();
@@ -647,11 +1121,16 @@ export function createCommentBatcher(state = {}, opts = {}) {
   let onFlush = () => {};
 
   function toJSON() {
-    return {
-      pending: { ...pending },
-      lastCommentAt: { ...lastCommentAt },
-      commentAt: { ...commentAt },
-    };
+    return pruneBatcherState(
+      {
+        pending: { ...pending },
+        lastCommentAt: { ...lastCommentAt },
+        commentAt: { ...commentAt },
+        backoffUntil: { ...backoffUntil },
+        backoffStep: { ...backoffStep },
+      },
+      nowFn(),
+    );
   }
 
   function setFlushHandler(handler) {
@@ -691,11 +1170,46 @@ export function createCommentBatcher(state = {}, opts = {}) {
     return commentsInLastHour(fingerprint, now) < MAX_CAPTURE_COMMENTS_PER_HOUR;
   }
 
+  function clearBackoff(fingerprint) {
+    delete backoffUntil[fingerprint];
+    delete backoffStep[fingerprint];
+  }
+
+  /**
+   * Exponential backoff per fingerprint: 30s, 1m, 2m … cap 30m.
+   * @param {string} fingerprint
+   */
+  function noteFlushFailure(fingerprint, now = nowFn()) {
+    const step = backoffStep[fingerprint] || 0;
+    const delay = Math.min(COMMENT_BACKOFF_CAP_MS, COMMENT_BACKOFF_START_MS * 2 ** step);
+    backoffStep[fingerprint] = step + 1;
+    backoffUntil[fingerprint] = Math.max(backoffUntil[fingerprint] || 0, now + delay);
+    return backoffUntil[fingerprint];
+  }
+
   function markCommented(fingerprint, now = nowFn()) {
     const list = (commentAt[fingerprint] || []).filter((t) => now - t < COMMENT_HOUR_MS);
     list.push(now);
     commentAt[fingerprint] = list;
     lastCommentAt[fingerprint] = now;
+    clearBackoff(fingerprint);
+  }
+
+  /**
+   * Pure delay until next eligible flush for this fingerprint.
+   * @param {string} fingerprint
+   */
+  function nextFlushDelay(fingerprint, now = nowFn()) {
+    const last = lastCommentAt[fingerprint] || 0;
+    const neverCommented = !last;
+    const noBackoff = !backoffUntil[fingerprint] || backoffUntil[fingerprint] <= now;
+    return computeNextFlushDelay({
+      lastCommentAt: last,
+      commentAt: commentAt[fingerprint] || [],
+      backoffUntil: backoffUntil[fingerprint] || 0,
+      now,
+      isFirstFlush: neverCommented && noBackoff,
+    });
   }
 
   /**
@@ -722,6 +1236,7 @@ export function createCommentBatcher(state = {}, opts = {}) {
       if (occurrence.category) existing.category = String(occurrence.category);
       if (occurrence.body) existing.body = String(occurrence.body);
       if (occurrence.initiatedBy) existing.initiatedBy = String(occurrence.initiatedBy);
+      if (occurrence.confirmed === true) existing.confirmed = true;
     } else {
       pending[fingerprint] = {
         count,
@@ -734,20 +1249,34 @@ export function createCommentBatcher(state = {}, opts = {}) {
         excerpt,
         body: occurrence.body ? String(occurrence.body) : undefined,
         initiatedBy: occurrence.initiatedBy ? String(occurrence.initiatedBy) : undefined,
+        confirmed: occurrence.confirmed === true,
       };
     }
 
+    const delay = nextFlushDelay(fingerprint, now);
     const last = lastCommentAt[fingerprint] || 0;
-    const elapsed = now - last;
-    if (!last || elapsed >= COMMENT_BATCH_MS) {
-      // Window already elapsed (or never commented): schedule near-immediate flush so
-      // callers can also flush synchronously via takePending + post.
-      if (!timers.has(fingerprint)) schedule(fingerprint, 0);
-      return { action: "flush-now", aggregate: pending[fingerprint] };
+    const flushNow =
+      delay === 0 && (!last || now - last >= COMMENT_BATCH_MS) && (!backoffUntil[fingerprint] || backoffUntil[fingerprint] <= now);
+
+    if (!timers.has(fingerprint)) schedule(fingerprint, delay);
+    if (flushNow) {
+      return { action: "flush-now", aggregate: pending[fingerprint], flushAt: now + delay };
     }
-    const remaining = COMMENT_BATCH_MS - elapsed;
-    if (!timers.has(fingerprint)) schedule(fingerprint, remaining);
-    return { action: "batched", aggregate: pending[fingerprint], flushAt: last + COMMENT_BATCH_MS };
+    return {
+      action: "batched",
+      aggregate: pending[fingerprint],
+      flushAt: now + delay,
+    };
+  }
+
+  /**
+   * Re-queue after a failed flush (no open issue / cap / gate / error) with backoff.
+   * @param {string} fingerprint
+   * @param {Record<string, unknown>} aggregate
+   */
+  function requeueAfterFailure(fingerprint, aggregate, now = nowFn()) {
+    noteFlushFailure(fingerprint, now);
+    return recordOccurrence(fingerprint, aggregate, now);
   }
 
   function takePending(fingerprint) {
@@ -796,6 +1325,7 @@ export function createCommentBatcher(state = {}, opts = {}) {
     setFlushHandler,
     clearAllTimers,
     recordOccurrence,
+    requeueAfterFailure,
     takePending,
     peekPending,
     pendingFingerprints,
@@ -804,6 +1334,9 @@ export function createCommentBatcher(state = {}, opts = {}) {
     markCommented,
     commentsInLastHour,
     schedule,
+    nextFlushDelay,
+    noteFlushFailure,
+    clearBackoff,
   };
 }
 
@@ -856,6 +1389,7 @@ export function createApiGate(opts = {}) {
 
   /**
    * Parse GitHub 403/429 headers / body for secondary rate limits.
+   * Only pauses for real rate limits — not auth/permission 403s.
    * @param {{ status: number, headers: { get: (n: string) => string | null }, text?: () => Promise<string> }} response
    */
   async function applyRateLimitFromResponse(response) {
@@ -877,11 +1411,11 @@ export function createApiGate(opts = {}) {
       /* ignore */
     }
     const secondary = /secondary rate limit/i.test(body);
-    if (response.status === 403 || response.status === 429 || secondary) {
-      pauseForRetry(Math.min(MAX_RATE_LIMIT_WAIT_MS, waitMs || SAFETY_PAUSE_MS), "rate-limited", now);
-      return { paused: true, resumeAt: pauseUntil, secondary };
+    if (!isGithubRateLimitResponse(response, body) && !secondary) {
+      return { paused: false, resumeAt: 0, secondary: false, authError: response.status === 403 };
     }
-    return { paused: false, resumeAt: 0, secondary: false };
+    pauseForRetry(Math.min(MAX_RATE_LIMIT_WAIT_MS, waitMs || SAFETY_PAUSE_MS), "rate-limited", now);
+    return { paused: true, resumeAt: pauseUntil, secondary };
   }
 
   /**
@@ -950,10 +1484,11 @@ export function createApiGate(opts = {}) {
 
 /**
  * Local fingerprint → issue map (dedupe store).
- * @param {Record<string, { number: number, url: string, state: string, lastSeen: number }>} [map]
+ * @param {Record<string, { number: number, url: string, state: string, lastSeen: number, confirmed?: boolean }>} [map]
  */
 export function createDedupeStore(map = {}) {
-  const store = { ...map };
+  /** @type {Record<string, { number: number, url: string, state: string, lastSeen: number, confirmed?: boolean }>} */
+  let store = pruneDedupeState(map);
 
   return {
     get(fingerprint) {
@@ -965,20 +1500,32 @@ export function createDedupeStore(map = {}) {
         url: entry.url,
         state: entry.state || "open",
         lastSeen: entry.lastSeen ?? Date.now(),
+        confirmed: entry.confirmed === true || store[fingerprint]?.confirmed === true,
       };
+      store = pruneDedupeState(store);
+    },
+    hasConfirmed(fingerprint) {
+      const e = store[fingerprint];
+      return Boolean(e && e.confirmed === true);
+    },
+    prune(now = Date.now()) {
+      store = pruneDedupeState(store, now);
+      return Object.keys(store).length;
     },
     toJSON() {
-      return { ...store };
+      return pruneDedupeState(store);
     },
   };
 }
 
 /**
  * Pending offline / retry queue.
+ * Items store validated issue fields plus metadata (createdAt/attempts/…).
+ * fileIssue / replay must call stripQueueMetadata before validateIssueInput.
  * @param {Array<Record<string, unknown>>} [items]
  */
 export function createPendingQueue(items = []) {
-  let queue = Array.isArray(items) ? items.slice(0, MAX_PENDING) : [];
+  let queue = prunePendingState(Array.isArray(items) ? items : []);
 
   return {
     list() {
@@ -988,24 +1535,40 @@ export function createPendingQueue(items = []) {
       return queue.length;
     },
     toJSON() {
-      return queue.slice();
+      return prunePendingState(queue);
     },
     prune(now = Date.now()) {
-      queue = queue.filter((item) => {
-        const created = typeof item.createdAt === "number" ? item.createdAt : now;
-        return now - created < PENDING_MAX_AGE_MS;
-      });
-      if (queue.length > MAX_PENDING) queue = queue.slice(-MAX_PENDING);
+      queue = prunePendingState(queue, now);
       return queue.length;
     },
+    /**
+     * @param {Record<string, unknown>} item validated issue fields (+ optional confirmed)
+     */
     enqueue(item, now = Date.now()) {
       this.prune(now);
+      const fp =
+        typeof item.fingerprint === "string"
+          ? item.fingerprint
+          : item.input && typeof item.input === "object" && typeof /** @type {any} */ (item.input).fingerprint === "string"
+            ? /** @type {any} */ (item.input).fingerprint
+            : "";
+      const issueFields = stripQueueMetadata(item);
       const entry = {
-        ...item,
+        ...issueFields,
+        fingerprint: fp || issueFields.fingerprint,
+        initiatedBy: issueFields.initiatedBy || item.initiatedBy,
+        confirmed: item.confirmed === true || issueFields.userConfirmed === true,
         createdAt: typeof item.createdAt === "number" ? item.createdAt : now,
         attempts: typeof item.attempts === "number" ? item.attempts : 0,
         nextAttemptAt: typeof item.nextAttemptAt === "number" ? item.nextAttemptAt : now,
+        lastError: typeof item.lastError === "string" ? item.lastError : undefined,
       };
+      if (typeof entry.fullCapture === "string" && entry.fullCapture.length > MAX_PENDING_CAPTURE_CHARS) {
+        entry.fullCapture = entry.fullCapture.slice(0, MAX_PENDING_CAPTURE_CHARS);
+      }
+      if (Array.isArray(entry.frames) && entry.frames.length > MAX_EXCERPT_FRAMES) {
+        entry.frames = entry.frames.slice(-MAX_EXCERPT_FRAMES);
+      }
       const idx = queue.findIndex((q) => q.fingerprint === entry.fingerprint);
       if (idx >= 0) queue[idx] = entry;
       else {
@@ -1099,10 +1662,22 @@ export function createGitHubClient(opts) {
     try {
       const response = await request(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}`);
       if (response.status === 401 || response.status === 403) {
-        if (response.status === 403) await apiGate.applyRateLimitFromResponse(response);
+        if (response.status === 403) {
+          const applied = await apiGate.applyRateLimitFromResponse(response);
+          if (applied.paused) {
+            return {
+              ok: false,
+              repoAccess: false,
+              httpStatus: 403,
+              error: "GitHub rate-limited while verifying token.",
+              status: "rate-limited",
+            };
+          }
+        }
         return {
           ok: false,
           repoAccess: false,
+          httpStatus: response.status,
           error:
             "GitHub rejected the token (401/403). Check that it has Issues read/write on mastdest-max/msv80-windows-flasher only.",
         };
@@ -1111,13 +1686,14 @@ export function createGitHubClient(opts) {
         return {
           ok: false,
           repoAccess: false,
+          httpStatus: 404,
           error: "Token cannot see the repository (404). Confirm repository access on the fine-grained token.",
         };
       }
       if (!response.ok) {
-        return { ok: false, repoAccess: false, error: `GitHub HTTP ${response.status}` };
+        return { ok: false, repoAccess: false, httpStatus: response.status, error: `GitHub HTTP ${response.status}` };
       }
-      return { ok: true, repoAccess: true };
+      return { ok: true, repoAccess: true, httpStatus: response.status };
     } catch (err) {
       if (err && (err.code === "paused-safety" || err.code === "rate-limited")) {
         return { ok: false, repoAccess: false, error: err.message, status: err.code };
@@ -1125,6 +1701,7 @@ export function createGitHubClient(opts) {
       return {
         ok: false,
         repoAccess: false,
+        networkError: true,
         error: err instanceof Error ? err.message : "Network error verifying token.",
       };
     }
@@ -1141,12 +1718,21 @@ export function createGitHubClient(opts) {
       return { source: "local", number: local.number, url: local.url, state: "open" };
     }
 
+    // Search by body marker only (no label qualifier — labels may be dropped).
     const q = encodeURIComponent(
-      `repo:${GITHUB_OWNER}/${GITHUB_REPO} is:issue label:app-report "msv-fp:${fingerprint}" in:body`,
+      `repo:${GITHUB_OWNER}/${GITHUB_REPO} is:issue "msv-fp:${fingerprint}" in:body`,
     );
     const response = await request(`/search/issues?q=${q}&per_page=5`);
     if (response.status === 401 || response.status === 403) {
-      if (response.status === 403) await apiGate.applyRateLimitFromResponse(response);
+      if (response.status === 403) {
+        const applied = await apiGate.applyRateLimitFromResponse(response);
+        if (applied.paused) {
+          const err = new Error("GitHub rate limit.");
+          err.code = "rate-limit";
+          err.resumeAt = applied.resumeAt;
+          throw err;
+        }
+      }
       const err = new Error(
         "GitHub rejected the token (401/403). Check that it has Issues read/write on this repo only.",
       );
@@ -1193,13 +1779,30 @@ export function createGitHubClient(opts) {
     return null;
   }
 
-  async function postComment(number, body) {
+  /**
+   * @param {number} number
+   * @param {string} body
+   * @param {{ alreadyRedacted?: boolean }} [postOpts]
+   */
+  async function postComment(number, body, postOpts = {}) {
+    let text;
+    if (postOpts.alreadyRedacted) {
+      const prepared = prepareCaptureCommentForPost(body);
+      if (!prepared.ok) {
+        const err = new Error(prepared.error);
+        err.code = "redact";
+        throw err;
+      }
+      text = prepared.body;
+    } else {
+      text = redactForIssue(body);
+    }
     const response = await request(
       `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${number}/comments`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body: redactForIssue(body).slice(0, GITHUB_BODY_HARD_LIMIT - 1) }),
+        body: JSON.stringify({ body: text.slice(0, GITHUB_BODY_HARD_LIMIT - 1) }),
         mutating: true,
       },
     );
@@ -1227,16 +1830,17 @@ export function createGitHubClient(opts) {
 
   async function handleMutationResponse(response, kind) {
     if (response.status === 401 || response.status === 403) {
-      if (response.status === 403) await apiGate.applyRateLimitFromResponse(response);
-      const gate = apiGate.status();
-      if (gate.paused) {
-        const err = new Error(gate.status === "paused-safety" ? "paused-safety" : "GitHub rate limit.");
-        err.code = gate.status || "rate-limit";
-        err.resumeAt = gate.resumeAt;
-        throw err;
+      if (response.status === 403) {
+        const applied = await apiGate.applyRateLimitFromResponse(response);
+        if (applied.paused) {
+          const err = new Error("GitHub rate limit.");
+          err.code = "rate-limit";
+          err.resumeAt = applied.resumeAt;
+          throw err;
+        }
       }
       const err = new Error(
-        "GitHub rejected the token (401/403). Check that it has Issues read/write on mastdest-max/msv80-windows-flasher only.",
+        "GitHub token/permission error (401/403). Use a fine-grained token with Issues Read & write on mastdest-max/msv80-windows-flasher only.",
       );
       err.code = "auth";
       err.status = response.status;
@@ -1298,15 +1902,19 @@ export function createGitHubClient(opts) {
    * }} stores
    */
   async function fileIssue(input, stores) {
-    const validated = validateIssueInput(input);
+    const stripped = stripQueueMetadata(input);
+    const validated = validateIssueInput(stripped);
     if (!validated.ok) {
       return { ok: false, status: "error", error: validated.error };
     }
     const value = validated.value;
+    const confirmedFlag =
+      value.userConfirmed === true ||
+      (input && typeof input === "object" && /** @type {any} */ (input).confirmed === true);
 
     const gate = apiGate.status();
     if (gate.paused) {
-      stores.pending.enqueue({ ...value }, now());
+      stores.pending.enqueue({ ...value, confirmed: confirmedFlag }, now());
       return {
         ok: true,
         status: gate.status || "rate-limited",
@@ -1431,7 +2039,7 @@ export function createGitHubClient(opts) {
           const captureParts = buildCaptureCommentParts(value.fingerprint, value.fullCapture);
           for (const part of captureParts) {
             if (!batcher.canPostComment(value.fingerprint)) break;
-            await postComment(existing.number, part);
+            await postComment(existing.number, part, { alreadyRedacted: true });
             batcher.markCommented(value.fingerprint);
             posted += 1;
           }
@@ -1442,6 +2050,7 @@ export function createGitHubClient(opts) {
           url: existing.url,
           state: "open",
           lastSeen: now(),
+          confirmed: confirmedFlag || stores.dedupe.hasConfirmed?.(value.fingerprint),
         });
         stores.pending.remove(value.fingerprint);
         return {
@@ -1475,6 +2084,7 @@ export function createGitHubClient(opts) {
         url: created.url,
         state: "open",
         lastSeen: now(),
+        confirmed: confirmedFlag || value.initiatedBy === "user",
       });
       stores.pending.remove(value.fingerprint);
 
@@ -1496,7 +2106,7 @@ export function createGitHubClient(opts) {
         const captureParts = buildCaptureCommentParts(value.fingerprint, value.fullCapture);
         for (const part of captureParts) {
           if (batcher && !batcher.canPostComment(value.fingerprint)) break;
-          await postComment(created.number, part);
+          await postComment(created.number, part, { alreadyRedacted: true });
           if (batcher) batcher.markCommented(value.fingerprint);
         }
       }
@@ -1505,7 +2115,7 @@ export function createGitHubClient(opts) {
     } catch (err) {
       const code = err && err.code;
       if (code === "paused-safety") {
-        stores.pending.enqueue({ ...value, title, summary, body }, now());
+        stores.pending.enqueue({ ...value, title, summary, body, confirmed: confirmedFlag }, now());
         return { ok: true, status: "paused-safety", error: err.message, resumeAt: err.resumeAt };
       }
       if (code === "rate-limit" || code === "rate-limited") {
@@ -1516,6 +2126,7 @@ export function createGitHubClient(opts) {
             title,
             summary,
             body,
+            confirmed: confirmedFlag,
             nextAttemptAt: now() + retryAfter,
           },
           now(),
@@ -1526,13 +2137,14 @@ export function createGitHubClient(opts) {
         return { ok: false, status: "error", error: err.message };
       }
       // Network / abort / other → queue offline
-      stores.pending.enqueue({ ...value, title, summary, body }, now());
+      stores.pending.enqueue({ ...value, title, summary, body, confirmed: confirmedFlag }, now());
       return { ok: true, status: "queued", error: err instanceof Error ? err.message : "Network error." };
     }
   }
 
   /**
    * Flush a pending comment aggregate for one fingerprint (timer / shutdown).
+   * Re-queue paths apply exponential backoff and never busy-spin.
    */
   async function flushComment(fingerprint, stores) {
     const batcher = stores.batcher;
@@ -1541,18 +2153,17 @@ export function createGitHubClient(opts) {
     if (!agg) return { ok: true, status: "noop" };
     const local = stores.dedupe.get(fingerprint);
     if (!local || local.state !== "open") {
-      // Put back and skip.
-      batcher.recordOccurrence(fingerprint, agg);
+      batcher.requeueAfterFailure(fingerprint, agg);
       return { ok: false, status: "error", error: "No open issue for fingerprint." };
     }
     if (!batcher.canPostComment(fingerprint)) {
-      batcher.recordOccurrence(fingerprint, agg);
+      batcher.requeueAfterFailure(fingerprint, agg);
       return { ok: true, status: "batched", error: "Comment hour cap reached." };
     }
     const gate = apiGate.status();
     if (gate.paused) {
-      batcher.recordOccurrence(fingerprint, agg);
-      stores.pending.enqueue({ fingerprint, ...agg }, now());
+      // Stay in the batcher (correct shape); do not enqueue aggregate into pending/fileIssue.
+      batcher.requeueAfterFailure(fingerprint, agg);
       return { ok: true, status: gate.status || "rate-limited" };
     }
     try {
@@ -1572,7 +2183,7 @@ export function createGitHubClient(opts) {
         occurrenceCount: agg.count,
       };
     } catch (err) {
-      batcher.recordOccurrence(fingerprint, agg);
+      batcher.requeueAfterFailure(fingerprint, agg);
       const code = err && err.code;
       if (code === "rate-limit" || code === "rate-limited" || code === "paused-safety") {
         return { ok: true, status: code === "paused-safety" ? "paused-safety" : "queued", error: err.message };
