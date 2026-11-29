@@ -10,7 +10,7 @@ function readArg(name) {
 
 contextBridge.exposeInMainWorld("msvDesktop", {
   xhp: true,
-  version: readArg("msv-desktop-version") || "1.2.2",
+  version: readArg("msv-desktop-version") || "1.3.0",
   platform: process.platform,
   xhpBridgeStatus() {
     return ipcRenderer.invoke(CHANNEL);
@@ -63,6 +63,27 @@ contextBridge.exposeInMainWorld("msvDesktop", {
     },
     githubSetLimit(limit) {
       return ipcRenderer.invoke("assistant:github-set-limit", limit);
+    },
+    chatModeGet() {
+      return ipcRenderer.invoke("assistant:chat-mode-get");
+    },
+    chatModeSet(mode) {
+      return ipcRenderer.invoke("assistant:chat-mode-set", mode);
+    },
+    ollamaStatus() {
+      return ipcRenderer.invoke("assistant:ollama-status");
+    },
+    ollamaSet(opts) {
+      return ipcRenderer.invoke("assistant:ollama-set", opts);
+    },
+    ollamaRephrase(args) {
+      return ipcRenderer.invoke("assistant:ollama-rephrase", args);
+    },
+    suggestionSave(ask) {
+      return ipcRenderer.invoke("assistant:suggestion-save", ask);
+    },
+    suggestionOpenFolder() {
+      return ipcRenderer.invoke("assistant:suggestion-open-folder");
     },
   },
 });

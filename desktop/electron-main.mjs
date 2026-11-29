@@ -45,6 +45,8 @@ import {
 import { SYSTEM_PROMPT } from "./assistant-prompt.mjs";
 import { filterToolCalls, sanitizeChatRequest } from "./assistant-chat.mjs";
 import { atomicWriteJson as atomicWriteJsonFile, readJsonFile as readJsonFileSafe } from "./atomic-json.mjs";
+import { ollamaStatus, rephraseWithOllama, validateOllamaModel } from "./ollama-local.mjs";
+import { saveSuggestionFile, listSuggestionFiles } from "./suggestions-local.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const dist = join(here, "dist");
@@ -412,6 +414,12 @@ function readJsonFile(file, fallback, opts = {}) {
   });
 }
 
+function suggestionsDir() {
+  const dir = join(assistantDir(), "suggestions");
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 function loadGithubSettings() {
   if (githubSettingsCache) return githubSettingsCache;
   const data = readJsonFile(githubSettingsPath(), { mode: "ask", newIssueLimit: DEFAULT_NEW_ISSUE_LIMIT });
@@ -421,9 +429,18 @@ function loadGithubSettings() {
       ? data.newIssueLimit
       : DEFAULT_NEW_ISSUE_LIMIT,
   );
+  const chatMode = data && (data.chatMode === "local" || data.chatMode === "grok") ? data.chatMode : null;
+  const ollamaEnabled = Boolean(data && data.ollamaEnabled === true);
+  const ollamaModel =
+    data && typeof data.ollamaModel === "string" && validateOllamaModel(data.ollamaModel)
+      ? data.ollamaModel
+      : "llama3.2";
   githubSettingsCache = {
     mode,
     newIssueLimit: limitResult.ok ? limitResult.limit : DEFAULT_NEW_ISSUE_LIMIT,
+    chatMode,
+    ollamaEnabled,
+    ollamaModel,
   };
   return githubSettingsCache;
 }
@@ -436,8 +453,18 @@ function saveGithubSettings(settings) {
       : DEFAULT_NEW_ISSUE_LIMIT,
   );
   const newIssueLimit = limitResult.ok ? limitResult.limit : DEFAULT_NEW_ISSUE_LIMIT;
-  githubSettingsCache = { mode, newIssueLimit };
-  atomicWriteJson(githubSettingsPath(), JSON.stringify({ mode, newIssueLimit }));
+  const chatMode =
+    settings.chatMode === "local" || settings.chatMode === "grok" ? settings.chatMode : githubSettingsCache?.chatMode ?? null;
+  const ollamaEnabled = Boolean(settings.ollamaEnabled);
+  const ollamaModel =
+    typeof settings.ollamaModel === "string" && validateOllamaModel(settings.ollamaModel)
+      ? settings.ollamaModel
+      : githubSettingsCache?.ollamaModel || "llama3.2";
+  githubSettingsCache = { mode, newIssueLimit, chatMode, ollamaEnabled, ollamaModel };
+  atomicWriteJson(
+    githubSettingsPath(),
+    JSON.stringify({ mode, newIssueLimit, chatMode, ollamaEnabled, ollamaModel }),
+  );
 }
 
 function loadRateLimiter() {
@@ -766,7 +793,7 @@ function registerAssistantIpc() {
   ipcMain.handle("assistant:knowledge-load", (event) => {
     if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
     try {
-      if (!existsSync(knowledgePath())) return { ok: true, json: JSON.stringify({ version: 1, cars: {} }) };
+      if (!existsSync(knowledgePath())) return { ok: true, json: JSON.stringify({ version: 2, cars: {}, undo: [] }) };
       const json = readFileSync(knowledgePath(), "utf8");
       if (json.length > ASSISTANT_MAX_JSON) return { ok: false, error: "Knowledge file is too large." };
       return { ok: true, json };
@@ -1075,6 +1102,81 @@ function registerAssistantIpc() {
       saveRateLimiter(rate);
       return { ok: true, limit: checked.limit };
     });
+  });
+
+  ipcMain.handle("assistant:chat-mode-get", (event) => {
+    if (!isOwnSender(event)) return { mode: null };
+    const settings = loadGithubSettings();
+    return { mode: settings.chatMode ?? null };
+  });
+
+  ipcMain.handle("assistant:chat-mode-set", (event, mode) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    if (mode !== "local" && mode !== "grok") return { ok: false, error: "mode must be local or grok" };
+    const settings = loadGithubSettings();
+    saveGithubSettings({ ...settings, chatMode: mode });
+    return { ok: true, mode };
+  });
+
+  ipcMain.handle("assistant:ollama-status", async (event) => {
+    if (!isOwnSender(event)) return { ok: false, available: false, enabled: false };
+    const settings = loadGithubSettings();
+    const status = await ollamaStatus();
+    return {
+      ok: true,
+      available: status.available,
+      enabled: settings.ollamaEnabled === true,
+      model: settings.ollamaModel || "llama3.2",
+      host: status.host,
+    };
+  });
+
+  ipcMain.handle("assistant:ollama-set", (event, opts) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    const settings = loadGithubSettings();
+    const enabled = Boolean(opts && opts.enabled);
+    const model =
+      opts && typeof opts.model === "string" && validateOllamaModel(opts.model)
+        ? opts.model.trim()
+        : settings.ollamaModel || "llama3.2";
+    if (opts && typeof opts.model === "string" && !validateOllamaModel(opts.model)) {
+      return { ok: false, error: "Invalid Ollama model name." };
+    }
+    saveGithubSettings({ ...settings, ollamaEnabled: enabled, ollamaModel: model });
+    return { ok: true, enabled, model };
+  });
+
+  ipcMain.handle("assistant:ollama-rephrase", async (event, args) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    const settings = loadGithubSettings();
+    if (!settings.ollamaEnabled) {
+      return { ok: false, error: "Ollama rephrase is off (default)." };
+    }
+    const facts = typeof args?.facts === "string" ? args.facts : "";
+    const result = await rephraseWithOllama({
+      model: settings.ollamaModel || "llama3.2",
+      facts,
+      redact: redactForIssue,
+    });
+    return result;
+  });
+
+  ipcMain.handle("assistant:suggestion-save", (event, ask) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    if (typeof ask !== "string" || !ask.trim()) return { ok: false, error: "Empty suggestion." };
+    return saveSuggestionFile(suggestionsDir(), ask.trim(), { redact: redactForIssue });
+  });
+
+  ipcMain.handle("assistant:suggestion-open-folder", (event) => {
+    if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
+    const dir = suggestionsDir();
+    const files = listSuggestionFiles(dir);
+    if (files.length > 0) {
+      shell.showItemInFolder(files[files.length - 1].path);
+    } else {
+      shell.openPath(dir);
+    }
+    return { ok: true, path: dir };
   });
 
   // Keep ASSISTANT_ISSUE_PREFIX referenced so the new-issue URL path stays documented.

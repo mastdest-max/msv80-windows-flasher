@@ -2,7 +2,60 @@
 
 This is the Windows program. It is the same bench as the site: cable, logger, bus, tests, coding, repository, and inspect. It is not a picture of Windows inside the browser.
 
-Unzip `MSV-Bench-1.2.2-win-x64.zip` and open `MSV Bench.exe`. Windows may say the publisher is unknown because the program is not signed. Choose Run anyway.
+Unzip `MSV-Bench-1.3.0-win-x64.zip` and open `MSV Bench.exe`. Windows may say the publisher is unknown because the program is not signed. Choose Run anyway.
+
+## Local assistant (1.3.0)
+
+The Assistant tab has a **Local | Grok** switch. Local is the default when no xAI key is saved. It works with no internet, no API key, and no credits.
+
+### Commands (Local)
+
+```
+demo N52 MSV80
+demo N54 MSD80
+connect [to COM3] [as kdcan|xhp] [at 115200]
+list ports
+read live data
+show codes
+explain this RPM
+what does this mean on N52 MSV80 / N54 MSD80
+what does SA2 mean
+save this as the profile for this car
+compare to last session
+PID 5C is oil temp on this car
+ignore 30FF, it's expected
+what has this car learned
+undo
+name this car …
+note: …
+reset learned ranges
+disconnect
+suggest …
+```
+
+Connect / list ports never open a COM port from the assistant — they guide you to the Cable tab (Web Serial needs your click). Live data is read from the Logger diagnostics snapshot. Show codes uses last fault codes, or one allowlisted KWP fault-memory read on the existing Cable session.
+
+### Learning / undo
+
+Per-car knowledge (schema v2) stores labels, expected codes, notes, saved sessions, and an undo stack. Observed ranges from Logger samples stay unless you `reset learned ranges` (itself undoable). Demo data is never learned.
+
+### Demo
+
+`demo N52 MSV80` / `demo N54 MSD80` overlays synthetic values. Banner: DEMO DATA — not from a car. N54/MSD80 is explanation-only (no flash, coding, or security support in MSV Bench).
+
+### Ollama (optional, off by default)
+
+Desktop only. Host is hard-coded to `http://127.0.0.1:11434`. Rephrases an already-computed Local answer as display text. Never parsed into commands. Unavailable in the web build.
+
+### Suggestions
+
+`suggest …` writes a markdown note under userData/assistant/suggestions (or a download on web). Notes for a future version — never executed, never auto-applied.
+
+### Deliberately left out
+
+- No separate ELM327 path — K+DCAN stays primary, xHP secondary; CableLink keeps its own ELM-style fallback.
+- No MSD80 flash/coding/security paths.
+- No clear codes, seed-key calculation, RSA delete, signature/checksum bypass, immobilizer/EWS, actuator tests, or adaptation resets from the assistant.
 
 ## What changed in 1.2.2
 
@@ -57,7 +110,7 @@ npm install
 npm run desktop:dist
 ```
 
-The zip lands in `desktop/release/` as `MSV-Bench-1.2.2-win-x64.zip`.
+The zip lands in `desktop/release/` as `MSV-Bench-1.3.0-win-x64.zip`.
 
 Plug the K+DCAN lead in, choose Cable, and press Connect. Windows asks which cable to use. For the xHP adapter, join its Wi-Fi and press Connect xHP Wi-Fi. The app opens the adapter port itself. You do not run the Python bridge.
 
