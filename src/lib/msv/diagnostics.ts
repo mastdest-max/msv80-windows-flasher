@@ -29,6 +29,8 @@ export type LoggerChannelValue = {
 
 export type JobStatus = {
   kind: "flash" | "read" | "coding" | null;
+  /** True only while a flash/read/coding operation is in progress. Cleared on done/error/cancel. */
+  active: boolean;
   phase: string | null;
   progress: number | null;
   total: number | null;
@@ -79,6 +81,7 @@ const emptyConnection = (): ConnectionSnapshot => ({
 
 const emptyJob = (): JobStatus => ({
   kind: null,
+  active: false,
   phase: null,
   progress: null,
   total: null,
@@ -138,6 +141,7 @@ export const useDiagnostics = create<Store>((set, get) => ({
   channels: {},
   job: {
     kind: null,
+    active: false,
     phase: null,
     progress: null,
     total: null,

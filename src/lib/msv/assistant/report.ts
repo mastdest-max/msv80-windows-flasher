@@ -34,7 +34,8 @@ const KEY_VALUE_RE =
 const LONG_B64_RE = /\b(?:[A-Za-z0-9+/]{40,}={0,2})\b/g;
 const LONG_HEX_RE = /\b(?:[0-9a-fA-F]{32,})\b/g;
 const WIN_USER_RE = /([A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
-const WIN_UNC_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/]+)(\\|$)/gi;
+/** UNC \\host\share\user\... — only the username segment (3rd path part), not share or filename. */
+const WIN_UNC_USER_RE = /(\\\\[^\\/]+\\[^\\/]+\\)([^\\/]+)(?=\\)/gi;
 const FILE_URL_USER_RE = /(file:\/\/\/[A-Za-z]:[/\\]Users[/\\])([^/\\]+)([/\\]|$)/gi;
 const POSIX_HOME_RE = /(\/(?:home|Users)\/)([^/\s]+)(\/|$)/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
@@ -60,61 +61,116 @@ function redactVinMatches(text: string): string {
  * printable ASCII (VIN, serial/part strings). Short framed hex stays intact.
  * VIN windows keep only the last 3 characters visible.
  */
+/**
+ * Mask identification payloads: ≥17 printable ASCII hex pairs.
+ * Linear scan over the decoded run (avoid O(n²) windowing on very long runs).
+ */
 function redactAsciiHexPrintableRuns(text: string): string {
   return text.replace(HEX_BYTE_RUN_RE, (run) => {
     const pairs = run.trim().split(/\s+/);
     if (pairs.length < 17) return run;
-    let foundVin: string | null = null;
-    let foundAscii = false;
-    for (let len = Math.min(pairs.length, 64); len >= 17; len--) {
-      for (let i = 0; i <= pairs.length - len; i++) {
-        const slice = pairs.slice(i, i + len);
-        let decoded = "";
-        let ok = true;
-        for (const p of slice) {
-          const n = Number.parseInt(p, 16);
-          if (!Number.isFinite(n) || n < 0x20 || n > 0x7e) {
-            ok = false;
-            break;
+    let decoded = "";
+    for (const p of pairs) {
+      const n = Number.parseInt(p, 16);
+      if (!Number.isFinite(n) || n < 0x20 || n > 0x7e) {
+        // Non-printable breaks the printable run; fall back to per-segment decode of full run
+        decoded = "";
+        break;
+      }
+      decoded += String.fromCharCode(n);
+    }
+    if (!decoded) {
+      // Mixed run: try contiguous printable prefix/segments linearly
+      let foundVin: string | null = null;
+      let foundAscii = false;
+      let buf = "";
+      const flush = () => {
+        if (buf.length >= 17) {
+          foundAscii = true;
+          for (let j = 0; j <= buf.length - 17; j++) {
+            const win = buf.slice(j, j + 17);
+            if (isVinCandidate(win)) {
+              foundVin = win;
+              return true;
+            }
           }
-          decoded += String.fromCharCode(n);
+        } else if (buf.length > 0 && /^[\x20-\x7e]+$/.test(buf) && buf.length >= 17) {
+          foundAscii = true;
         }
-        if (!ok) continue;
-        foundAscii = true;
-        if (len === 17 && isVinCandidate(decoded)) {
-          foundVin = decoded;
-          break;
+        buf = "";
+        return false;
+      };
+      for (const p of pairs) {
+        const n = Number.parseInt(p, 16);
+        if (!Number.isFinite(n) || n < 0x20 || n > 0x7e) {
+          if (flush()) break;
+          continue;
         }
-        if (len > 17) {
-          for (let j = 0; j <= decoded.length - 17; j++) {
-            const win = decoded.slice(j, j + 17);
+        buf += String.fromCharCode(n);
+        if (buf.length > 64) {
+          // Sliding: keep last 64 chars so VIN windows stay O(n)
+          for (let j = 0; j <= buf.length - 17; j++) {
+            const win = buf.slice(j, j + 17);
             if (isVinCandidate(win)) {
               foundVin = win;
               break;
             }
           }
+          if (foundVin) break;
+          foundAscii = true;
+          buf = buf.slice(-16);
         }
-        if (foundVin) break;
       }
-      if (foundVin) break;
+      if (!foundVin) flush();
+      if (foundVin) return maskVin(foundVin);
+      if (foundAscii) return "[redacted-ascii-hex]";
+      return run;
     }
-    if (foundVin) return maskVin(foundVin);
-    if (foundAscii) return "[redacted-ascii-hex]";
+    // Fully printable: single linear VIN window scan
+    if (decoded.length >= 17) {
+      for (let j = 0; j <= decoded.length - 17; j++) {
+        const win = decoded.slice(j, j + 17);
+        if (isVinCandidate(win)) return maskVin(win);
+      }
+      return "[redacted-ascii-hex]";
+    }
     return run;
   });
 }
 
+/**
+ * Mask VINs split across up to 3 lines, with optional [source] / timestamp / RX|TX prefixes.
+ * e.g. "[kdcan] RX WBAPN135" / "[xhp] TX …" / "[app] …"
+ */
 function redactSplitVins(text: string): string {
-  return text.replace(
-    /\b([A-HJ-NPR-Z0-9]{6,16})\r?\n(?:(?:RX|TX)\s+)?([A-HJ-NPR-Z0-9]{1,11})\b/gi,
-    (full, a, b) => {
-      const combined = `${a}${b}`;
-      if (combined.length === 17 && isVinCandidate(combined.toUpperCase())) {
-        return maskVin(combined.toUpperCase());
-      }
-      return full;
-    },
+  const linePrefix =
+    "(?:\\[[^\\]\\n]{1,32}\\]\\s*)?(?:\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\.\\d+)?\\s+)?(?:(?:RX|TX)\\s+)?";
+  const part = "[A-HJ-NPR-Z0-9]{4,16}";
+  // 2-line split
+  const two = new RegExp(
+    `\\b(${part})\\r?\\n${linePrefix}(${part})\\b`,
+    "gi",
   );
+  // 3-line split
+  const three = new RegExp(
+    `\\b(${part})\\r?\\n${linePrefix}(${part})\\r?\\n${linePrefix}([A-HJ-NPR-Z0-9]{1,11})\\b`,
+    "gi",
+  );
+  let out = text.replace(three, (full, a, b, c) => {
+    const combined = `${a}${b}${c}`;
+    if (combined.length === 17 && isVinCandidate(combined.toUpperCase())) {
+      return maskVin(combined.toUpperCase());
+    }
+    return full;
+  });
+  out = out.replace(two, (full, a, b) => {
+    const combined = `${a}${b}`;
+    if (combined.length === 17 && isVinCandidate(combined.toUpperCase())) {
+      return maskVin(combined.toUpperCase());
+    }
+    return full;
+  });
+  return out;
 }
 
 export function redactSecrets(text: string): string {
@@ -124,7 +180,7 @@ export function redactSecrets(text: string): string {
   out = out.replace(EMAIL_RE, "[redacted-email]");
   out = out.replace(FILE_URL_USER_RE, "$1<user>$3");
   out = out.replace(WIN_USER_RE, "$1<user>$3");
-  out = out.replace(WIN_UNC_USER_RE, "$1<user>$3");
+  out = out.replace(WIN_UNC_USER_RE, "$1<user>");
   out = out.replace(POSIX_HOME_RE, "$1<user>$3");
   out = redactSplitVins(out);
   out = redactAsciiHexPrintableRuns(out);

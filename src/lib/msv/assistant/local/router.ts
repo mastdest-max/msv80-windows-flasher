@@ -22,7 +22,10 @@ export function routeAssistantInput(input: RouteInput): RouteResult {
   return "grok";
 }
 
-/** Default mode: local when no key is saved; otherwise remembered choice. */
+/**
+ * Default mode: local when no key is saved; otherwise remembered choice.
+ * With a saved xAI key and no saved choice the default is Grok — Local is one click away.
+ */
 export function defaultAssistantMode(hasKey: boolean, saved: AssistantMode | null | undefined): AssistantMode {
   if (saved === "local" || saved === "grok") return saved;
   return hasKey ? "grok" : "local";

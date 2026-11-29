@@ -24,6 +24,7 @@ import {
   publishFaultCodes,
   type DiagnosticsSnapshot,
 } from "../../diagnostics.ts";
+import { isJobRunning } from "../autofile.ts";
 import { ALLOWED_FAULT_PAYLOADS, checkPayload } from "./readguard.ts";
 
 /** Minimal port shape for list-ports (already-permitted only). */
@@ -358,11 +359,12 @@ async function handleCodes(deps: LocalActionDeps, snap: DiagnosticsSnapshot): Pr
     return "No fault codes in the diagnostics snapshot, and there is no Cable session. Connect on the Cable tab first (or run a Bus/Tests fault read).";
   }
 
-  if (snap.job.kind === "flash" || snap.job.kind === "read" || snap.job.kind === "coding") {
-    return `A ${snap.job.kind} job is running. The assistant will not queue a fault read until it finishes.`;
+  if (isJobRunning(snap.job)) {
+    return `A ${snap.job.kind ?? "bench"} job is running. The assistant will not queue a fault read until it finishes.`;
   }
 
-  // ONE allowlisted KWP fault-memory read through the existing link.
+  // Allowlisted KWP fault-memory read(s) through the existing link.
+  // May send 18 02 FF FF and then 18 02 FF 00 after NRC 0x11/0x12 (both allowlisted).
   try {
     let lastCodes: string[] = [];
     for (const payload of ALLOWED_FAULT_PAYLOADS) {
