@@ -18,21 +18,33 @@ import { createXhpBridge } from "./xhp-bridge.mjs";
 import {
   DEFAULT_NEW_ISSUE_LIMIT,
   GITHUB_REPO_SLUG,
+  MAX_HISTORY,
   RateLimiter,
   assertNoTokenLeak,
   createApiGate,
+  createAsyncMutex,
   createCommentBatcher,
   createDedupeStore,
   createGitHubClient,
   createPendingQueue,
+  decideFilingPermission,
+  decideTokenSave,
   guardOwnSender,
   isAllowedIssueUrl,
+  pruneBatcherState,
+  pruneDedupeState,
+  prunePendingState,
+  pruneRateState,
   pushHistory,
   redactForIssue,
+  stripQueueMetadata,
   validateIssueInput,
   validateNewIssueLimit,
   validateTokenFormat,
 } from "./github-issues.mjs";
+import { SYSTEM_PROMPT } from "./assistant-prompt.mjs";
+import { filterToolCalls, sanitizeChatRequest } from "./assistant-chat.mjs";
+import { atomicWriteJson as atomicWriteJsonFile, readJsonFile as readJsonFileSafe } from "./atomic-json.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const dist = join(here, "dist");
@@ -68,6 +80,21 @@ let githubFlushTimer = null;
 let githubBatcher = null;
 /** @type {ReturnType<typeof createApiGate> | null} */
 let githubApiGate = null;
+/** In-memory singletons for rate/dedupe/pending/history/settings (loaded once). */
+/** @type {RateLimiter | null} */
+let githubRate = null;
+/** @type {ReturnType<typeof createDedupeStore> | null} */
+let githubDedupe = null;
+/** @type {ReturnType<typeof createPendingQueue> | null} */
+let githubPending = null;
+/** @type {Array<Record<string, unknown>> | null} */
+let githubHistory = null;
+/** @type {{ mode: string, newIssueLimit: number | null } | null} */
+let githubSettingsCache = null;
+/** Single async mutex around file-issue / flush / settings mutations. */
+const githubMutex = createAsyncMutex();
+/** Keep SYSTEM_PROMPT referenced so the pinned chat prompt stays in the main bundle. */
+void SYSTEM_PROMPT;
 
 function logLine(message) {
   const line = `[${new Date().toISOString()}] ${message}\n`;
@@ -328,9 +355,6 @@ const ASSISTANT_MAX_JSON = 2 * 1024 * 1024;
 const ASSISTANT_STATE_MAX = 512 * 1024;
 const XAI_CHAT_URL = "https://api.x.ai/v1/chat/completions";
 
-/** Only the tools array from the renderer is accepted — never arbitrary functions. */
-const ASSISTANT_TOOL_NAME = "file_github_issue";
-
 function assistantDir() {
   const dir = join(app.getPath("userData"), "assistant");
   mkdirSync(dir, { recursive: true });
@@ -377,25 +401,19 @@ function isOwnSender(event) {
   return guardOwnSender(event, mainWindow);
 }
 
-function atomicWriteJson(file, text) {
-  const capped = typeof text === "string" && text.length > ASSISTANT_STATE_MAX ? text.slice(0, ASSISTANT_STATE_MAX) : text;
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmp, capped, "utf8");
-  renameSync(tmp, file);
+function atomicWriteJson(file, text, opts = {}) {
+  return atomicWriteJsonFile(file, text, { maxBytes: opts.maxBytes ?? ASSISTANT_STATE_MAX });
 }
 
-function readJsonFile(file, fallback) {
-  try {
-    if (!existsSync(file)) return fallback;
-    const raw = readFileSync(file, "utf8");
-    if (raw.length > ASSISTANT_STATE_MAX) return fallback;
-    return JSON.parse(raw);
-  } catch {
-    return fallback;
-  }
+function readJsonFile(file, fallback, opts = {}) {
+  return readJsonFileSafe(file, fallback, {
+    maxBytes: opts.maxBytes ?? ASSISTANT_STATE_MAX,
+    onQuarantine: (msg) => logLine(msg),
+  });
 }
 
 function loadGithubSettings() {
+  if (githubSettingsCache) return githubSettingsCache;
   const data = readJsonFile(githubSettingsPath(), { mode: "ask", newIssueLimit: DEFAULT_NEW_ISSUE_LIMIT });
   const mode = data && (data.mode === "off" || data.mode === "ask" || data.mode === "auto") ? data.mode : "ask";
   const limitResult = validateNewIssueLimit(
@@ -403,10 +421,11 @@ function loadGithubSettings() {
       ? data.newIssueLimit
       : DEFAULT_NEW_ISSUE_LIMIT,
   );
-  return {
+  githubSettingsCache = {
     mode,
     newIssueLimit: limitResult.ok ? limitResult.limit : DEFAULT_NEW_ISSUE_LIMIT,
   };
+  return githubSettingsCache;
 }
 
 function saveGithubSettings(settings) {
@@ -417,41 +436,52 @@ function saveGithubSettings(settings) {
       : DEFAULT_NEW_ISSUE_LIMIT,
   );
   const newIssueLimit = limitResult.ok ? limitResult.limit : DEFAULT_NEW_ISSUE_LIMIT;
+  githubSettingsCache = { mode, newIssueLimit };
   atomicWriteJson(githubSettingsPath(), JSON.stringify({ mode, newIssueLimit }));
 }
 
 function loadRateLimiter() {
+  if (githubRate) return githubRate;
   const settings = loadGithubSettings();
-  return new RateLimiter(readJsonFile(githubRatePath(), {}), { newIssueLimit: settings.newIssueLimit });
+  const raw = pruneRateState(readJsonFile(githubRatePath(), {}));
+  githubRate = new RateLimiter(raw, { newIssueLimit: settings.newIssueLimit });
+  return githubRate;
 }
 
 function saveRateLimiter(rate) {
-  atomicWriteJson(githubRatePath(), JSON.stringify(rate.toJSON()));
+  atomicWriteJson(githubRatePath(), JSON.stringify(pruneRateState(rate.toJSON())));
 }
 
 function loadDedupe() {
-  return createDedupeStore(readJsonFile(githubDedupePath(), {}));
+  if (githubDedupe) return githubDedupe;
+  githubDedupe = createDedupeStore(pruneDedupeState(readJsonFile(githubDedupePath(), {})));
+  return githubDedupe;
 }
 
 function saveDedupe(dedupe) {
-  atomicWriteJson(githubDedupePath(), JSON.stringify(dedupe.toJSON()));
+  atomicWriteJson(githubDedupePath(), JSON.stringify(pruneDedupeState(dedupe.toJSON())));
 }
 
 function loadPending() {
-  return createPendingQueue(readJsonFile(githubPendingPath(), []));
+  if (githubPending) return githubPending;
+  githubPending = createPendingQueue(prunePendingState(readJsonFile(githubPendingPath(), [])));
+  return githubPending;
 }
 
 function savePending(pending) {
-  atomicWriteJson(githubPendingPath(), JSON.stringify(pending.toJSON()));
+  atomicWriteJson(githubPendingPath(), JSON.stringify(prunePendingState(pending.toJSON())));
 }
 
 function loadHistory() {
+  if (githubHistory) return githubHistory;
   const data = readJsonFile(githubHistoryPath(), []);
-  return Array.isArray(data) ? data.slice(-50) : [];
+  githubHistory = Array.isArray(data) ? data.slice(-MAX_HISTORY) : [];
+  return githubHistory;
 }
 
 function saveHistory(history) {
-  atomicWriteJson(githubHistoryPath(), JSON.stringify(Array.isArray(history) ? history.slice(-50) : []));
+  githubHistory = Array.isArray(history) ? history.slice(-MAX_HISTORY) : [];
+  atomicWriteJson(githubHistoryPath(), JSON.stringify(githubHistory));
 }
 
 function readGithubToken() {
@@ -466,10 +496,10 @@ function readGithubToken() {
 
 function ensureGithubBatcher() {
   if (githubBatcher) return githubBatcher;
-  const state = readJsonFile(githubBatchPath(), {});
+  const state = pruneBatcherState(readJsonFile(githubBatchPath(), {}));
   githubBatcher = createCommentBatcher(state);
   githubBatcher.setFlushHandler((fingerprint) => {
-    void flushOneCommentBatch(fingerprint).catch(() => {});
+    void githubMutex(() => flushOneCommentBatch(fingerprint)).catch(() => {});
   });
   return githubBatcher;
 }
@@ -482,12 +512,13 @@ function ensureGithubApiGate() {
 function persistBatcher() {
   if (!githubBatcher) return;
   try {
-    atomicWriteJson(githubBatchPath(), JSON.stringify(githubBatcher.toJSON()));
-  } catch {
-    /* ignore */
+    atomicWriteJson(githubBatchPath(), JSON.stringify(pruneBatcherState(githubBatcher.toJSON())));
+  } catch (err) {
+    logLine(`persist batcher failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
+/** In-memory singletons — loaded once, never reloaded from disk per call. */
 function githubStores() {
   return {
     rate: loadRateLimiter(),
@@ -504,10 +535,42 @@ function persistStores(stores) {
   persistBatcher();
 }
 
+/**
+ * Whether current mode allows flushing this assistant/user queue or batch item.
+ * Skipped items stay queued (not dropped).
+ */
+function mayFlushItem(item, settings, stores) {
+  const initiatedBy = item?.initiatedBy === "assistant" ? "assistant" : "user";
+  const fingerprint = typeof item?.fingerprint === "string" ? item.fingerprint : "";
+  const hasConfirmed = fingerprint ? stores.dedupe.hasConfirmed(fingerprint) : false;
+  const isComment = hasConfirmed;
+  const decision = decideFilingPermission({
+    mode: settings.mode,
+    initiatedBy,
+    userConfirmed: item?.confirmed === true || item?.userConfirmed === true,
+    hasConfirmedIssueForFingerprint: hasConfirmed,
+    isComment,
+  });
+  return decision;
+}
+
 async function flushOneCommentBatch(fingerprint) {
+  const settings = loadGithubSettings();
+  const stores = githubStores();
+  const agg = stores.batcher.peekPending(fingerprint);
+  if (agg) {
+    const decision = mayFlushItem(
+      { ...agg, fingerprint, initiatedBy: agg.initiatedBy || "assistant" },
+      settings,
+      stores,
+    );
+    if (!decision.allowed) {
+      // Mode off / unconfirmed ask — keep pending, do not file.
+      return { ok: true, status: "skipped-mode", error: decision.status };
+    }
+  }
   const token = readGithubToken();
   if (!token) return { ok: false, status: "error", error: "No token." };
-  const stores = githubStores();
   const client = createGitHubClient({
     token,
     version: app.getVersion(),
@@ -534,9 +597,8 @@ async function flushPendingCommentBatches(opts = {}) {
   const fps = batcher.pendingFingerprints();
   if (fps.length === 0) return { ok: true, flushed: 0 };
   if (opts.bestEffort) {
-    // Fire-and-forget on quit — do not await network.
     for (const fp of fps) {
-      void flushOneCommentBatch(fp).catch(() => {});
+      void githubMutex(() => flushOneCommentBatch(fp)).catch(() => {});
     }
     persistBatcher();
     return { ok: true, flushed: 0 };
@@ -550,42 +612,60 @@ async function flushPendingCommentBatches(opts = {}) {
 }
 
 async function flushGithubQueue() {
-  const token = readGithubToken();
-  if (!token) return { ok: true, flushed: 0 };
-  await flushPendingCommentBatches();
-  const stores = githubStores();
-  const due = stores.pending.due();
-  if (due.length === 0) return { ok: true, flushed: 0 };
-  const client = createGitHubClient({
-    token,
-    version: app.getVersion(),
-    apiGate: ensureGithubApiGate(),
-  });
-  let flushed = 0;
-  let history = loadHistory();
-  for (const item of due) {
-    const result = await client.fileIssue(item, stores);
-    if (result.status === "created" || result.status === "commented") {
-      flushed += 1;
-      history = pushHistory(history, {
-        at: Date.now(),
-        title: item.title,
-        status: result.status,
-        number: result.number,
-        url: result.url,
-        category: item.category,
-        initiatedBy: item.initiatedBy,
-        occurrenceCount: result.occurrenceCount,
-      });
-    } else if (result.status === "queued" || result.status === "paused-safety" || result.status === "rate-limited") {
-      stores.pending.markFailed(item.fingerprint);
-    } else if (result.status === "error" && /401|403|404/.test(result.error || "")) {
-      break;
+  return githubMutex(async () => {
+    const token = readGithubToken();
+    if (!token) return { ok: true, flushed: 0 };
+    await flushPendingCommentBatches();
+    const settings = loadGithubSettings();
+    const stores = githubStores();
+    const due = stores.pending.due();
+    if (due.length === 0) return { ok: true, flushed: 0 };
+    const client = createGitHubClient({
+      token,
+      version: app.getVersion(),
+      apiGate: ensureGithubApiGate(),
+    });
+    let flushed = 0;
+    let history = loadHistory();
+    for (const item of due) {
+      const decision = mayFlushItem(item, settings, stores);
+      if (!decision.allowed) {
+        // Keep queued; do not drop; never create a new issue for unconfirmed items.
+        continue;
+      }
+      // Never create a NEW issue for an unconfirmed ask-mode item (comment-only ok via hasConfirmed).
+      const stripped = stripQueueMetadata(item);
+      const local = stores.dedupe.get(stripped.fingerprint);
+      const wouldCreateNew = !local || local.state !== "open";
+      if (wouldCreateNew && settings.mode === "ask" && item.confirmed !== true && item.initiatedBy === "assistant") {
+        continue;
+      }
+      const result = await client.fileIssue(
+        { ...stripped, userConfirmed: item.confirmed === true || stripped.userConfirmed === true },
+        stores,
+      );
+      if (result.status === "created" || result.status === "commented") {
+        flushed += 1;
+        history = pushHistory(history, {
+          at: Date.now(),
+          title: item.title,
+          status: result.status,
+          number: result.number,
+          url: result.url,
+          category: item.category,
+          initiatedBy: item.initiatedBy,
+          occurrenceCount: result.occurrenceCount,
+        });
+      } else if (result.status === "queued" || result.status === "paused-safety" || result.status === "rate-limited") {
+        stores.pending.markFailed(item.fingerprint);
+      } else if (result.status === "error" && /401|403|404/.test(result.error || "")) {
+        break;
+      }
     }
-  }
-  persistStores(stores);
-  saveHistory(history);
-  return { ok: true, flushed };
+    persistStores(stores);
+    saveHistory(history);
+    return { ok: true, flushed };
+  });
 }
 
 function registerAssistantIpc() {
@@ -641,25 +721,16 @@ function registerAssistantIpc() {
     }
     if (!apiKey) return { error: "Stored API key is empty." };
 
-    const model = args && typeof args.model === "string" && args.model.trim() ? args.model.trim() : "grok-4.7";
-    const messages = args && Array.isArray(args.messages) ? args.messages : null;
-    if (!messages || messages.length === 0) return { error: "No messages to send." };
-
-    // Only forward the known file_github_issue tool schema — never arbitrary tools.
-    let toolsPayload = undefined;
-    if (args && Array.isArray(args.tools) && args.tools.length > 0) {
-      const only = args.tools.filter(
-        (t) => t && t.type === "function" && t.function && t.function.name === ASSISTANT_TOOL_NAME,
-      );
-      if (only.length) toolsPayload = only.slice(0, 1);
-    }
+    const sanitized = sanitizeChatRequest(args);
+    if (!sanitized.ok) return { error: sanitized.error };
+    const { model, messages, tools } = sanitized;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60_000);
     try {
       const body = { model, temperature: 0.2, messages };
-      if (toolsPayload) {
-        body.tools = toolsPayload;
+      if (tools) {
+        body.tools = tools;
         body.tool_choice = "auto";
       }
       const response = await fetch(XAI_CHAT_URL, {
@@ -680,15 +751,7 @@ function registerAssistantIpc() {
       const message = data && data.choices && data.choices[0] && data.choices[0].message;
       if (!message) return { error: "xAI returned an empty reply." };
       const content = message.content ? String(message.content) : "";
-      const toolCalls = Array.isArray(message.tool_calls)
-        ? message.tool_calls
-            .map((c) => ({
-              id: c.id,
-              name: c.function && c.function.name ? String(c.function.name) : "",
-              arguments: c.function && c.function.arguments != null ? c.function.arguments : {},
-            }))
-            .filter((c) => c.name === ASSISTANT_TOOL_NAME)
-        : [];
+      const toolCalls = filterToolCalls(message.tool_calls);
       if (!content && toolCalls.length === 0) return { error: "xAI returned an empty reply." };
       return { content, toolCalls: toolCalls.length ? toolCalls : undefined };
     } catch (err) {
@@ -718,7 +781,7 @@ function registerAssistantIpc() {
     if (json.length > ASSISTANT_MAX_JSON) return { ok: false, error: "Knowledge JSON exceeds 2 MB." };
     try {
       JSON.parse(json);
-      atomicWriteJson(knowledgePath(), json);
+      atomicWriteJson(knowledgePath(), json, { maxBytes: ASSISTANT_MAX_JSON });
       return { ok: true };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : "Could not save knowledge." };
@@ -793,6 +856,29 @@ function registerAssistantIpc() {
     }
     const checked = validateTokenFormat(token);
     if (!checked.ok) return { ok: false, error: checked.error };
+
+    const client = createGitHubClient({
+      token: checked.token,
+      version: app.getVersion(),
+      apiGate: ensureGithubApiGate(),
+    });
+    const verify = await client.verifyRepoAccess();
+    const decision = decideTokenSave({
+      verifyOk: verify.ok === true,
+      repoAccess: Boolean(verify.repoAccess),
+      httpStatus: verify.httpStatus,
+      networkError: verify.networkError === true,
+      error: verify.error,
+    });
+
+    if (!decision.save) {
+      const result = { ok: false, error: decision.error };
+      if (!assertNoTokenLeak(result, checked.token)) {
+        return { ok: false, error: "Token/permission error." };
+      }
+      return result;
+    }
+
     try {
       const encrypted = safeStorage.encryptString(checked.token);
       writeFileSync(githubTokenPath(), encrypted);
@@ -800,16 +886,15 @@ function registerAssistantIpc() {
       logLine(`assistant github-set-token failed: ${err instanceof Error ? err.message : String(err)}`);
       return { ok: false, error: "Could not encrypt and store the GitHub token." };
     }
-    const client = createGitHubClient({
-      token: checked.token,
-      version: app.getVersion(),
-      apiGate: ensureGithubApiGate(),
-    });
-    const verify = await client.verifyRepoAccess();
-    const result = { ok: true, repoAccess: Boolean(verify.repoAccess), error: verify.repoAccess ? undefined : verify.error };
-    // Never return the token.
+
+    const result = {
+      ok: true,
+      repoAccess: Boolean(verify.repoAccess),
+      warning: decision.warning,
+      error: verify.repoAccess ? undefined : verify.error,
+    };
     if (!assertNoTokenLeak(result, checked.token)) {
-      return { ok: true, repoAccess: result.repoAccess };
+      return { ok: true, repoAccess: result.repoAccess, warning: decision.warning };
     }
     return result;
   });
@@ -826,72 +911,129 @@ function registerAssistantIpc() {
 
   ipcMain.handle("assistant:file-issue", async (event, input) => {
     if (!isOwnSender(event)) return { ok: false, status: "error", error: "Unauthorized sender." };
-    const validated = validateIssueInput(input);
-    if (!validated.ok) return { ok: false, status: "error", error: validated.error };
+    return githubMutex(async () => {
+      const validated = validateIssueInput(input);
+      if (!validated.ok) return { ok: false, status: "error", error: validated.error };
 
-    const value = {
-      ...validated.value,
-      title: redactForIssue(validated.value.title),
-      summary: redactForIssue(validated.value.summary),
-      body: redactForIssue(validated.value.body),
-    };
+      const settings = loadGithubSettings();
+      const stores = githubStores();
+      const hasConfirmed = stores.dedupe.hasConfirmed(validated.value.fingerprint);
+      const local = stores.dedupe.get(validated.value.fingerprint);
+      const isComment = Boolean(local && local.state === "open");
+      const decision = decideFilingPermission({
+        mode: settings.mode,
+        initiatedBy: validated.value.initiatedBy,
+        userConfirmed: validated.value.userConfirmed === true,
+        hasConfirmedIssueForFingerprint: hasConfirmed,
+        isComment,
+      });
+      if (!decision.allowed) {
+        return {
+          ok: false,
+          status: decision.status,
+          error:
+            decision.status === "mode-off"
+              ? "GitHub auto-filing is Off. Manual File still works when initiatedBy is user."
+              : "Confirmation required before filing this assistant draft.",
+        };
+      }
+      // Ask-mode unconfirmed must never create a NEW issue (comments only if confirmed fingerprint exists).
+      if (
+        validated.value.initiatedBy === "assistant" &&
+        settings.mode === "ask" &&
+        validated.value.userConfirmed !== true &&
+        !isComment
+      ) {
+        return {
+          ok: false,
+          status: "needs-confirmation",
+          error: "Confirmation required before creating a new issue.",
+        };
+      }
 
-    const token = readGithubToken();
-    if (!token) {
-      return { ok: false, status: "error", error: "No GitHub token saved. Add one in Assistant settings, or use Open prefilled issue." };
-    }
+      const value = {
+        ...validated.value,
+        title: redactForIssue(validated.value.title),
+        summary: redactForIssue(validated.value.summary),
+        body: redactForIssue(validated.value.body),
+        userConfirmed: decision.confirmed || validated.value.userConfirmed === true,
+      };
 
-    const stores = githubStores();
-    const client = createGitHubClient({
-      token,
-      version: app.getVersion(),
-      apiGate: ensureGithubApiGate(),
-    });
-    const result = await client.fileIssue(value, stores);
-    persistStores(stores);
-    if (result.status === "created" || result.status === "commented") {
-      const history = pushHistory(loadHistory(), {
-        at: Date.now(),
-        title: value.title,
+      const token = readGithubToken();
+      if (!token) {
+        return {
+          ok: false,
+          status: "error",
+          error: "No GitHub token saved. Add one in Assistant settings, or use Open prefilled issue.",
+        };
+      }
+
+      const client = createGitHubClient({
+        token,
+        version: app.getVersion(),
+        apiGate: ensureGithubApiGate(),
+      });
+      const result = await client.fileIssue(value, stores);
+      if (
+        (result.status === "created" || result.status === "commented") &&
+        (value.userConfirmed || value.initiatedBy === "user" || settings.mode === "auto")
+      ) {
+        const entry = stores.dedupe.get(value.fingerprint);
+        if (entry) {
+          stores.dedupe.set(value.fingerprint, { ...entry, confirmed: true });
+        }
+      }
+      persistStores(stores);
+      if (result.status === "created" || result.status === "commented") {
+        const history = pushHistory(loadHistory(), {
+          at: Date.now(),
+          title: value.title,
+          status: result.status,
+          number: result.number,
+          url: result.url,
+          category: value.category,
+          initiatedBy: value.initiatedBy,
+          occurrenceCount: result.occurrenceCount,
+        });
+        saveHistory(history);
+      } else if (
+        result.status === "queued" ||
+        result.status === "paused-safety" ||
+        result.status === "rate-limited" ||
+        result.status === "batched"
+      ) {
+        // Remember confirmation on queued items so flush can replay.
+        if (result.status === "queued" || result.status === "paused-safety" || result.status === "rate-limited") {
+          const pendingItem = stores.pending.list().find((q) => q.fingerprint === value.fingerprint);
+          if (pendingItem) pendingItem.confirmed = value.userConfirmed === true || decision.confirmed;
+          persistStores(stores);
+        }
+        const history = pushHistory(loadHistory(), {
+          at: Date.now(),
+          title: value.title,
+          status: result.status,
+          number: result.number,
+          url: result.url,
+          category: value.category,
+          initiatedBy: value.initiatedBy,
+          occurrenceCount: result.occurrenceCount ?? value.occurrenceCount,
+        });
+        saveHistory(history);
+      }
+      const safe = {
+        ok: result.ok,
         status: result.status,
         number: result.number,
         url: result.url,
-        category: value.category,
-        initiatedBy: value.initiatedBy,
+        error: result.error,
         occurrenceCount: result.occurrenceCount,
-      });
-      saveHistory(history);
-    } else if (
-      result.status === "queued" ||
-      result.status === "paused-safety" ||
-      result.status === "rate-limited" ||
-      result.status === "batched"
-    ) {
-      const history = pushHistory(loadHistory(), {
-        at: Date.now(),
-        title: value.title,
-        status: result.status,
-        number: result.number,
-        url: result.url,
-        category: value.category,
-        initiatedBy: value.initiatedBy,
-        occurrenceCount: result.occurrenceCount ?? value.occurrenceCount,
-      });
-      saveHistory(history);
-    }
-    const safe = {
-      ok: result.ok,
-      status: result.status,
-      number: result.number,
-      url: result.url,
-      error: result.error,
-      occurrenceCount: result.occurrenceCount,
-      resumeAt: result.resumeAt,
-    };
-    if (!assertNoTokenLeak(safe, token)) {
-      return { ok: false, status: "error", error: "Internal error." };
-    }
-    return safe;
+        resumeAt: result.resumeAt,
+      };
+      if (!assertNoTokenLeak(safe, token)) {
+        return { ok: false, status: "error", error: "Internal error." };
+      }
+      return safe;
+    });
   });
 
   ipcMain.handle("assistant:github-history", (event) => {
@@ -908,26 +1050,31 @@ function registerAssistantIpc() {
     }
   });
 
-  ipcMain.handle("assistant:github-set-mode", (event, mode) => {
+  ipcMain.handle("assistant:github-set-mode", async (event, mode) => {
     if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
     if (mode !== "off" && mode !== "ask" && mode !== "auto") {
       return { ok: false, error: 'mode must be "off", "ask", or "auto".' };
     }
-    const settings = loadGithubSettings();
-    saveGithubSettings({ ...settings, mode });
-    return { ok: true, mode };
+    return githubMutex(async () => {
+      const settings = loadGithubSettings();
+      saveGithubSettings({ ...settings, mode });
+      // Off mode: batch timers must not file — flush handler re-reads mode each run.
+      return { ok: true, mode };
+    });
   });
 
-  ipcMain.handle("assistant:github-set-limit", (event, limit) => {
+  ipcMain.handle("assistant:github-set-limit", async (event, limit) => {
     if (!isOwnSender(event)) return { ok: false, error: "Unauthorized sender." };
     const checked = validateNewIssueLimit(limit);
     if (!checked.ok) return { ok: false, error: checked.error };
-    const settings = loadGithubSettings();
-    saveGithubSettings({ ...settings, newIssueLimit: checked.limit });
-    const rate = loadRateLimiter();
-    rate.setNewIssueLimit(checked.limit);
-    saveRateLimiter(rate);
-    return { ok: true, limit: checked.limit };
+    return githubMutex(async () => {
+      const settings = loadGithubSettings();
+      saveGithubSettings({ ...settings, newIssueLimit: checked.limit });
+      const rate = loadRateLimiter();
+      rate.setNewIssueLimit(checked.limit);
+      saveRateLimiter(rate);
+      return { ok: true, limit: checked.limit };
+    });
   });
 
   // Keep ASSISTANT_ISSUE_PREFIX referenced so the new-issue URL path stays documented.

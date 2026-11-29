@@ -10,7 +10,7 @@ function readArg(name) {
 
 contextBridge.exposeInMainWorld("msvDesktop", {
   xhp: true,
-  version: readArg("msv-desktop-version") || "1.2.1",
+  version: readArg("msv-desktop-version") || "1.2.2",
   platform: process.platform,
   xhpBridgeStatus() {
     return ipcRenderer.invoke(CHANNEL);
