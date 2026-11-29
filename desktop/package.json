@@ -3,7 +3,7 @@
   "productName": "MSV Bench",
   "description": "BMW MSV80/N52 bench app for Windows — cable, logger, flash, bus, coding.",
   "author": "MSV Bench",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "main": "electron-main.mjs",
   "type": "module",

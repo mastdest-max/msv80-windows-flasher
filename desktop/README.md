@@ -2,11 +2,11 @@
 
 This is the Windows program. It is the same bench as the site: cable, logger, bus, tests, coding, repository, and inspect. It is not a picture of Windows inside the browser.
 
-Unzip `MSV-Bench-1.3.0-win-x64.zip` and open `MSV Bench.exe`. Windows may say the publisher is unknown because the program is not signed. Choose Run anyway.
+Unzip `MSV-Bench-1.3.1-win-x64.zip` and open `MSV Bench.exe`. Windows may say the publisher is unknown because the program is not signed. Choose Run anyway.
 
-## Local assistant (1.3.0)
+## Local assistant (1.3.1)
 
-The Assistant tab has a **Local | Grok** switch. Local is the default when no xAI key is saved. It works with no internet, no API key, and no credits.
+The Assistant tab has a **Local | Grok** switch. Local is the default when no xAI key is saved. With a saved xAI key and no saved choice the default is Grok — Local is one click away. Local works with no internet, no API key, and no credits.
 
 ### Commands (Local)
 
@@ -33,7 +33,7 @@ disconnect
 suggest …
 ```
 
-Connect / list ports never open a COM port from the assistant — they guide you to the Cable tab (Web Serial needs your click). Live data is read from the Logger diagnostics snapshot. Show codes uses last fault codes, or one allowlisted KWP fault-memory read on the existing Cable session.
+Connect / list ports never open a COM port from the assistant — they guide you to the Cable tab (Web Serial needs your click). Live data is read from the Logger diagnostics snapshot. Show codes uses last fault codes, or allowlisted KWP fault-memory read(s) on the existing Cable session (may send `18 02 FF FF` and then `18 02 FF 00` after NRC `0x11`/`0x12`).
 
 ### Learning / undo
 
@@ -56,6 +56,13 @@ Desktop only. Host is hard-coded to `http://127.0.0.1:11434`. Rephrases an alrea
 - No separate ELM327 path — K+DCAN stays primary, xHP secondary; CableLink keeps its own ELM-style fallback.
 - No MSD80 flash/coding/security paths.
 - No clear codes, seed-key calculation, RSA delete, signature/checksum bypass, immobilizer/EWS, actuator tests, or adaptation resets from the assistant.
+
+## What changed in 1.3.1
+
+- Stronger assistant request refusals (seed-key / SA2 / bare flash-erase imperatives) with confusable normalization; output filters catch more computed-key forms.
+- Job status no longer sticks after flash/read/coding (active flag); show-codes and autofile wait only on a live job.
+- Persist/IPC failures cannot spawn autofile drafts; Ollama status skips the loopback probe while disabled.
+- Split-VIN and UNC username redaction fixes; fingerprint hex tokens no longer collapse ordinary words like bad/dead/cafe.
 
 ## What changed in 1.2.2
 
@@ -110,7 +117,7 @@ npm install
 npm run desktop:dist
 ```
 
-The zip lands in `desktop/release/` as `MSV-Bench-1.3.0-win-x64.zip`.
+The zip lands in `desktop/release/` as `MSV-Bench-1.3.1-win-x64.zip`.
 
 Plug the K+DCAN lead in, choose Cable, and press Connect. Windows asks which cable to use. For the xHP adapter, join its Wi-Fi and press Connect xHP Wi-Fi. The app opens the adapter port itself. You do not run the Python bridge.
 
