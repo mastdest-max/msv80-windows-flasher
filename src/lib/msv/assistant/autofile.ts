@@ -83,8 +83,17 @@ export function emptyAutofileState(): AutofileState {
   };
 }
 
-export function isJobRunning(job: { kind?: string | null } | null | undefined): boolean {
-  const kind = job?.kind;
+/**
+ * True only for a live in-progress job. Prefer explicit `active` when present;
+ * a stale kind left after done/error must not block codes/autofile forever.
+ */
+export function isJobRunning(
+  job: { kind?: string | null; active?: boolean } | null | undefined,
+): boolean {
+  if (!job) return false;
+  if (typeof job.active === "boolean") return job.active === true;
+  // Legacy snapshots without active: treat known kinds as running.
+  const kind = job.kind;
   return kind === "flash" || kind === "read" || kind === "coding";
 }
 

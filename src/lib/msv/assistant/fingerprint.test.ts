@@ -17,6 +17,17 @@ describe("fingerprint helpers", () => {
     assert.equal(a, b);
   });
 
+  it("does not collapse ordinary words bad/add/dead/cafe/face as hex tokens", () => {
+    const kept = normalizeErrorSignature("bad add dead cafe face frame");
+    assert.match(kept, /\bbad\b/);
+    assert.match(kept, /\badd\b/);
+    assert.match(kept, /\bdead\b/);
+    assert.match(kept, /\bcafe\b/);
+    assert.match(kept, /\bface\b/);
+    // Digit-containing hex tokens still collapse
+    assert.equal(normalizeErrorSignature("byte 5A"), normalizeErrorSignature("byte 7C"));
+  });
+
   it("same exception with different hex bytes/addresses → same fingerprint", () => {
     const a = signatureFromError("Unexpected byte 5A at 0x40F1C2");
     const b = signatureFromError("Unexpected byte 7C at 0x40F1FF");

@@ -22,12 +22,15 @@ export function normalizeErrorSignature(signature: string): string {
     preserved.push(m.toLowerCase());
     return `__p${preserved.length - 1}__`;
   };
-  const text = String(signature || "")
+  // Park discriminators first so sid:/nrc: bytes are not eaten by hex collapsing.
+  let text = String(signature || "").replace(
+    /\b(nrc:7f[0-9a-fA-F]{4}|sid:[0-9a-fA-F]{2}|channel:[a-zA-Z0-9_\-]+|ex:[a-zA-Z0-9_.]+|timeout:[a-zA-Z0-9\-]+)\b/gi,
+    (m) => park(m),
+  );
+  // All-caps byte pairs that contain a letter (AA/FF/5A) — not pure digit pairs like 03/12.
+  text = text.replace(/\b(?=[0-9A-F]*[A-F])[0-9A-F]{2}\b/g, "<hex>");
+  text = text
     .toLowerCase()
-    .replace(
-      /\b(nrc:7f[0-9a-f]{4}|sid:[0-9a-f]{2}|channel:[a-z0-9_\-]+|ex:[a-z0-9_.]+|timeout:[a-z0-9\-]+)\b/g,
-      park,
-    )
     .replace(/\b0x[0-9a-f]+\b/g, "<hex>")
     .replace(/\b[0-9a-f]{2}(?:[\s:,-][0-9a-f]{2}){2,}\b/g, "<bytes>")
     .replace(/"[^"]{1,200}"/g, "<q>")
@@ -44,8 +47,9 @@ export function normalizeErrorSignature(signature: string): string {
     .replace(/\b\d+:\d{1,5}\b/g, "<loc>")
     .replace(/\bcom\d+\b/gi, "comN")
     .replace(/\b(?:frame|seq|counter|cnt|idx|index|n)\s*[:=#]?\s*\d+\b/gi, "<counter>")
-    // Standalone 1–8 char hex tokens (e.g. "byte 5A" / "byte 7C")
-    .replace(/\b[0-9a-f]{1,8}\b/g, "<hex>")
+    // Standalone 1–8 char hex tokens that contain at least one digit (e.g. "5a" / "7c")
+    // — skips letter-only words like bad/add/dead/cafe/face.
+    .replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{1,8}\b/g, "<hex>")
     .replace(/\b\d+\b/g, "<n>")
     .replace(/\s+/g, " ")
     .trim();

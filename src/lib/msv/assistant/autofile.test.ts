@@ -87,8 +87,13 @@ describe("autofile triggers", () => {
   });
 
   it("defers drafts while a flash/read/coding job is running", () => {
+    assert.equal(isJobRunning({ kind: "flash", active: true }), true);
+    assert.equal(isJobRunning({ kind: "coding", active: true }), true);
+    assert.equal(isJobRunning({ kind: "read", active: false }), false);
+    assert.equal(isJobRunning({ kind: "flash", active: false }), false);
+    assert.equal(isJobRunning({ kind: null, active: false }), false);
+    // Legacy: kind without active still counts as running
     assert.equal(isJobRunning({ kind: "flash" }), true);
-    assert.equal(isJobRunning({ kind: "coding" }), true);
     assert.equal(isJobRunning({ kind: null }), false);
 
     let state = emptyAutofileState();
