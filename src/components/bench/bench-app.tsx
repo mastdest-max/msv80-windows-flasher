@@ -184,7 +184,7 @@ export function BenchApp() {
         ) : tab === "log" ? (
           <LoggerPanel />
         ) : tab === "assistant" ? (
-          <AssistantPanel />
+          <AssistantPanel onOpenTab={setTab} />
         ) : tab === "cable" ? (
           <div className="flex flex-col gap-4">
             <ReadChoices

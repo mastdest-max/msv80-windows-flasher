@@ -6,7 +6,7 @@ import { CableLink, baudOrder, portName, serialAccess, serialApi, type LineState
 import { useSession } from "@/lib/msv/session";
 import { E89Panel } from "@/components/bench/e89-panel";
 import { desktopXhp, xhpWifiPort } from "@/lib/msv/wifi-port";
-import { publishConnection, publishDmeIdent, publishError, publishLogLine } from "@/lib/msv/diagnostics";
+import { clearDemoOverlay, publishConnection, publishDmeIdent, publishError, publishLogLine } from "@/lib/msv/diagnostics";
 
 type LogLine = { id: number; text: string };
 
@@ -181,6 +181,7 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
       }
       setBaud(rate);
       setLink(next);
+      clearDemoOverlay();
       useSession.getState().attach(next, can500, portName(port));
       try {
         publishConnection({ linkPresent: true, lead: portName(port), can500, transport: "kdcan" });
@@ -294,6 +295,7 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
         if (elm) kind = "elm";
       }
       setLink(next);
+      clearDemoOverlay();
       useSession.getState().attach(next, can500, "xHP Wi-Fi");
       try {
         publishConnection({ linkPresent: true, lead: "xHP Wi-Fi", can500, transport: "xhp" });

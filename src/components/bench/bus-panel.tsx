@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MODULES, faultDetail, moduleAwake, readFaultMemory, type ModuleReport } from "@/lib/msv/modules";
+import { publishFaultCodes } from "@/lib/msv/diagnostics";
 import { useSession } from "@/lib/msv/session";
 
 export function BusPanel() {
@@ -31,6 +32,10 @@ export function BusPanel() {
         });
       }
       setRows(next);
+      const dme = next.find((row) => row.spec.id === "dme");
+      if (dme?.faults?.length) {
+        publishFaultCodes(dme.faults.map((code) => ({ code, source: "bus", t: Date.now() })));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "The bus scan stopped.");
     } finally {

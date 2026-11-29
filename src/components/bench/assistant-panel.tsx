@@ -67,14 +67,48 @@ import {
   openReportUrl,
   saveModelName,
   setKey,
+  loadChatMode,
+  saveChatMode,
+  getOllamaStatus,
+  setOllamaSettings,
+  ollamaRephrase,
+  saveSuggestionNote,
+  openSuggestionsFolder,
   DEFAULT_MODEL,
   type FileIssueResult,
   type GithubFileMode,
   type IssueHistoryEntry,
   type NewIssueLimit,
 } from "@/lib/msv/assistant/xai";
+import { parseAssistantCommand } from "@/lib/msv/assistant/local/parse";
+import { executeLocalCommand } from "@/lib/msv/assistant/local/actions";
+import { defaultAssistantMode, routeAssistantInput } from "@/lib/msv/assistant/local/router";
+import { useSession } from "@/lib/msv/session";
 
-type ChatTurn = { role: "user" | "assistant"; content: string };
+type ChatTurn = { role: "user" | "assistant"; content: string; tag?: string };
+
+type BenchTab =
+  | "inspect"
+  | "cable"
+  | "log"
+  | "read"
+  | "bus"
+  | "coding"
+  | "tests"
+  | "repo"
+  | "flash"
+  | "assistant";
+
+const LOCAL_CHIPS = [
+  "read live data",
+  "show codes",
+  "explain this RPM",
+  "what has this car learned",
+  "undo",
+  "demo N52 MSV80",
+  "demo N54 MSD80",
+  "suggest leading with manifold pressure on the N54",
+];
 
 type IssueDraft = {
   title: string;
@@ -108,13 +142,17 @@ function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
 
-export function AssistantPanel() {
+export function AssistantPanel({ onOpenTab }: { onOpenTab?: (tab: BenchTab) => void } = {}) {
   const diag = useDiagnostics();
   const [knowledge, setKnowledge] = useState<KnowledgeStore>(() => emptyKnowledge());
   const [messages, setMessages] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [chatMode, setChatMode] = useState<"local" | "grok">("local");
+  const [ollamaEnabled, setOllamaEnabled] = useState(false);
+  const [ollamaModel, setOllamaModel] = useState("llama3.2");
+  const [ollamaAvailable, setOllamaAvailable] = useState(false);
   const [learnBaseline, setLearnBaseline] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   const [section, setSection] = useState<"chat" | "knowledge" | "settings" | "report" | "history">("chat");
@@ -155,9 +193,11 @@ export function AssistantPanel() {
   const prevLink = useRef(false);
   const connectFailSeen = useRef(0);
 
+  const sessionLink = useSession((s) => s.link);
+  const sessionCan500 = useSession((s) => s.can500);
   const snapshot = useMemo(
     () => diag.snapshot(),
-    [diag.lines, diag.channels, diag.connection, diag.dmeIdent, diag.job, diag.lastErrors],
+    [diag.lines, diag.channels, diag.connection, diag.dmeIdent, diag.job, diag.lastErrors, diag.faultCodes, diag.demo],
   );
   const carKey = carKeyFor(snapshot.dmeIdent);
   const channelMap = useMemo(() => {
@@ -233,10 +273,17 @@ export function AssistantPanel() {
   useEffect(() => {
     void loadKnowledge().then(setKnowledge);
     setModel(loadModelName());
-    void keyStatus().then((status) => {
+    void keyStatus().then(async (status) => {
       setHasKey(status.hasKey);
       setEncryptionAvailable(status.encryptionAvailable);
       setDesktop(status.desktop);
+      const saved = await loadChatMode();
+      setChatMode(defaultAssistantMode(status.hasKey, saved));
+    });
+    void getOllamaStatus().then((s) => {
+      setOllamaEnabled(s.enabled);
+      setOllamaModel(s.model);
+      setOllamaAvailable(s.available);
     });
     void refreshGithub();
     void githubGetMode().then(setGhMode);
@@ -244,6 +291,7 @@ export function AssistantPanel() {
 
   useEffect(() => {
     if (!learnBaseline) return;
+    if (snapshot.demo.active) return; // never learn from demo
     const now = Date.now();
     if (now - learnedAt.current < 2000) return;
     const live = snapshot.channels.filter((c) => c.value != null);
@@ -257,10 +305,11 @@ export function AssistantPanel() {
       setKnowledge(next);
       void saveKnowledge(next);
     }
-  }, [learnBaseline, snapshot.channels, carKey, operatingState, knowledge]);
+  }, [learnBaseline, snapshot.channels, carKey, operatingState, knowledge, snapshot.demo.active]);
 
   // Autofile local triggers
   useEffect(() => {
+    if (snapshot.demo.active) return; // demo must not trigger autofile as real data
     const jobRunning = isJobRunning(snapshot.job);
     const mode = ghMode;
     if (mode === "off") return;
@@ -584,6 +633,34 @@ export function AssistantPanel() {
     await saveKnowledge(next);
   }
 
+  async function askLocal(trimmed: string) {
+    const cmd = parseAssistantCommand(trimmed);
+    const result = await executeLocalCommand(cmd, {
+      knowledge,
+      setKnowledge: async (next) => {
+        setKnowledge(next);
+        await saveKnowledge(next);
+      },
+      link: sessionLink,
+      can500: sessionCan500,
+      onOpenTab,
+      isDesktop: desktop,
+      saveSuggestion: async (text) => {
+        if (desktop) return saveSuggestionNote(text);
+        return { ok: false, error: "web" };
+      },
+      rephrase:
+        desktop && ollamaEnabled
+          ? async (facts) => {
+              const raw = await ollamaRephrase(facts);
+              return raw ? sanitizeModelReply(raw) : null;
+            }
+          : undefined,
+    });
+    setKnowledge(result.knowledge);
+    setMessages((m) => [...m, { role: "assistant", content: result.reply, tag: result.tag }]);
+  }
+
   async function ask(text: string) {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
@@ -591,6 +668,39 @@ export function AssistantPanel() {
     setInput("");
     const historyChat = messages;
     setMessages((m) => [...m, { role: "user", content: trimmed }]);
+
+    const route = routeAssistantInput({ mode: chatMode, hasKey, text: trimmed });
+    if (route === "local" || route === "local-fallback") {
+      if (route === "local-fallback") {
+        setMessages((m) => [
+          ...m,
+          {
+            role: "assistant",
+            content:
+              "Grok mode needs an xAI API key. Switched this reply to Local (on-device). Save a key in Settings, or stay on Local.",
+            tag: "Local (on-device)",
+          },
+        ]);
+      }
+      setBusy(true);
+      try {
+        await askLocal(trimmed);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Local assistant failed.");
+        setMessages((m) => [
+          ...m,
+          {
+            role: "assistant",
+            content: `Local assistant error: ${err instanceof Error ? err.message : String(err)}`,
+            tag: "Local (on-device)",
+          },
+        ]);
+      } finally {
+        setBusy(false);
+        abortRef.current = null;
+      }
+      return;
+    }
 
     const limit = checkUserRequest(trimmed);
     if (limit.refused && limit.message) {
@@ -627,7 +737,7 @@ export function AssistantPanel() {
             content: reply || (result.toolCalls?.length ? "(Drafted a developer report.)" : ""),
           },
         ]);
-        if (ghMode !== "off" && result.toolCalls?.length) {
+        if (ghMode !== "off" && !snap.demo.active && result.toolCalls?.length) {
           for (const call of result.toolCalls) {
             const validated = validateToolCall(call);
             if (!validated.ok) continue;
@@ -845,6 +955,12 @@ export function AssistantPanel() {
         Read-only advisor. It never writes to the DME; flashing/coding stay manual.
       </div>
 
+      {snapshot.demo.active && snapshot.demo.banner ? (
+        <div className="rounded-lg border border-lamp/50 bg-lamp-dim px-4 py-3 text-sm font-medium" role="status">
+          {snapshot.demo.banner}
+        </div>
+      ) : null}
+
       <div className="rounded-lg border border-line bg-surface p-4">
         <div className="flex items-center gap-2">
           <Bot className="size-4 text-lamp" aria-hidden="true" />
@@ -871,10 +987,35 @@ export function AssistantPanel() {
         <div className="grid gap-4 lg:grid-cols-5">
           <div className="flex flex-col gap-3 lg:col-span-3">
             <div className="min-h-72 rounded-lg border border-line bg-surface p-4">
+              <div className="mb-3 inline-flex rounded-md border border-line p-0.5" role="group" aria-label="Assistant mode">
+                {(["local", "grok"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={cx(
+                      "h-9 min-w-20 rounded px-3 text-sm capitalize",
+                      chatMode === mode ? "bg-lamp text-bg" : "bg-transparent text-muted",
+                    )}
+                    onClick={() => {
+                      setChatMode(mode);
+                      void saveChatMode(mode);
+                    }}
+                  >
+                    {mode === "local" ? "Local" : "Grok"}
+                  </button>
+                ))}
+              </div>
+              <p className="mb-3 text-xs text-muted">
+                {chatMode === "local"
+                  ? "Local (on-device): no internet, no xAI key. Command bar for live data, codes, learning, and demo."
+                  : "Grok: optional xAI upgrade. Needs an API key in Settings."}
+              </p>
               <div className="flex max-h-96 flex-col gap-3 overflow-y-auto">
                 {messages.length === 0 ? (
                   <p className="text-sm text-muted">
-                    Ask about connection failures or live data. Context from Cable / Logger is attached automatically.
+                    {chatMode === "local"
+                      ? "Try a chip below, or type a command such as “read live data” or “demo N52 MSV80”."
+                      : "Ask about connection failures or live data. Context from Cable / Logger is attached automatically."}
                   </p>
                 ) : (
                   messages.map((msg, index) => (
@@ -886,7 +1027,7 @@ export function AssistantPanel() {
                       )}
                     >
                       <p className="mb-1 text-xs uppercase tracking-wide text-muted">
-                        {msg.role === "user" ? "You" : "Assistant"}
+                        {msg.role === "user" ? "You" : msg.tag || "Assistant"}
                       </p>
                       {msg.content}
                     </div>
@@ -894,7 +1035,7 @@ export function AssistantPanel() {
                 )}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                {QUICK.map((q) => (
+                {(chatMode === "local" ? LOCAL_CHIPS : QUICK).map((q) => (
                   <button
                     key={q}
                     type="button"
@@ -914,13 +1055,13 @@ export function AssistantPanel() {
                 }}
               >
                 <label className="sr-only" htmlFor="assistant-input">
-                  Message
+                  {chatMode === "local" ? "Command" : "Message"}
                 </label>
                 <input
                   id="assistant-input"
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
-                  placeholder="Ask about the current state…"
+                  placeholder={chatMode === "local" ? "Command: read live data, show codes, undo…" : "Ask about the current state…"}
                   className="h-11 min-w-0 flex-1 rounded-md border border-line bg-bg px-3 text-sm"
                   disabled={busy}
                 />
@@ -929,15 +1070,21 @@ export function AssistantPanel() {
                   disabled={busy || !input.trim()}
                   className="h-11 rounded-md bg-lamp px-4 text-sm font-medium text-bg disabled:opacity-50"
                 >
-                  {busy ? "…" : "Ask"}
+                  {busy ? "…" : chatMode === "local" ? "Run" : "Ask"}
                 </button>
               </form>
               {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
             </div>
 
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={learnBaseline} onChange={(event) => setLearnBaseline(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={learnBaseline}
+                disabled={snapshot.demo.active}
+                onChange={(event) => setLearnBaseline(event.target.checked)}
+              />
               Learn baseline now ({operatingState.replace(/_/g, " ")})
+              {snapshot.demo.active ? " — disabled in demo" : ""}
             </label>
           </div>
 
@@ -975,10 +1122,87 @@ export function AssistantPanel() {
 
       {section === "knowledge" ? (
         <div className="rounded-lg border border-line bg-surface p-4">
-          <h3 className="font-medium">Knowledge · {carKey}</h3>
+          <h3 className="font-medium">Knowledge · {carKey}{car?.name ? ` (“${car.name}”)` : ""}</h3>
           <p className="mt-1 text-sm text-muted">
-            Baselines, known errors, and corrections for this car (plus shared developer fixes).
+            Baselines, labels, expected codes, sessions, and corrections for this car (plus shared developer fixes). Schema v2.
           </p>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div>
+              <h4 className="text-sm font-medium">PID labels</h4>
+              <ul className="mt-2 max-h-32 overflow-y-auto text-sm">
+                {car && Object.keys(car.pidLabels || {}).length ? (
+                  Object.entries(car.pidLabels).map(([pid, label]) => (
+                    <li key={pid} className="flex justify-between gap-2 border-b border-line py-1">
+                      <span>
+                        {pid}: {label}
+                      </span>
+                      <button
+                        type="button"
+                        className="text-danger"
+                        aria-label={`Remove label ${pid}`}
+                        onClick={() => void persist(removeEntry(knowledge, carKey, "pidLabels", pid))}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </li>
+                  ))
+                ) : (
+                  <li className="text-muted">No labels. Say “PID 5C is oil temp on this car” in Local mode.</li>
+                )}
+              </ul>
+            </div>
+            <div>
+              <h4 className="text-sm font-medium">Expected codes</h4>
+              <ul className="mt-2 max-h-32 overflow-y-auto text-sm">
+                {car?.expectedCodes?.length ? (
+                  car.expectedCodes.map((e) => (
+                    <li key={e.code} className="flex justify-between gap-2 border-b border-line py-1">
+                      <span>
+                        {e.code} — {e.reason}
+                      </span>
+                      <button
+                        type="button"
+                        className="text-danger"
+                        onClick={() => void persist(removeEntry(knowledge, carKey, "expectedCodes", e.code))}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </li>
+                  ))
+                ) : (
+                  <li className="text-muted">None marked expected.</li>
+                )}
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <h4 className="text-sm font-medium">Saved sessions</h4>
+            <ul className="mt-2 max-h-32 overflow-y-auto text-sm">
+              {car?.sessions?.length ? (
+                car.sessions.map((s) => (
+                  <li key={s.at} className="flex justify-between gap-2 border-b border-line py-1">
+                    <span>
+                      {s.at} · {s.samples} samples · codes {s.codes.join(", ") || "none"}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-danger"
+                      onClick={() => void persist(removeEntry(knowledge, carKey, "sessions", s.at))}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </li>
+                ))
+              ) : (
+                <li className="text-muted">No sessions. Say “save this as the profile for this car”.</li>
+              )}
+            </ul>
+            {knowledge.undo?.length ? (
+              <p className="mt-2 text-xs text-muted">Undo stack: {knowledge.undo.length} (max 50). Say “undo” in Local mode.</p>
+            ) : null}
+          </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
@@ -1148,6 +1372,48 @@ export function AssistantPanel() {
               ? "API key is encrypted with Windows (safeStorage) in the app userData folder."
               : "Warning: the API key is stored in this browser unencrypted (localStorage)."}
           </p>
+
+          <div className="mt-4 rounded-md border border-line bg-bg p-3 text-sm">
+            <h4 className="font-medium">Optional Ollama rephrase (desktop)</h4>
+            {desktop ? (
+              <>
+                <p className="mt-1 text-muted">
+                  Off by default. Host is fixed at 127.0.0.1:11434. Rephrase only — output is never parsed into commands.
+                  {ollamaAvailable ? " Ollama looks available." : " Ollama not detected."}
+                </p>
+                <label className="mt-2 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={ollamaEnabled}
+                    onChange={(e) => {
+                      const enabled = e.target.checked;
+                      setOllamaEnabled(enabled);
+                      void setOllamaSettings({ enabled, model: ollamaModel });
+                    }}
+                  />
+                  Ask local Ollama to rephrase Local answers
+                </label>
+                <input
+                  className="mt-2 h-10 w-full max-w-xs rounded-md border border-line bg-surface px-2 text-sm"
+                  value={ollamaModel}
+                  onChange={(e) => setOllamaModel(e.target.value)}
+                  onBlur={() => void setOllamaSettings({ enabled: ollamaEnabled, model: ollamaModel })}
+                  placeholder="llama3.2"
+                />
+                <button
+                  type="button"
+                  className="mt-2 h-9 rounded-md border border-line px-3 text-sm"
+                  onClick={() => void openSuggestionsFolder()}
+                >
+                  Open suggestions folder
+                </button>
+              </>
+            ) : (
+              <p className="mt-1 text-muted">
+                Ollama is unavailable in the web build (no loopback IPC). Use the desktop app if you want optional local rephrase.
+              </p>
+            )}
+          </div>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <label className="flex min-w-56 flex-1 flex-col text-xs text-muted">
               xAI API key
@@ -1455,9 +1721,11 @@ function ContextPreview({ snapshot, flags }: { snapshot: DiagnosticsSnapshot; fl
       </p>
       <p className="mt-1">
         DME: {snapshot.dmeIdent?.program ?? "—"} / {snapshot.dmeIdent?.family ?? "—"}
+        {snapshot.demo.active ? " · DEMO" : ""}
       </p>
       <p className="mt-1">
-        Channels: {snapshot.channels.filter((c) => c.value != null).length} · Flags: {flags.length}
+        Channels: {snapshot.channels.filter((c) => c.value != null).length} · Flags: {flags.length} · Codes:{" "}
+        {snapshot.faultCodes.length}
       </p>
       <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-muted">
         {lines.map((l) => `[${l.source}] ${l.text}`).join("\n") || "(no log lines yet)"}
