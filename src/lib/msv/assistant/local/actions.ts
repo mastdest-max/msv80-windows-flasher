@@ -14,6 +14,7 @@ import {
   saveSession,
   setCarName,
   setPidLabel,
+  removePidLabel,
   undoLast,
   type KnowledgeStore,
 } from "../knowledge.ts";
@@ -48,6 +49,13 @@ import { buildDemoOverlay } from "./demo.ts";
 import { compareSessions, explain, learnedSummary, type ExplainView } from "./explain.ts";
 import { helpText, type Command } from "./parse.ts";
 import { lookupPid } from "./catalog.ts";
+import {
+  getLearnControl,
+  learningStatusFromSnapshot,
+  markConnectionSessionSaved,
+  setLearnPaused,
+  setLearnWhileConnected,
+} from "./learn-live.ts";
 
 export type BenchTab =
   | "inspect"
@@ -177,10 +185,33 @@ export async function executeLocalCommand(cmd: Command, deps: LocalActionDeps): 
       if (snap.demo.active) {
         return done("Demo data is not saved into the car profile.");
       }
+      if (carKey === "unknown") {
+        return done("DME identity is not known yet — wait for identification before saving a profile.");
+      }
       const codes = snap.faultCodes.map((f) => f.code);
       knowledge = saveSession(knowledge, carKey, codes);
+      markConnectionSessionSaved();
       await deps.setKnowledge(knowledge);
       return done("Saved this session into the local profile for this car (not demo).");
+    }
+    case "learn-on": {
+      setLearnWhileConnected(true);
+      setLearnPaused(false);
+      return done(learningStatusFromSnapshot(snap, getLearnControl(), knowledge).text);
+    }
+    case "learn-off": {
+      setLearnWhileConnected(false);
+      setLearnPaused(false);
+      return done(learningStatusFromSnapshot(snap, getLearnControl(), knowledge).text);
+    }
+    case "learn-pause": {
+      setLearnPaused(true);
+      return done(learningStatusFromSnapshot(snap, getLearnControl(), knowledge).text);
+    }
+    case "learn-resume": {
+      setLearnWhileConnected(true);
+      setLearnPaused(false);
+      return done(learningStatusFromSnapshot(snap, getLearnControl(), knowledge).text);
     }
     case "compare": {
       const car = knowledge.cars[carKey];
@@ -199,11 +230,33 @@ export async function executeLocalCommand(cmd: Command, deps: LocalActionDeps): 
       if (snap.demo.active) return done("Demo data is not written into learning.");
       const pid = cmd.pid || "";
       const label = cmd.label || "";
-      if (!label) return done("Name a PID, for example “PID 5C is oil temp on this car”.");
+      if (!label) {
+        return done(
+          "Name a parameter, for example “PID 5C is oil temp on this car” or “coolant is engine coolant temp”.",
+        );
+      }
       const key = pid || "PID";
       knowledge = setPidLabel(knowledge, carKey, key, label);
       await deps.setKnowledge(knowledge);
-      return done(`On this car, ${key} is now called “${label}”.`);
+      return done(`On this car, ${formatLabelKey(key)} is now called “${label}”.`);
+    }
+    case "unlabel": {
+      if (snap.demo.active) return done("Demo data is not written into learning.");
+      const key = cmd.pid || "";
+      if (!key) {
+        return done("Name a parameter to forget, for example “forget PID 5C” or “unlearn coolant”.");
+      }
+      const result = removePidLabel(knowledge, carKey, key);
+      if (!result.removed) {
+        return done(`No label for ${formatLabelKey(key)} on this car.`);
+      }
+      knowledge = result.store;
+      await deps.setKnowledge(knowledge);
+      const car = knowledge.cars[carKey];
+      const carName = car?.name?.trim() || car?.label?.trim() || carKey;
+      return done(
+        `Removed label for ${formatLabelKey(key)} ("${result.removed}") on ${carName}. Say undo to restore it.`,
+      );
     }
     case "ignore": {
       if (snap.demo.active) return done("Demo data is not written into learning.");
@@ -267,6 +320,12 @@ export async function executeLocalCommand(cmd: Command, deps: LocalActionDeps): 
     default:
       return done(helpText());
   }
+}
+
+function formatLabelKey(key: string): string {
+  const k = String(key || "").trim();
+  if (/^[0-9A-Fa-f]{2}$/.test(k)) return `PID ${k.toUpperCase()}`;
+  return k;
 }
 
 function liveSummary(snap: DiagnosticsSnapshot): string | null {

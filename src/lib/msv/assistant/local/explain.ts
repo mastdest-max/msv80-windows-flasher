@@ -3,6 +3,7 @@
  * mapped onto MSV Bench logger channel ids and knowledge baselines.
  */
 
+import { lookupPidLabel } from "../knowledge.ts";
 import { EDUCATIONAL, describeBmw, describeSae, engineNote, lookupPid, type PidSpec } from "./catalog.ts";
 
 export type LiveRow = {
@@ -191,7 +192,7 @@ export function learnedSummary(args: {
   for (const [id, st] of Object.entries(args.stats)) {
     if (!st || st.n < 8) continue;
     const spec = lookupPid(id);
-    const label = args.labels[id] || spec?.name || id;
+    const label = lookupPidLabel(args.labels, id)?.label || spec?.name || id;
     b += ` ${label} ${fmt(st.min)}–${fmt(st.max)} over ${st.n} samples.`;
     break;
   }
@@ -227,7 +228,8 @@ function writePid(pid: string, view: ExplainView, hint: string): string {
 }
 
 function labeledName(spec: PidSpec, view: ExplainView): string {
-  const custom = view.labels[spec.pid] || view.labels[spec.channelId];
+  const custom =
+    lookupPidLabel(view.labels, spec.pid)?.label || lookupPidLabel(view.labels, spec.channelId)?.label;
   if (custom) return `${custom} (you named this ${spec.name})`;
   return spec.name;
 }

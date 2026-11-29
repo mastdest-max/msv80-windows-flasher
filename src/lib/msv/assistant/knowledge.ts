@@ -60,6 +60,7 @@ export type SavedSession = {
 export type UndoKind =
   | "name"
   | "label"
+  | "label-remove"
   | "expected-add"
   | "expected-remove"
   | "session-save"
@@ -355,8 +356,38 @@ export function setCarName(store: KnowledgeStore, carKey: string, name: string):
   return next;
 }
 
+/** Two-hex PIDs → uppercase; channel/name keys → lowercased, whitespace collapsed (≤64). */
+export function normalizePidLabelKey(pidOrChannel: string): string {
+  const key = String(pidOrChannel || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .slice(0, 64);
+  if (!key) return "";
+  if (/^[0-9a-fA-F]{2}$/.test(key)) return key.toUpperCase();
+  return key.toLowerCase();
+}
+
+/** Case-insensitive lookup in pidLabels (exact normalized key first). */
+export function lookupPidLabel(
+  labels: Record<string, string> | null | undefined,
+  pidOrChannel: string,
+): { key: string; label: string } | null {
+  if (!labels) return null;
+  const want = normalizePidLabelKey(pidOrChannel);
+  if (!want) return null;
+  const direct = labels[want];
+  if (direct != null && String(direct).length > 0) return { key: want, label: String(direct) };
+  const wantLow = want.toLowerCase();
+  for (const [k, v] of Object.entries(labels)) {
+    if (k.toLowerCase() === wantLow && v != null && String(v).length > 0) {
+      return { key: k, label: String(v) };
+    }
+  }
+  return null;
+}
+
 export function setPidLabel(store: KnowledgeStore, carKey: string, pidOrChannel: string, label: string): KnowledgeStore {
-  const key = String(pidOrChannel || "").trim().slice(0, 64);
+  const key = normalizePidLabelKey(pidOrChannel);
   const cleaned = String(label || "").trim().slice(0, 128);
   if (!key || !cleaned) return store;
   const next = cloneStore(store);
@@ -369,6 +400,30 @@ export function setPidLabel(store: KnowledgeStore, carKey: string, pidOrChannel:
   });
   car.pidLabels = { ...car.pidLabels, [key]: cleaned };
   return next;
+}
+
+/** Remove a parameter label (case-insensitive key match). Undoable via beforeCar snapshot. */
+export function removePidLabel(
+  store: KnowledgeStore,
+  carKey: string,
+  pidOrChannel: string,
+): { store: KnowledgeStore; removed: string | null } {
+  const car = store.cars[carKey];
+  if (!car) return { store, removed: null };
+  const found = lookupPidLabel(car.pidLabels, pidOrChannel);
+  if (!found) return { store, removed: null };
+  const next = cloneStore(store);
+  const nextCar = ensureCar(next, carKey);
+  pushUndo(next, {
+    carKey,
+    kind: "label-remove",
+    summary: `Removed label for ${found.key}`,
+    beforeCar: carSnapshotJson(nextCar),
+  });
+  const labels = { ...nextCar.pidLabels };
+  delete labels[found.key];
+  nextCar.pidLabels = labels;
+  return { store: next, removed: found.label };
 }
 
 export function addExpectedCode(store: KnowledgeStore, carKey: string, code: string, reason = "expected on this car"): KnowledgeStore {
