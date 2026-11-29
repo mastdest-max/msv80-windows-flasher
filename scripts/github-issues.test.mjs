@@ -93,7 +93,7 @@ describe("redactForIssue", () => {
     assert.doesNotMatch(text, /Bearer eyJ/);
     assert.doesNotMatch(text, /Alice/);
     assert.match(text, /C:\\Users\\<user>\\/);
-    assert.match(text, /WBA\*{10}3456/);
+    assert.match(text, /\*{14}456/);
     assert.match(text, /redacted-hex/);
   });
 });
@@ -193,7 +193,7 @@ describe("dedupe + createIssue flows", () => {
     };
 
     const token = "ghp_testtoken_never_leak_1234567890";
-    const client = createGitHubClient({ token, version: "1.2.1", fetchImpl });
+    const client = createGitHubClient({ token, version: "1.2.2", fetchImpl });
     const stores = {
       rate: new RateLimiter({}, { now: () => 1_000_000 }),
       dedupe: createDedupeStore(),
@@ -229,7 +229,7 @@ describe("dedupe + createIssue flows", () => {
         assert.ok(body.labels.includes("app-report"));
         assert.ok(!body.labels.includes("auto-filed"));
         assert.match(body.body, /<!-- msv-fp:/);
-        assert.match(body.body, /Filed by MSV Bench Assistant v1\.2\.1 \(manual\)/);
+        assert.match(body.body, /Filed by MSV Bench Assistant v1\.2\.2 \(manual\)/);
         return jsonResponse({
           number: 100,
           html_url: "https://github.com/mastdest-max/msv80-windows-flasher/issues/100",
@@ -237,7 +237,7 @@ describe("dedupe + createIssue flows", () => {
       }
       return jsonResponse({});
     };
-    const client2 = createGitHubClient({ token, version: "1.2.1", fetchImpl: fetch2 });
+    const client2 = createGitHubClient({ token, version: "1.2.2", fetchImpl: fetch2 });
     const created = await client2.fileIssue(BASE_INPUT, stores2);
     assert.equal(created.status, "created");
     assert.equal(created.number, 100);
@@ -264,7 +264,7 @@ describe("dedupe + createIssue flows", () => {
     };
     const client = createGitHubClient({
       token: "ghp_abcdef_token_for_tests_xx",
-      version: "1.2.1",
+      version: "1.2.2",
       fetchImpl,
     });
     const stores = {
@@ -285,7 +285,7 @@ describe("dedupe + createIssue flows", () => {
 
     async function run(status) {
       const fetchImpl = async () => jsonResponse({ message: "no" }, status, { "retry-after": "2" });
-      const client = createGitHubClient({ token, version: "1.2.1", fetchImpl });
+      const client = createGitHubClient({ token, version: "1.2.2", fetchImpl });
       const stores = {
         rate: new RateLimiter({}, { now: () => 4_000_000 }),
         dedupe: createDedupeStore(),
@@ -308,7 +308,7 @@ describe("dedupe + createIssue flows", () => {
     const fetchNet = async () => {
       throw new Error("offline");
     };
-    const client = createGitHubClient({ token, version: "1.2.1", fetchImpl: fetchNet });
+    const client = createGitHubClient({ token, version: "1.2.2", fetchImpl: fetchNet });
     const stores = {
       rate: new RateLimiter({}, { now: () => 5_000_000 }),
       dedupe: createDedupeStore(),
@@ -350,7 +350,7 @@ describe("token never leaves main-facing results", () => {
         html_url: "https://github.com/mastdest-max/msv80-windows-flasher/issues/1",
       });
     };
-    const client = createGitHubClient({ token, version: "1.2.1", fetchImpl });
+    const client = createGitHubClient({ token, version: "1.2.2", fetchImpl });
     const stores = {
       rate: new RateLimiter({}, { now: () => 6_000_000 }),
       dedupe: createDedupeStore(),

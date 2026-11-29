@@ -239,7 +239,7 @@ describe("safety ceiling + secondary rate limit + serialization", () => {
     for (let i = 0; i < SAFETY_MAX_CALLS + 1; i++) gate.noteCall(now);
     const client = createGitHubClient({
       token: "ghp_paused_token_for_tests_xx",
-      version: "1.2.1",
+      version: "1.2.2",
       now: () => now,
       apiGate: gate,
       fetchImpl: async () => {
