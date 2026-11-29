@@ -42,6 +42,8 @@ export type FileIssueResult = {
   error?: string;
   occurrenceCount?: number;
   resumeAt?: number;
+  /** Tagged so exception autofile can ignore persist/fileIssue failures. */
+  origin?: "persist" | "fileIssue" | string;
 };
 
 export type IssueHistoryEntry = {
@@ -78,10 +80,11 @@ export type AssistantDesktopApi = {
   githubSetLimit: (limit: NewIssueLimit) => Promise<{ ok: boolean; limit?: NewIssueLimit; error?: string }>;
   chatModeGet?: () => Promise<{ mode: "local" | "grok" | null }>;
   chatModeSet?: (mode: "local" | "grok") => Promise<{ ok: boolean; mode?: "local" | "grok"; error?: string }>;
-  ollamaStatus?: () => Promise<{
+  ollamaStatus?: (opts?: { check?: boolean }) => Promise<{
     ok: boolean;
     available?: boolean;
     enabled?: boolean;
+    reachable?: boolean | null;
     model?: string;
     host?: string;
     error?: string;
@@ -417,21 +420,23 @@ export async function saveChatMode(mode: "local" | "grok"): Promise<void> {
   }
 }
 
-export async function getOllamaStatus(): Promise<{
+export async function getOllamaStatus(opts?: { check?: boolean }): Promise<{
   available: boolean;
   enabled: boolean;
+  reachable: boolean | null;
   model: string;
   host?: string;
   webUnavailable?: boolean;
 }> {
   const desk = desktopAssistant();
   if (!desk?.ollamaStatus) {
-    return { available: false, enabled: false, model: "llama3.2", webUnavailable: true };
+    return { available: false, enabled: false, reachable: null, model: "llama3.2", webUnavailable: true };
   }
-  const s = await desk.ollamaStatus();
+  const s = await desk.ollamaStatus(opts);
   return {
     available: Boolean(s.available),
     enabled: Boolean(s.enabled),
+    reachable: s.reachable === undefined ? (s.available ? true : null) : s.reachable ?? null,
     model: s.model || "llama3.2",
     host: s.host,
   };

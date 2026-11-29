@@ -23,6 +23,7 @@ function emptySnap(over: Partial<DiagnosticsSnapshot> = {}): DiagnosticsSnapshot
     dmeIdent: null,
     job: {
       kind: null,
+      active: false,
       phase: null,
       progress: null,
       total: null,

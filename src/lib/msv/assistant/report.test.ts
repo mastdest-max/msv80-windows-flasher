@@ -54,6 +54,22 @@ describe("report", () => {
     assert.match(model, /\*{14}456/);
   });
 
+  it("UNC redacts only the username segment; split VINs across [source]/RX lines", () => {
+    const unc = redactSecrets(String.raw`log \\PC\share\George\file.txt end`);
+    assert.match(unc, /\\\\PC\\share\\<user>\\file\.txt/);
+    assert.doesNotMatch(unc, /George/);
+    // Bare 3rd segment filename (no further path) is not treated as a username
+    const bare = redactSecrets(String.raw`\\host\share\readme.txt`);
+    assert.match(bare, /readme\.txt/);
+
+    const split = redactSecrets("[kdcan] RX WBAPN135\n[xhp] TX 06PT12345");
+    assert.match(split, /\*{14}345/);
+    assert.doesNotMatch(split, /WBAPN/);
+
+    const three = redactSecrets("WBAPN1\nRX 3506P\nTX T12345");
+    assert.match(three, /\*{14}345/);
+  });
+
   it("masks ≥17 printable ASCII hex runs (VIN/serial) but keeps short framed hex", () => {
     // WBA3A5C50EF123456 as spaced hex
     const vin = "WBA3A5C50EF123456";
