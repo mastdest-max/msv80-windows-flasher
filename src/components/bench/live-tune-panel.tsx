@@ -64,17 +64,34 @@ export function LiveTunePanel({ onLock }: { onLock?: (locked: boolean) => void }
   const [error, setError] = useState<string | null>(null);
   const [activeMode, setActiveMode] = useState<number | null>(null);
 
+  const [recording, setRecording] = useState(false);
+
   const liveRef = useRef<LiveState | null>(null);
   const residualRef = useRef<Uint8Array>(new Uint8Array(0));
   const toggleRef = useRef<EdgeToggle | null>(null);
   const writingRef = useRef(false);
   const backupRef = useRef<Map<number, Uint8Array> | null>(null);
+  // Raw capture: every drained chunk as hex, so a real-cable session can be
+  // handed over to pin down the frame framing when the default does not match.
+  const recordingRef = useRef(false);
+  const recordRef = useRef<{ t: number; hex: string }[]>([]);
+  const recordStartRef = useRef(0);
 
   useEffect(() => {
     loadE90Dbc()
       .then((loaded) => setDb(loaded))
       .catch((err) => setDbError(err instanceof Error ? err.message : "The CAN database did not load."));
   }, []);
+
+  // A disconnect from anywhere resets this tab so nothing shows as live.
+  useEffect(() => {
+    if (!link) {
+      setMonitoring(false);
+      setArmed(false);
+      recordingRef.current = false;
+      setRecording(false);
+    }
+  }, [link]);
 
   const triggerMessage = db?.messages.get(triggerMsg) ?? null;
 
@@ -99,6 +116,11 @@ export function LiveTunePanel({ onLock }: { onLock?: (locked: boolean) => void }
     const timer = window.setInterval(() => {
       const fresh = link.drainMonitor();
       if (fresh.length === 0) return;
+      if (recordingRef.current) {
+        // Record raw bytes before parsing — if the framing guess is wrong,
+        // scanFrames finds nothing but these bytes are exactly what's needed.
+        recordRef.current.push({ t: Date.now() - recordStartRef.current, hex: [...fresh].map((b) => b.toString(16).padStart(2, "0")).join("") });
+      }
       const merged = new Uint8Array(residualRef.current.length + fresh.length);
       merged.set(residualRef.current, 0);
       merged.set(fresh, residualRef.current.length);
@@ -169,6 +191,32 @@ export function LiveTunePanel({ onLock }: { onLock?: (locked: boolean) => void }
     link?.endMonitor();
     setMonitoring(false);
     setArmed(false);
+    recordingRef.current = false;
+    setRecording(false);
+  }
+
+  function toggleRecording() {
+    if (recording) {
+      recordingRef.current = false;
+      setRecording(false);
+      return;
+    }
+    recordRef.current = [];
+    recordStartRef.current = Date.now();
+    recordingRef.current = true;
+    setRecording(true);
+  }
+
+  function downloadCapture() {
+    const header = "t_ms,bytes_hex";
+    const rows = recordRef.current.map((entry) => `${entry.t},${entry.hex}`);
+    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `msv-raw-capture-${busBaud500 ? "500k" : "100k"}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   async function scanReadiness() {
@@ -269,12 +317,21 @@ export function LiveTunePanel({ onLock }: { onLock?: (locked: boolean) => void }
               <option value="500">PT-CAN 500k</option>
             </select>
             {monitoring ? (
-              <button type="button" className="h-10 rounded-md border border-line px-3 text-sm" onClick={stopMonitor}>Stop</button>
+              <>
+                <button type="button" className={`h-10 rounded-md border px-3 text-sm ${recording ? "border-danger text-danger" : "border-line"}`} onClick={toggleRecording}>
+                  {recording ? "Stop recording" : "Record raw"}
+                </button>
+                <button type="button" className="h-10 rounded-md border border-line px-3 text-sm" onClick={stopMonitor}>Stop</button>
+              </>
             ) : (
               <button type="button" disabled={!link || !db} className="h-10 rounded-md bg-lamp px-3 text-sm font-medium text-bg disabled:opacity-60" onClick={() => void startMonitor()}>Start listening</button>
             )}
+            {!monitoring && recordRef.current.length > 0 ? (
+              <button type="button" className="h-10 rounded-md border border-line px-3 text-sm" onClick={downloadCapture}>Download capture</button>
+            ) : null}
           </div>
         </div>
+        {recording ? <p className="mt-2 text-xs text-danger">Recording raw bytes. Press the button you want to map a few times, then stop — every byte the lead sends is saved for working out the framing.</p> : null}
         <p className="mt-2 text-sm text-muted">
           Every frame that actually reaches the lead shows here, named where the database knows it. If {hex(470)} never appears on either bus speed, the gateway is not forwarding the steering-wheel message to this lead — tell me and we work out the wiring. Press the button you want to use and watch for the byte that flips.
         </p>

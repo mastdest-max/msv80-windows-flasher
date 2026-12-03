@@ -3,7 +3,7 @@ import { Cable, CircleCheck, TriangleAlert } from "lucide-react";
 import { describeIdentity, summarizeIdent } from "@/lib/msv/identify";
 import { hexBytes, ignitionRequest } from "@/lib/msv/kdcan";
 import { CableLink, baudOrder, portName, serialAccess, serialApi, type LineState, type ProbeKind, type SerialApi, type SerialPortLike } from "@/lib/msv/serial-session";
-import { useSession } from "@/lib/msv/session";
+import { useSession, disconnectLink } from "@/lib/msv/session";
 import { E89Panel } from "@/components/bench/e89-panel";
 import { desktopXhp, xhpWifiPort } from "@/lib/msv/wifi-port";
 
@@ -61,6 +61,16 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
   useEffect(() => {
     if (link) useSession.getState().updateCan(can500);
   }, [can500, link]);
+
+  // If the lead is dropped from anywhere (the global Disconnect in the header),
+  // clear this panel's local copy so its UI matches the real state.
+  const sessionLink = useSession((state) => state.link);
+  useEffect(() => {
+    if (sessionLink === null && link !== null) {
+      setLink(null);
+      setStatus(null);
+    }
+  }, [sessionLink, link]);
 
   function push(text: string) {
     const id = nextId.current++;
@@ -297,10 +307,9 @@ export function CablePanel({ onCapture }: { onCapture: (name: string, bytes: Uin
   async function disconnect() {
     setBusy(true);
     try {
-      await link?.close();
+      await disconnectLink();
     } finally {
       setLink(null);
-      useSession.getState().detach();
       setBusy(false);
     }
   }
