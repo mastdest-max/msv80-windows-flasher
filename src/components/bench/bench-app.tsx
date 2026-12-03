@@ -5,6 +5,7 @@ import { FlashPanel } from "@/components/bench/flash-panel";
 import { BusPanel } from "@/components/bench/bus-panel";
 import { CodingPanel } from "@/components/bench/coding-panel";
 import { FaVoPanel } from "@/components/bench/favo-panel";
+import { ClusterPanel } from "@/components/bench/cluster-panel";
 import { FlashSetPanel } from "@/components/bench/flashset-panel";
 import { RepositoryPanel } from "@/components/bench/repository-panel";
 import { Procedure } from "@/components/bench/procedure";
@@ -28,7 +29,7 @@ import { explainIdent } from "@/lib/msv/identify";
 import { useSession, disconnectLink } from "@/lib/msv/session";
 import type { Report } from "@/lib/msv/analyze";
 
-type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "favo" | "tests" | "repo" | "flash" | "flashset" | "live";
+type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "favo" | "cluster" | "tests" | "repo" | "flash" | "flashset" | "live";
 type Focus = { address: number; length: number };
 
 const KIND: Record<Report["readClass"], string> = {
@@ -200,6 +201,7 @@ export function BenchApp() {
                 { id: "tests", label: "Tests" },
                 { id: "coding", label: "Coding" },
                 { id: "favo", label: "VO coding" },
+                { id: "cluster", label: "Cluster" },
                 { id: "live", label: "Live tune" },
               ]}
               current={tab}
@@ -241,6 +243,8 @@ export function BenchApp() {
           <CodingPanel onLock={setLocked} />
         ) : tab === "favo" ? (
           <FaVoPanel onLock={setLocked} />
+        ) : tab === "cluster" ? (
+          <ClusterPanel onLock={setLocked} />
         ) : tab === "live" ? (
           <LiveTunePanel onLock={setLocked} />
         ) : tab === "repo" ? (
