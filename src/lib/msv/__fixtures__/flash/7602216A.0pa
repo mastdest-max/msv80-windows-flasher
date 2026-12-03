@@ -1,0 +1,82 @@
+;==========================================
+;Austausch-Datei
+;==========================================
+;
+;;ZL_System:        MSV80
+;;ZL_Projekt:       MSV80
+;;ZL_Referenz:      
+;
+;==========================================
+;Freigabe     BMW AG  Muenchen
+;==========================================
+;
+;;K_Stand:          28.04.2009
+;;K_File-Name:      7602216A.0pa
+;
+;Fahrzeugidentifikation
+;;K_F1:             Serien-SW KW_17/2009
+;;K_F2:             
+;;K_F3:             
+;;K_F4:             
+;
+;Applikation
+;;KA_Bearbeiter:    Evers, Bernd
+;;KA_Abteilung:     
+;;KA_Telefon:       
+;;KA_Freigabedatum:  16.06.2009
+;
+;Konstruktion
+;;KK_Bearbeiter:    Evers, Bernd
+;;KK_Abteilung:     
+;;KK_Telefon:       
+;;KK_Freigabedatum:  16.06.2009
+;
+;Verifikation
+;;KV_Bearbeiter:    
+;;KV_Abteilung:     EA-
+;;KV_Telefon:       089/382-
+;;KV_Freigabedatum: TT.MM.JJ
+;
+;Verwendung
+;;K_V1:             Serien-SW KW_17/2009
+;;K_V2:             Progstand:  9RKMI20S
+;
+;==========================================
+;Freigabe     SiemensVDO  Regensburg
+;==========================================
+;
+;;Z_Stand:          28.04.2009
+;;Z_File-Name:      4V5B2RY0.s19
+;
+;Applikation
+;;ZA_Bearbeiter:    Matthias Kratzsch
+;;ZA_Abteilung:     SV P GS Sys ES BMW
+;;ZA_Telefon:       0941/790-61355
+;;ZA_Freigabedatum: 28.04.2009
+;
+;Software-Entwicklung
+;;ZS_Bearbeiter:    Johann Stollner
+;;ZS_Abteilung:     SV P ED SW CEE RBG6
+;;ZS_Telefon:       0941/790-4152
+;;ZS_Freigabedatum: 28.04.2009
+;
+;EOL-Programmierung
+;;ZE_Bearbeiter:    
+;;ZE_Abteilung:     
+;;ZE_Telefon:       
+;;ZE_Freigabedatum: 
+;
+;Verwendung
+;;Z_V1:             VMECUHN:  7602216
+;;Z_V2:             
+;
+;Logistik
+;;ZL_Freigabenummer: 
+;
+;==========================================
+$REFERENZ 0049RK0MI20S 5
+:020000020000FC
+:02000004800278
+:1000000000000090910000FCD9FF2C7414FF86DFE3
+;
+:00000001FF

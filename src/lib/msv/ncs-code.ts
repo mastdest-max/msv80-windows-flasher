@@ -11,6 +11,7 @@ export function codingTarget(moduleId: string, sgbd: string): number | null {
   if (id === "VTG") return 0x19;
   if (id === "SZL" || sg.startsWith("SZL")) return 0x34;
   if (id.startsWith("EKP")) return 0x17;
+  if (id === "FRM" || sg.startsWith("FRM")) return 0x72;
   if (id.startsWith("IHKA") || sg.startsWith("IHKA")) return 0x78;
   if (id === "EGS" || sg.startsWith("GS19") || sg.startsWith("GS20")) return 0x18;
   if (sg.startsWith("MSV") || sg.startsWith("MSD") || sg.startsWith("DME") || id.endsWith("MOT")) return 0x12;

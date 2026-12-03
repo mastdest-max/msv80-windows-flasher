@@ -62,6 +62,52 @@ export async function readFaultMemory(ask: (payload: Uint8Array) => Promise<Uint
   return last;
 }
 
+/**
+ * Clear-request variants (KWP2000 0x14 clearDiagnosticInformation; positive
+ * response 0x54). This erases a module's stored fault memory — it is for
+ * resetting a warning AFTER the underlying fault has actually been repaired.
+ * It does not fix or mask a live fault: anything still wrong re-logs and the
+ * light comes back on the next cycle.
+ */
+export const CLEAR_REQUESTS = [
+  Uint8Array.of(0x14, 0xff, 0xff, 0xff),
+  Uint8Array.of(0x14, 0xff, 0x00),
+];
+
+export async function clearFaultMemory(
+  ask: (payload: Uint8Array) => Promise<Uint8Array>
+): Promise<{ cleared: boolean; nrc: number | null }> {
+  let nrc: number | null = null;
+  for (const payload of CLEAR_REQUESTS) {
+    const raw = await ask(payload);
+    let pending = false;
+    for (const body of kwpBodies(raw)) {
+      if (body.kind === "nrc" && body.nrc === 0x78) {
+        pending = true;
+        continue;
+      }
+      if (body.kind === "ok" && body.service === 0x54) return { cleared: true, nrc: null };
+      if (body.kind === "nrc") {
+        nrc = body.nrc;
+        break;
+      }
+    }
+    if (pending) continue;
+    // 0x11/0x12 = this module wants a different clear command; try the next
+    // variant. Any other hard refusal means stop.
+    if (nrc !== null && nrc !== 0x11 && nrc !== 0x12) break;
+  }
+  return { cleared: false, nrc };
+}
+
+export function clearDetail(result: { cleared: boolean; nrc: number | null }): string {
+  if (result.cleared) return "Fault memory cleared. If the light returns, the fault is still live.";
+  if (result.nrc === 0x22) return "Refused — needs the ignition on (engine off).";
+  if (result.nrc === 0x33) return "Refused — the module is locked (security access).";
+  if (result.nrc != null) return `Refused (${result.nrc.toString(16).toUpperCase()}).`;
+  return "No positive response — nothing was cleared.";
+}
+
 export function faultDetail(parsed: { refused: boolean; nrc: number | null; codes: string[] }): string {
   if (!parsed.refused) return parsed.codes.length > 0 ? "Awake." : "Awake. No stored faults.";
   if (parsed.nrc === 0x22) return "Awake. Fault memory needs the ignition on.";
