@@ -8,6 +8,7 @@ import { RepositoryPanel } from "@/components/bench/repository-panel";
 import { Procedure } from "@/components/bench/procedure";
 import { CablePanel } from "@/components/bench/cable-panel";
 import { LoggerPanel } from "@/components/bench/logger-panel";
+import { LiveTunePanel } from "@/components/bench/live-tune-panel";
 import { ReadChoices } from "@/components/bench/read-choices";
 import { formatAddress, formatBytes, findQuery, downloadBytes } from "@/lib/msv/format";
 import {
@@ -24,7 +25,7 @@ import { compareXdf } from "@/lib/msv/xdf";
 import { explainIdent } from "@/lib/msv/identify";
 import type { Report } from "@/lib/msv/analyze";
 
-type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "tests" | "repo" | "flash";
+type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "tests" | "repo" | "flash" | "live";
 type Focus = { address: number; length: number };
 
 const KIND: Record<Report["readClass"], string> = {
@@ -141,6 +142,7 @@ export function BenchApp() {
                 { id: "bus", label: "Bus" },
                 { id: "tests", label: "Tests" },
                 { id: "coding", label: "Coding" },
+                { id: "live", label: "Live tune" },
               ]}
               current={tab}
               locked={locked}
@@ -175,6 +177,8 @@ export function BenchApp() {
           <TestsPanel />
         ) : tab === "coding" ? (
           <CodingPanel onLock={setLocked} />
+        ) : tab === "live" ? (
+          <LiveTunePanel onLock={setLocked} />
         ) : tab === "repo" ? (
           <RepositoryPanel />
         ) : tab === "log" ? (

@@ -22,6 +22,7 @@ import {
   voltageRequest,
   type AdapterStatus,
 } from "./kdcan";
+import { monitorEnableTelegrams } from "./can-monitor";
 
 export type SerialPortLike = {
   open(options: {
@@ -112,6 +113,8 @@ export class CableLink {
   private obdPacked: boolean | null = false;
   private lastObdNrc: number | null = null;
   private gate: Promise<void> = Promise.resolve();
+  private monitoring = false;
+  private monitorChunks: Uint8Array[] = [];
 
   constructor(
     private readonly port: SerialPortLike,
@@ -600,7 +603,48 @@ export class CableLink {
       merged.set(this.rx, 0);
       merged.set(next.value, this.rx.length);
       this.rx = merged.length > 65536 ? merged.subarray(merged.length - 65536) : merged;
+      if (this.monitoring) this.monitorChunks.push(next.value.slice());
     }
+  }
+
+  /**
+   * Put the lead into passive CAN monitor mode and start collecting frames.
+   * Read-only: this sends the monitor-enable telegram(s) and nothing else.
+   * See the HARDWARE SEAM note in can-monitor.ts — if the lead stays silent,
+   * the enable telegram is the thing to adjust.
+   */
+  async beginMonitor(baud500: boolean): Promise<void> {
+    if (!this.writer) throw new Error("Port is not open.");
+    this.monitorChunks = [];
+    this.monitoring = true;
+    for (const telegram of monitorEnableTelegrams(baud500)) {
+      await this.writer.write(telegram);
+      await sleep(20);
+    }
+    this.log("Monitor mode requested. Listening for broadcast frames.");
+  }
+
+  /** Stop collecting and drop any buffered monitor bytes. */
+  endMonitor(): void {
+    this.monitoring = false;
+    this.monitorChunks = [];
+  }
+
+  /** Return the monitor bytes received since the last drain, then clear them. */
+  drainMonitor(): Uint8Array {
+    const total = this.monitorChunks.reduce((sum, chunk) => sum + chunk.length, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of this.monitorChunks) {
+      out.set(chunk, offset);
+      offset += chunk.length;
+    }
+    this.monitorChunks = [];
+    return out;
+  }
+
+  get monitorActive(): boolean {
+    return this.monitoring;
   }
 }
 
