@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Activity } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CHANNELS, FAST_CHANNEL_IDS, latestOf, logToCsv, sampleLog, type Channel, type LogSession, type Sample } from "@/lib/msv/logger";
+import { CHANNELS, FAST_CHANNEL_IDS, emptyChannelIds, latestOf, logToCsv, sampleLog, type Channel, type LogSession, type Sample } from "@/lib/msv/logger";
 import { describeBlock, localPayload, words } from "@/lib/msv/chassis";
 import { ChassisPanel } from "@/components/bench/chassis-panel";
 import { useSession } from "@/lib/msv/session";
@@ -36,7 +36,9 @@ function plausible(id: string, value: number, previous: number | null, dt: numbe
 }
 
 function download(log: LogSession) {
-  const blob = new Blob([logToCsv(log)], { type: "text/csv" });
+  // Drop columns the DME never answered (unsupported PIDs) so the CSV only
+  // carries channels that actually produced data this session.
+  const blob = new Blob([logToCsv(log, { dropEmptyColumns: true })], { type: "text/csv" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -393,6 +395,19 @@ export function LoggerPanel() {
             {lead ? ` · ${lead}` : ""}
             {connected ? " · Lead is open." : " · Nothing is connected. This is the sample."}
           </p>
+          {(() => {
+            if (log.source !== "live" || log.samples.length <= 20) return null;
+            const emptyIds = emptyChannelIds(log.samples);
+            if (emptyIds.length === 0) return null;
+            const names = emptyIds.map((id) => CHANNELS.find((channel) => channel.id === id)?.name ?? id);
+            const shown = names.slice(0, 14).join(", ");
+            const more = names.length > 14 ? `, +${names.length - 14} more` : "";
+            return (
+              <p className="mt-2 text-xs text-muted">
+                Left out of the CSV — no data this session (either not supported by this DME, or that module/block was not selected): {shown}{more}.
+              </p>
+            );
+          })()}
         </div>
         {watch.length > 0 ? (
           <ul className="rounded-lg border border-line bg-surface p-4 text-sm">
