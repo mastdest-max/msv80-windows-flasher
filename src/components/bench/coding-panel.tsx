@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { downloadBytes } from "@/lib/msv/format";
-import { SAMPLE_TRACE, type CodingRow } from "@/lib/msv/modules";
+import { SAMPLE_TRACE, moduleAwake, type CodingRow } from "@/lib/msv/modules";
 import { NCS_CHASSIS, modulesBySection, ncsChassis, type NcsModule } from "@/lib/msv/ncs-chassis";
 import { backupNettodata, codingBytesFromRead, codingTarget, exportNettodata, identBytes, nrcText, parseNettodataBlock, responseNrc, responseOk, traceRows } from "@/lib/msv/ncs-code";
 import { previewPathPrefix } from "@/lib/preview-path-prefix";
@@ -38,6 +38,9 @@ export function CodingPanel({ onLock }: { onLock?: (locked: boolean) => void }) 
   const [busy, setBusy] = useState(false);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [words, setWords] = useState<Record<string, string>>({});
+  const [detected, setDetected] = useState<Set<string>>(new Set());
+  const [detecting, setDetecting] = useState(false);
+  const autoDetectedFor = useRef<string | null>(null);
   const chassis = ncsChassis(chassisId);
   const selected: NcsModule = chassis.modules.find((item) => item.key === moduleKey) ?? chassis.modules[0];
   const moduleNames = useMemo(() => NCS_CHASSIS.flatMap((item) => item.modules.map((mod) => mod.id)), []);
@@ -60,11 +63,58 @@ export function CodingPanel({ onLock }: { onLock?: (locked: boolean) => void }) 
     return () => controller.abort();
   }, []);
 
+  // Auto-detect once per chassis as soon as the lead is connected, so the panel
+  // lands on a module that is actually present without the user picking blind.
+  useEffect(() => {
+    if (connected && autoDetectedFor.current !== chassisId && !detecting && !busy) {
+      autoDetectedFor.current = chassisId;
+      void detectModules();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected, chassisId]);
+
   function pickChassis(next: string) {
     const car = ncsChassis(next);
     setChassisId(car.id);
     setModuleKey(car.modules[0]?.key ?? "");
     setEdits({});
+    setDetected(new Set());
+    autoDetectedFor.current = null;
+  }
+
+  // Probe each diagnostic address this chassis uses and keep the ones that
+  // answer, so the module list reflects what is actually on the car instead of
+  // a manual guess. One probe per unique address.
+  async function detectModules() {
+    const link = useSession.getState().link;
+    if (!link) return;
+    setDetecting(true);
+    setStatus("Asking each module in this chassis to identify itself.");
+    try {
+      const byTarget = new Map<number, string[]>();
+      for (const mod of chassis.modules) {
+        const addr = codingTarget(mod.id, mod.sgbd);
+        if (addr == null) continue;
+        byTarget.set(addr, [...(byTarget.get(addr) ?? []), mod.key]);
+      }
+      const found = new Set<string>();
+      for (const [addr, keys] of byTarget) {
+        let ident = await link.requestModule(addr, Uint8Array.of(0x1a, 0x80), 400);
+        if (!moduleAwake(ident)) ident = await link.requestModule(addr, Uint8Array.of(0x1a, 0x90), 400);
+        if (moduleAwake(ident)) for (const key of keys) found.add(key);
+      }
+      setDetected(found);
+      if (found.size > 0 && !found.has(moduleKey)) {
+        setModuleKey([...found][0]);
+        setEdits({});
+      }
+      const names = chassis.modules.filter((mod) => found.has(mod.key)).map((mod) => mod.id);
+      setStatus(found.size ? `Detected: ${names.join(", ")}.` : "No modules answered on this chassis. Check the lead and that the ignition is on.");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Detection stopped.");
+    } finally {
+      setDetecting(false);
+    }
   }
 
   function valueOf(row: CodingRow) {
@@ -165,13 +215,28 @@ export function CodingPanel({ onLock }: { onLock?: (locked: boolean) => void }) 
                 <optgroup key={group.name} label={group.name}>
                   {group.modules.map((item) => (
                     <option key={item.key} value={item.key}>
-                      {moduleLabel(item)}
+                      {detected.has(item.key) ? "✓ " : ""}{moduleLabel(item)}
                     </option>
                   ))}
                 </optgroup>
               ))}
             </select>
           </label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={!connected || detecting || busy}
+            className="h-10 rounded-md bg-lamp px-3 text-sm font-medium text-bg disabled:opacity-60"
+            onClick={() => void detectModules()}
+          >
+            {detecting ? "Detecting…" : "Detect modules"}
+          </button>
+          {!connected ? (
+            <span className="text-sm text-muted">Connect the lead to detect what is on the car.</span>
+          ) : detected.size > 0 ? (
+            <span className="text-sm text-muted">{`${detected.size} module${detected.size === 1 ? "" : "s"} answered · marked with ✓.`}</span>
+          ) : null}
         </div>
         {selected ? (
           <p className="mt-2 font-mono text-sm text-muted">
