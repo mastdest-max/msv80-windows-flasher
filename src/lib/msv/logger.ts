@@ -373,11 +373,30 @@ export function sampleLog(): LogSession {
   };
 }
 
-export function logToCsv(log: LogSession): string {
-  const header = ["time_s", ...CHANNELS.map((channel) => `${channel.id}_${channel.unit.replace("°", "")}`)];
+/** Channels that produced at least one reading in these samples. */
+export function presentChannels(samples: Sample[], channels: Channel[] = CHANNELS): Channel[] {
+  return channels.filter((channel) => samples.some((sample) => sample.values[channel.id] != null));
+}
+
+/**
+ * Channels that never produced a reading across the whole session. A channel
+ * lands here for one of two reasons, which a single session cannot tell apart:
+ * the DME does not support that PID (an N52 has no MAP, no fuel-rail pressure,
+ * no actual-torque PID), or the channel's module / measurement block was not
+ * selected or not reached this session. Either way it carries no data, so it
+ * is only noise in that session's CSV.
+ */
+export function emptyChannelIds(samples: Sample[], channels: Channel[] = CHANNELS): string[] {
+  if (samples.length === 0) return [];
+  return channels.filter((channel) => samples.every((sample) => sample.values[channel.id] == null)).map((channel) => channel.id);
+}
+
+export function logToCsv(log: LogSession, opts: { dropEmptyColumns?: boolean } = {}): string {
+  const channels = opts.dropEmptyColumns ? presentChannels(log.samples) : CHANNELS;
+  const header = ["time_s", ...channels.map((channel) => `${channel.id}_${channel.unit.replace("°", "")}`)];
   const rows = log.samples.map((sample) => [
     (sample.t / 1000).toFixed(2),
-    ...CHANNELS.map((channel) => {
+    ...channels.map((channel) => {
       const value = sample.values[channel.id];
       return value == null ? "" : value.toFixed(channel.digits);
     }),

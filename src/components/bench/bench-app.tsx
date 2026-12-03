@@ -8,6 +8,7 @@ import { RepositoryPanel } from "@/components/bench/repository-panel";
 import { Procedure } from "@/components/bench/procedure";
 import { CablePanel } from "@/components/bench/cable-panel";
 import { LoggerPanel } from "@/components/bench/logger-panel";
+import { LiveTunePanel } from "@/components/bench/live-tune-panel";
 import { ReadChoices } from "@/components/bench/read-choices";
 import { formatAddress, formatBytes, findQuery, downloadBytes } from "@/lib/msv/format";
 import {
@@ -22,9 +23,10 @@ import { scalarFlashAddress, scalarFromImage } from "@/lib/msv/read-job";
 import { syntheticCalibration, syntheticFullShell } from "@/lib/msv/sample";
 import { compareXdf } from "@/lib/msv/xdf";
 import { explainIdent } from "@/lib/msv/identify";
+import { useSession, disconnectLink } from "@/lib/msv/session";
 import type { Report } from "@/lib/msv/analyze";
 
-type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "tests" | "repo" | "flash";
+type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "tests" | "repo" | "flash" | "live";
 type Focus = { address: number; length: number };
 
 const KIND: Record<Report["readClass"], string> = {
@@ -44,6 +46,59 @@ const ROLE: Record<Report["role"], string> = {
 
 function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
+}
+
+/**
+ * Always-on connection status, shown on every tab. The lead lives in the
+ * global session store, so one connection carries across all the menus; this
+ * bar makes that visible everywhere and gives a single Disconnect. Disconnect
+ * is held back while a write is in progress (locked) so a flash is never cut.
+ */
+function ConnectionBar({ locked, onGoConnect }: { locked: boolean; onGoConnect: () => void }) {
+  const link = useSession((state) => state.link);
+  const lead = useSession((state) => state.lead);
+  const connected = link !== null;
+  const [busy, setBusy] = useState(false);
+
+  async function onDisconnect() {
+    setBusy(true);
+    try {
+      await disconnectLink();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className={cx(
+        "flex items-center justify-between gap-3 rounded-lg border px-4 py-2 text-sm",
+        connected ? "border-signal/40 bg-signal-dim" : "border-line bg-surface",
+      )}
+      role="status"
+      aria-live="polite"
+    >
+      <span className="flex items-center gap-2">
+        <span className={cx("inline-block size-2.5 rounded-full", connected ? "bg-signal" : "bg-fg/40")} aria-hidden="true" />
+        {connected ? <span>Connected to the car{lead ? ` · ${lead}` : ""}</span> : <span className="text-muted">Not connected to the car</span>}
+      </span>
+      {connected ? (
+        <button
+          type="button"
+          disabled={locked || busy}
+          className="h-9 rounded-md border border-line px-3 disabled:opacity-50"
+          onClick={() => void onDisconnect()}
+          title={locked ? "A write is in progress — wait for it to finish." : undefined}
+        >
+          {busy ? "Disconnecting…" : "Disconnect"}
+        </button>
+      ) : (
+        <button type="button" className="h-9 rounded-md border border-line px-3" onClick={onGoConnect}>
+          Connect
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function BenchApp() {
@@ -141,6 +196,7 @@ export function BenchApp() {
                 { id: "bus", label: "Bus" },
                 { id: "tests", label: "Tests" },
                 { id: "coding", label: "Coding" },
+                { id: "live", label: "Live tune" },
               ]}
               current={tab}
               locked={locked}
@@ -159,6 +215,8 @@ export function BenchApp() {
           </div>
         </header>
 
+        <ConnectionBar locked={locked} onGoConnect={() => setTab("cable")} />
+
         {locked ? (
           <p className="rounded-lg border border-lamp/40 bg-lamp-dim px-4 py-3 text-sm">
             Stay on this page until this finishes. Leaving now cuts the lead off.
@@ -175,6 +233,8 @@ export function BenchApp() {
           <TestsPanel />
         ) : tab === "coding" ? (
           <CodingPanel onLock={setLocked} />
+        ) : tab === "live" ? (
+          <LiveTunePanel onLock={setLocked} />
         ) : tab === "repo" ? (
           <RepositoryPanel />
         ) : tab === "log" ? (

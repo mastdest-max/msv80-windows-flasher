@@ -18,3 +18,17 @@ export const useSession = create<SessionStore>((set) => ({
   updateCan: (can500) => set({ can500 }),
   detach: () => set({ link: null, lead: null }),
 }));
+
+/**
+ * Close the lead and clear the session. The single disconnect path, so the
+ * global connection bar and the Cable tab stay in step: whoever calls it, the
+ * store's `link` goes null and every panel that watches it reacts.
+ */
+export async function disconnectLink(): Promise<void> {
+  const { link, detach } = useSession.getState();
+  try {
+    await link?.close();
+  } finally {
+    detach();
+  }
+}
