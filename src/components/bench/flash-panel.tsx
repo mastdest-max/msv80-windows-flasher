@@ -6,12 +6,15 @@ import { CAL_BASE, CAL_SIZE, FULL_SIZE } from "@/lib/msv/read-job";
 import { rsaDeleteUrl, RSA_PROGRAM } from "@/lib/msv/security-access";
 import { useSession } from "@/lib/msv/session";
 import { parseWinkfpControl, type WinkfpControl } from "@/lib/msv/winkfp-job";
+import { parseExchangeHeader, verifyExchangeFile, type ExchangeHeader, type ExchangeVerify } from "@/lib/msv/flash-set";
 
 const FAMILIES = ["MSV80", "MSV80.1", "MSV70"] as const;
 
 type Loaded = {
   name: string;
   image: IntelImage;
+  header?: ExchangeHeader;
+  verify?: ExchangeVerify;
 };
 
 export function FlashPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
@@ -32,7 +35,8 @@ export function FlashPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
 
   const selected = kind === "0pa" ? program : calibration;
   const reference = selected?.image.reference ?? "";
-  const ready = Boolean(link && selected && armed && reference && typed.trim().toUpperCase() === reference.toUpperCase() && !busy);
+  const verifyFailed = Boolean(selected?.verify && !selected.verify.ok);
+  const ready = Boolean(link && selected && armed && reference && typed.trim().toUpperCase() === reference.toUpperCase() && !busy && !verifyFailed);
 
   const summary = useMemo(() => {
     if (!selected) return null;
@@ -74,7 +78,12 @@ export function FlashPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
           continue;
         }
         const image = parseIntelHex(text);
-        const loaded = { name: file.name, image };
+        const loaded: Loaded = {
+          name: file.name,
+          image,
+          header: parseExchangeHeader(text, file.name),
+          verify: verifyExchangeFile(text),
+        };
         if (lower.endsWith(".0da") || lower.endsWith(".0da.txt")) setCalibration(loaded);
         else setProgram(loaded);
       } catch (caught) {
@@ -85,6 +94,10 @@ export function FlashPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
 
   async function write() {
     if (!link || !selected) return;
+    if (selected.verify && !selected.verify.ok) {
+      setError(`${selected.name} failed payload verification (${selected.verify.error ?? "bad Intel-HEX"}). Nothing was written.`);
+      return;
+    }
     setBusy(true);
     setError(null);
     setDone(null);
@@ -181,6 +194,28 @@ export function FlashPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
             {summary.spans} blocks, {formatBytes(summary.bytes)}, {formatAddress(summary.first.address)} through {formatAddress(summary.end)}.
             {summary.skipped ? ` ${formatBytes(summary.skipped)} of blank 0xFF was left out.` : ""}
           </p>
+        ) : null}
+        {selected?.header || selected?.verify ? (
+          <div className="mt-2 border-t border-line pt-2">
+            {selected.header ? (
+              <p className="font-mono text-xs text-muted">
+                {[
+                  selected.header.system && `sys ${selected.header.system}`,
+                  selected.header.progstand && `prog ${selected.header.progstand}`,
+                  selected.header.identification,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "no container header"}
+              </p>
+            ) : null}
+            {selected.verify ? (
+              <p className={`mt-1 ${selected.verify.ok ? "" : "text-danger"}`}>
+                {selected.verify.ok
+                  ? `✓ Payload verified — ${formatBytes(selected.verify.bytes)} of Intel-HEX, every record checksum passed.`
+                  : `✗ Payload failed verification: ${selected.verify.error ?? "bad Intel-HEX"}. The write is blocked.`}
+              </p>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
