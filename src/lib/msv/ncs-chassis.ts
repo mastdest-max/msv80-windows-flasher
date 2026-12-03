@@ -688,6 +688,38 @@ export const NCS_CHASSIS: NcsChassis[] = [
       { key: "LWR", id: "LWR", cabd: "A_LWRR50", sgbd: "C_LWR" },
     ],
   },
+  {
+    // E90/E91/E92/E93 (3 Series, N52 era). Focused on the modules actually in
+    // an N52 car, using the real E9x CABD families (not the E89/Z4 names).
+    // Modules whose diagnostic address codingTarget knows are writable; the
+    // rest are reference-only (visible with their CABD family, no K-line
+    // address, so the Coding tab won't write to them until one is confirmed).
+    id: "E90",
+    name: "E90 / E9x (3 Series)",
+    modules: [
+      { key: "MSV80", id: "MSV80", cabd: "A_PL2N46", sgbd: "MSV80" },
+      { key: "MSV70", id: "MSV70", cabd: "A_PL2N46", sgbd: "MSV70" },
+      { key: "EGS", id: "EGS", cabd: "A_E65", sgbd: "GS19B" },
+      { key: "DSC", id: "DSC", cabd: "A_E65", sgbd: "DSC_89" },
+      { key: "CAS", id: "CAS", cabd: "A_E65CAS", sgbd: "CAS3" },
+      { key: "KOMBI", id: "KOMBI", cabd: "A_E65", sgbd: "KMBI_PL2" },
+      { key: "FRM", id: "FRM", cabd: "A_PL2FRX", sgbd: "FRM3_E89" },
+      { key: "EKPS", id: "EKPS", cabd: "A_E65", sgbd: "EKPM60_2" },
+      { key: "SZL", id: "SZL", cabd: "A_E65", sgbd: "SZL_E9X" },
+      { key: "IHKA", id: "IHKA", cabd: "A_E65", sgbd: "IHXXPL2" },
+      // Reference-only below (no confirmed K-line address yet).
+      { key: "JBBF", id: "JBBF", cabd: "A_E65", sgbd: "JBBFE" },
+      { key: "ACSM", id: "ACSM", cabd: "A_E65", sgbd: "ACSM2" },
+      { key: "EPS", id: "EPS", cabd: "A_E65", sgbd: "EPS_PL2" },
+      { key: "AFS", id: "AFS", cabd: "A_E65", sgbd: "AFS_90" },
+      { key: "FZD", id: "FZD", cabd: "A_E65", sgbd: "FZD" },
+      { key: "PDC", id: "PDC", cabd: "A_E65", sgbd: "PDC_87" },
+      { key: "CID", id: "CID", cabd: "A_E65", sgbd: "CID_90" },
+      { key: "CIC", id: "CIC", cabd: "A_CIC", sgbd: "CIC" },
+      { key: "AHM", id: "AHM", cabd: "A_E65", sgbd: "AHM_E70" },
+      { key: "ASD", id: "ASD", cabd: "A_E65", sgbd: "ASD_89" },
+    ],
+  },
 ];
 export function ncsChassis(id: string): NcsChassis {
   return NCS_CHASSIS.find((item) => item.id === id) ?? NCS_CHASSIS[0];

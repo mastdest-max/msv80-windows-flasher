@@ -30,7 +30,7 @@ function moduleLabel(item: NcsModule) {
 export function CodingPanel({ onLock }: { onLock?: (locked: boolean) => void }) {
   const connected = useSession((state) => state.link !== null);
   const [text, setText] = useState(SAMPLE_TRACE);
-  const [chassisId, setChassisId] = useState("E60");
+  const [chassisId, setChassisId] = useState("E90");
   const [moduleKey, setModuleKey] = useState("KOMBI");
   const [query, setQuery] = useState("");
   const [confirm, setConfirm] = useState("");
