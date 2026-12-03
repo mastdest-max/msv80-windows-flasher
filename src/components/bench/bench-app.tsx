@@ -4,6 +4,8 @@ import { TestsPanel } from "@/components/bench/tests-panel";
 import { FlashPanel } from "@/components/bench/flash-panel";
 import { BusPanel } from "@/components/bench/bus-panel";
 import { CodingPanel } from "@/components/bench/coding-panel";
+import { FaVoPanel } from "@/components/bench/favo-panel";
+import { FlashSetPanel } from "@/components/bench/flashset-panel";
 import { RepositoryPanel } from "@/components/bench/repository-panel";
 import { Procedure } from "@/components/bench/procedure";
 import { CablePanel } from "@/components/bench/cable-panel";
@@ -26,7 +28,7 @@ import { explainIdent } from "@/lib/msv/identify";
 import { useSession, disconnectLink } from "@/lib/msv/session";
 import type { Report } from "@/lib/msv/analyze";
 
-type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "tests" | "repo" | "flash" | "live";
+type Tab = "inspect" | "cable" | "log" | "read" | "bus" | "coding" | "favo" | "tests" | "repo" | "flash" | "flashset" | "live";
 type Focus = { address: number; length: number };
 
 const KIND: Record<Report["readClass"], string> = {
@@ -178,6 +180,7 @@ export function BenchApp() {
               label="Flash"
               tabs={[
                 { id: "flash", label: "Write the DME" },
+                { id: "flashset", label: "Flash set" },
                 { id: "read", label: "How to read" },
               ]}
               current={tab}
@@ -196,6 +199,7 @@ export function BenchApp() {
                 { id: "bus", label: "Bus" },
                 { id: "tests", label: "Tests" },
                 { id: "coding", label: "Coding" },
+                { id: "favo", label: "VO coding" },
                 { id: "live", label: "Live tune" },
               ]}
               current={tab}
@@ -225,6 +229,8 @@ export function BenchApp() {
 
         {tab === "flash" ? (
           <FlashPanel onLock={setLocked} />
+        ) : tab === "flashset" ? (
+          <FlashSetPanel onLock={setLocked} />
         ) : tab === "read" ? (
           <Procedure />
         ) : tab === "bus" ? (
@@ -233,6 +239,8 @@ export function BenchApp() {
           <TestsPanel />
         ) : tab === "coding" ? (
           <CodingPanel onLock={setLocked} />
+        ) : tab === "favo" ? (
+          <FaVoPanel onLock={setLocked} />
         ) : tab === "live" ? (
           <LiveTunePanel onLock={setLocked} />
         ) : tab === "repo" ? (
