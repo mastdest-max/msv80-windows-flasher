@@ -1,7 +1,7 @@
 {
   "name": "msv-bench",
   "productName": "MSV Bench",
-  "version": "1.0.0",
+  "version": "1.0.11",
   "private": true,
   "main": "electron-main.mjs",
   "type": "module",
@@ -12,6 +12,7 @@
   "build": {
     "appId": "com.mastdest.msvbench",
     "productName": "MSV Bench",
+    "artifactName": "MSV-Bench-Windows.${ext}",
     "directories": {
       "output": "release"
     },
