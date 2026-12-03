@@ -1,0 +1,81 @@
+;==============================================================================
+;Austausch-Datei
+;==============================================================================
+;
+;;ZL_System:        MSV80.1
+;;ZL_Projekt:       N52KP/N51
+;;ZL_Referenz:
+;
+;==============================================================================
+;Freigabe     B M W  A G  Muenchen
+;==============================================================================
+;
+;;K_Stand:
+;;K_File-Name:      S8619599.0da
+;
+;Fahrzeugidentifikation
+;;K_F1: 
+;;K_F2:          
+;;K_F3: 
+;;K_F4: 
+;
+;Applikation
+;;KA_Bearbeiter:    Popova, Nina
+;;KA_Abteilung:     
+;;KA_Telefon:       
+;;KA_Freigabedatum:  28.03.2013
+;
+;Konstruktion
+;;KK_Bearbeiter:    Birgmann, Roland
+;;KK_Abteilung:     
+;;KK_Telefon:       
+;;KK_Freigabedatum:  28.03.2013
+;
+;Verifikation
+;;KV_Bearbeiter:    
+;;KV_Abteilung:     EA-
+;;KV_Telefon:       089/382-
+;;KV_Freigabedatum: TT.MM.JJ
+;
+;Verwendung
+;;K_V1: Test-SW
+;;K_V2: Progstand 4DCxxxxx
+;
+;==============================================================================
+;Freigabe     SiemensVDO
+;==============================================================================
+;
+;;Z_Stand:
+;;Z_File-Name:
+;
+;Applikation
+;;ZA_Bearbeiter:    Sirko Schlegel
+;;ZA_Abteilung:     SV P GS ES-Experts OBD
+;;ZA_Telefon:       0941/790-90834
+;;ZA_Freigabedatum: 03.02.05
+;
+;Software-Entwicklung
+;;ZS_Bearbeiter:    Johann Stollner
+;;ZS_Abteilung:     SV P ED GS SW1 ECU3
+;;ZS_Telefon:       0941/790-4152
+;;ZS_Freigabedatum: 03.02.05
+;
+;EOL-Programmierung
+;;ZE_Bearbeiter:    
+;;ZE_Abteilung:     
+;;ZE_Telefon:       
+;;ZE_Freigabedatum: 
+;
+;Verwendung
+;;Z_V1: VMECUHN: 
+;;Z_V2: 
+;
+;Logistik
+;;ZL_Freigabenummer:
+;==============================================================================
+$REFERENZ 0049RK0MM10SMIU3S P
+:020000020000FC
+:02000004800476
+:10000000434139524B4D4D3139524B4D4D313030CA
+;
+:00000001FF
