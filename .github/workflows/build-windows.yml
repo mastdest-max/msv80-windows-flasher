@@ -1,0 +1,56 @@
+name: Build Windows app
+
+# Builds MSV Bench for Windows on GitHub's own Windows runners and publishes
+# a release with the zip attached — no local Node or terminal needed.
+# Run it from the Actions tab: pick "Build Windows app", click "Run workflow".
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag to publish (e.g. v1.0.11)"
+        required: true
+        default: "v1.0.11"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build the Windows app
+        run: npm run desktop:dist
+
+      - name: Locate the built zip
+        id: artifact
+        shell: bash
+        run: echo "zip=$(ls desktop/release/*.zip | head -n1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MSV-Bench-Windows
+          path: desktop/release/*.zip
+
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.version }}
+          ZIP: ${{ steps.artifact.outputs.zip }}
+        run: |
+          NOTES="Automated Windows build of MSV Bench. Unzip and run MSV Bench.exe. Windows may warn about an unknown publisher since the app is unsigned."
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "MSV Bench ${TAG#v}" --notes "$NOTES" "$ZIP" \
+            || gh release upload "$TAG" "$ZIP" --clobber
