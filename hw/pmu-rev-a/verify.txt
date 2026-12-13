@@ -1,0 +1,19 @@
+1. netlist: 386 pads compared, 0 mismatches
+2. copper width for load current (top + bottom layers, mm):
+   OUT1: narrowest 35.4 mm of copper across the output path OK
+   OUT2: narrowest 20.2 mm of copper across the output path OK
+   OUT3: narrowest 19.0 mm of copper across the output path OK
+   OUT4: narrowest 35.8 mm of copper across the output path OK
+   VBAT feed at x=30.0: 43.5 mm of copper across (inner 2 + bottom + top)
+   VBAT feed at x=45.0: 41.1 mm of copper across (inner 2 + bottom + top)
+   VBAT column at y=25.0: 41.2 mm of copper across
+   VBAT column at y=45.0: 37.8 mm of copper across
+   VBAT column at y=60.0: 36.5 mm of copper across
+3. U11: 8 thermal vias in the exposed pad
+3. U12: 8 thermal vias in the exposed pad
+3. U13: 8 thermal vias in the exposed pad
+3. U14: 8 thermal vias in the exposed pad
+   min track 0.25 mm (JLCPCB 4-layer min 0.09)
+   min via 0.60/0.30 mm (JLCPCB min 0.25/0.15; 0.3 drill avoids surcharges)
+   min annular ring 0.15 mm (JLCPCB min 0.13)
+   tracks 769, vias 780

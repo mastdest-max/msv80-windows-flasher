@@ -3,3 +3,14 @@ out/*.png
 out/*.html
 out/*.tsv
 __pycache__/
+# PCB build intermediates
+hw/pmu-rev-a/m50-pmu-rev-a.kicad_pcb
+hw/pmu-rev-a/*.svg
+hw/pmu-rev-a/fr.log
+hw/pmu-rev-a/drc_place.rpt
+hw/pmu-rev-a/drc_widen.rpt
+hw/pmu-rev-a/template.html
+hw/pmu-rev-a/fab/gerbers/
+hw/pmu-rev-a/*-backups/
+*.kicad_prl
+hw/pmu-rev-a/m50-pmu-rev-a.kicad_pro
