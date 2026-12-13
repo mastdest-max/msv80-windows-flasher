@@ -598,7 +598,7 @@
         (effects (font (size 0.8 0.8) (thickness 0.12)))
       (tstamp 604ba8fa-b50d-494b-abab-4581b62dc9d0)
     )
-    (fp_text value "1uF 16V" (at 0 1.68) (layer "F.Fab") hide
+    (fp_text value "1uF 25V" (at 0 1.68) (layer "F.Fab") hide
         (effects (font (size 1 1) (thickness 0.15)))
       (tstamp b963f730-5232-4718-9e0a-c8c397bea275)
     )
@@ -2118,7 +2118,7 @@
         (effects (font (size 0.8 0.8) (thickness 0.12)))
       (tstamp d2ae5351-0b0a-4763-8ce8-2245050b43e1)
     )
-    (fp_text value "100uF 35V" (at 0 5.2) (layer "F.Fab") hide
+    (fp_text value "47uF 50V" (at 0 5.2) (layer "F.Fab") hide
         (effects (font (size 1 1) (thickness 0.15)))
       (tstamp 1b8066f7-a2c1-465e-8b2e-bfb89587f391)
     )
@@ -3468,7 +3468,7 @@
         (effects (font (size 0.8 0.8) (thickness 0.12)))
       (tstamp fe2dad73-3eff-4a31-857d-b9b7c3ba90a8)
     )
-    (fp_text value "22uF 10V" (at 0 1.85 90) (layer "F.Fab") hide
+    (fp_text value "22uF 25V" (at 0 1.85 90) (layer "F.Fab") hide
         (effects (font (size 1 1) (thickness 0.15)))
       (tstamp 5978973d-18eb-4879-937c-722e900e12ab)
     )
@@ -3811,7 +3811,7 @@
         (effects (font (size 0.8 0.8) (thickness 0.12)))
       (tstamp 5ec15d21-a648-481d-9c06-b3c7eac53e12)
     )
-    (fp_text value "22uF 10V" (at 0 1.85 90) (layer "F.Fab") hide
+    (fp_text value "22uF 25V" (at 0 1.85 90) (layer "F.Fab") hide
         (effects (font (size 1 1) (thickness 0.15)))
       (tstamp b9c1f6ff-d2ad-4e99-9a63-753f8dfa0b72)
     )
@@ -4253,7 +4253,7 @@
         (effects (font (size 0.8 0.8) (thickness 0.12)))
       (tstamp 3bdfd8b3-4c36-41e5-b62a-0abb67037548)
     )
-    (fp_text value "10uF 16V" (at 0 1.68 90) (layer "F.Fab") hide
+    (fp_text value "10uF 25V" (at 0 1.68 90) (layer "F.Fab") hide
         (effects (font (size 1 1) (thickness 0.15)))
       (tstamp 4f346c91-f44e-46b9-abc5-e3fc04dda237)
     )

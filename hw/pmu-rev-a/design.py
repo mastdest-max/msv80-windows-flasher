@@ -50,13 +50,24 @@ C1206 = "Capacitor_SMD:C_1206_3216Metric"
 
 
 def res(ref, val, a, b, x, y, rot=0, dnp=False):
-    part(ref, R0805, val, f"{val} 1% 0805 thick film", "", "", x, y, rot, dnp)
+    code = {"0": "0000", "120": "1200", "1k": "1001", "1.2k": "1201", "2.2k": "2201", "4.7k": "4701",
+            "5.1k": "5101", "10k": "1002", "22k": "2202", "100k": "1003"}[val]
+    lcsc = {"4.7k": "C17673", "0": "C17477"}.get(val, "")      # verified JLCPCB Basic parts
+    part(ref, R0805, val, f"0805W8F{code}T5E", "UNI-ROYAL", lcsc, x, y, rot, dnp)
     conn(a, f"{ref}.1")
     conn(b, f"{ref}.2")
 
 
 def cap(ref, val, a, b, x, y, rot=0, fp=C0805, volt="50V"):
-    part(ref, fp, f"{val} {volt}", f"{val} {volt} X7R", "Samsung/Murata", "", x, y, rot)
+    # exact JLCPCB Basic-library part numbers, so the BOM matcher can't guess wrong
+    mpn, mfr, lcsc, rating = {
+        ("100nF", C0805): ("CC0805KRX7R9BB104", "YAGEO", "C49678", "50V"),
+        ("10nF", C0805): ("CL21B103KBANNNC", "Samsung", "", "50V"),
+        ("1uF", C0805): ("CL21B105KAFNNNE", "Samsung", "", "25V"),
+        ("10uF", C0805): ("CL21A106KAYNNNE", "Samsung", "", "25V"),
+        ("22uF", C1206): ("CL31A226KAHNNNE", "Samsung", "", "25V"),
+    }[(val, fp)]
+    part(ref, fp, f"{val} {rating}", mpn, mfr, lcsc, x, y, rot)
     conn(a, f"{ref}.1")
     conn(b, f"{ref}.2")
 
@@ -69,7 +80,7 @@ conn("GND", "J6.1")
 part("D1", "Diode_SMD:D_SMC", "SMCJ24A", "SMCJ24A", "Boarden", "C967198", 21, 22, 270)
 conn("VBAT", "D1.1")     # K
 conn("GND", "D1.2")      # A
-part("C1", "Capacitor_SMD:CP_Elec_8x10", "100uF 35V", "100uF 35V 8x10 electrolytic", "", "", 24, 8, 0)
+part("C1", "Capacitor_SMD:CP_Elec_8x10", "47uF 50V", "47uF 50V 8x10 SMD electrolytic", "", "", 24, 8, 0)
 conn("VBAT", "C1.1")
 conn("GND", "C1.2")
 
@@ -80,7 +91,7 @@ conn("VBAT_F", "F1.2")
 part("D2", "Diode_SMD:D_SMA", "SS34", "SS34", "MDD", "", 21, 36, 90)
 conn("VIN_LOG", "D2.1")  # K
 conn("VBAT_F", "D2.2")   # A
-part("C2", "Capacitor_SMD:CP_Elec_8x10", "47uF 50V", "47uF 50V 8x10 electrolytic", "", "", 29, 36, 0)
+part("C2", "Capacitor_SMD:CP_Elec_8x10", "47uF 50V", "47uF 50V 8x10 SMD electrolytic", "", "", 29, 36, 0)
 conn("VIN_LOG", "C2.1")
 conn("GND", "C2.2")
 cap("C3", "100nF", "VIN_LOG", "GND", 34, 26, 90)

@@ -32,6 +32,8 @@ look at before ordering. Nothing here has been built or powered yet.
 13. **Capacitor in the wrong channel's copper:** channel 3's output capacitor sat inside channel 4's output copper. Moved.
 14. **Design rules not saved with the board:** KiCad 7 keeps design rules in the project file, so the board reloaded with the wrong clearance and showed 294 false errors. Added `m50-pmu-rev-a-routed.kicad_pro`, and a fresh load is now clean.
 15. **Silkscreen overlaps:** fixed, so every connector pin is labelled readably.
+16. **C1 rated too low:** C1 (battery-side capacitor) was 35 V, below the surge diode's ~39 V clamp. Now 47 µF 50 V, the same part as C2.
+17. **Parts list text JLCPCB couldn't read:** descriptions like "2.2k 1% 0805 thick film" made JLCPCB's matcher pick obscure zero-stock parts, and the 0 Ω line matched nothing. Every resistor and capacitor now carries an exact JLCPCB Basic-library part number (UNI-ROYAL 0805W8F series, YAGEO and Samsung capacitors).
 
 ## Open items: check these before ordering
 
@@ -42,7 +44,15 @@ look at before ordering. Nothing here has been built or powered yet.
 5. **AMS1117 with a ceramic output capacitor.** Most AMS1117 versions are stable with the 22 µF ceramic. If 3.3 V is noisy on the bench, swap C7 for a 22 µF tantalum (same 1206 footprint).
 6. **USB-only power.** With only USB connected, USB 5 V back-feeds the LM2596 output through D4. This is normally harmless for bench programming. Don't connect USB and 12 V while the board is in the car with a laptop on a different ground.
 7. **Placement rotations.** JLCPCB's rotation conventions differ from KiCad's for some packages. Check every part in their placement preview: especially SOT-23, SOT-23-6, SOT-223, SOIC-8, TSDSO-14, TO-263, diodes and electrolytic capacitors.
-8. **LCSC numbers.** Passives have no LCSC numbers on purpose; JLCPCB's matcher picks them by value and package. These have no confirmed number: SS34, the electrolytic capacitors, the 33 µH inductor, the ESP32-S3-WROOM-1U-N8, NUP2105L, the fuses and the blue LED. Pick them in JLCPCB's parts search when ordering. If a part is out of stock, any part with the same footprint and rating works.
+8. **Parts JLCPCB may be short of.** Resistors and capacitors use exact Basic-library part numbers, which are always stocked. For anything that shows a shortfall, pick an in-stock equivalent in JLCPCB's search using these rules (all fit the existing footprints):
+   - **C1, C2:** 47 µF, **50 V or higher**, SMD aluminum electrolytic, **8 × 10 mm** (8 × 10.5 fits too)
+   - **C4:** 220 µF, 10 V or higher, SMD aluminum electrolytic, 6.3 × 7.7 mm
+   - **D1:** SMCJ24A or equivalent: SMC / DO-214AB package, **unidirectional** ("A", not "CA"), 24 V standoff, 1500 W
+   - **D2, D3:** SS34 or equivalent: 3 A, 40 V Schottky, SMA / DO-214AC
+   - **L1:** 33 µH, 3 A or more saturation current, shielded, 12 × 12 mm
+   - **F1:** 1 A fast fuse, 1206, 32 V or higher. **F2:** 0.5 A hold resettable fuse, 1206
+   - **D20:** NUP2105L (any maker), SOT-23. **LED2:** any blue 0805 LED
+   - **U1 (ESP32-S3-WROOM-1U-N8), U11–U14 (BTS7004-1EPP):** no substitutes. If JLCPCB is short, use their "Pre-order" button on that line, or order from PCBWay, who buy parts from global distributors for you.
 9. **Wi-Fi antenna.** The ESP32-S3-WROOM-1U needs an external 2.4 GHz antenna on its u.FL connector. It isn't in the parts list. Any u.FL 2.4 GHz antenna (about $3–5) works, mounted outside the enclosure.
 10. **Terminal ratings.** Check the Phoenix MKDS 1,5/x-5,08 per-pin current rating in their datasheet. Each output uses two pins, which covers 15 A comfortably on paper.
 11. **Heat.** Each channel should be run at its real load for 30 minutes on the bench and checked with a thermometer before it goes in the car.

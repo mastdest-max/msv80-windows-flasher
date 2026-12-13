@@ -41,7 +41,8 @@ def main():
         w = csv.writer(f)
         w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
         for (val, pkg, lcsc, mpn), refs in groups.items():
-            comment = mpn if mpn.endswith("thick film") or mpn.endswith("X7R") else val if not mpn or mpn.startswith(val.split()[0]) else f"{val} ({mpn})"
+            # an exact manufacturer part number is what JLCPCB's matcher finds most reliably
+            comment = mpn if mpn and " " not in mpn else val
             w.writerow([comment, ",".join(refs), pkg, lcsc])
     with open("bom_full.csv", "w", newline="") as f:
         w = csv.writer(f)

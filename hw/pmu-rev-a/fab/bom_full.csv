@@ -1,32 +1,32 @@
 Ref,Value,Manufacturer part,Manufacturer,LCSC,Package,KiCad footprint,Assembly
-C1,100uF 35V,100uF 35V 8x10 electrolytic,,,CASE-8x10,Capacitor_SMD:CP_Elec_8x10,SMT assembly
-C2,47uF 50V,47uF 50V 8x10 electrolytic,,,CASE-8x10,Capacitor_SMD:CP_Elec_8x10,SMT assembly
-C3,100nF 50V,100nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C1,47uF 50V,47uF 50V 8x10 SMD electrolytic,,,CASE-8x10,Capacitor_SMD:CP_Elec_8x10,SMT assembly
+C2,47uF 50V,47uF 50V 8x10 SMD electrolytic,,,CASE-8x10,Capacitor_SMD:CP_Elec_8x10,SMT assembly
+C3,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C4,220uF 10V,220uF 10V 6.3x7.7 electrolytic,,,CASE-6.3x7.7,Capacitor_SMD:CP_Elec_6.3x7.7,SMT assembly
-C5,100nF 50V,100nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C6,10uF 16V,10uF 16V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C7,22uF 10V,22uF 10V X7R,Samsung/Murata,,1206,Capacitor_SMD:C_1206_3216Metric,SMT assembly
-C8,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C9,100nF 50V,100nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C10,22uF 10V,22uF 10V X7R,Samsung/Murata,,1206,Capacitor_SMD:C_1206_3216Metric,SMT assembly
-C11,100nF 50V,100nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C12,1uF 16V,1uF 16V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C101,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C102,100nF 50V,100nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C103,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C111,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C201,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C202,100nF 50V,100nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C203,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C211,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C301,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C302,100nF 50V,100nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C303,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C311,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C401,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C402,100nF 50V,100nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C403,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C411,10nF 50V,10nF 50V X7R,Samsung/Murata,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C5,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C6,10uF 25V,CL21A106KAYNNNE,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C7,22uF 25V,CL31A226KAHNNNE,Samsung,,1206,Capacitor_SMD:C_1206_3216Metric,SMT assembly
+C8,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C9,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C10,22uF 25V,CL31A226KAHNNNE,Samsung,,1206,Capacitor_SMD:C_1206_3216Metric,SMT assembly
+C11,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C12,1uF 25V,CL21B105KAFNNNE,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C101,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C102,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C103,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C111,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C201,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C202,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C203,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C211,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C301,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C302,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C303,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C311,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C401,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C402,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C403,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C411,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 D1,SMCJ24A,SMCJ24A,Boarden,C967198,SMC,Diode_SMD:D_SMC,SMT assembly
 D2,SS34,SS34,MDD,,SMA,Diode_SMD:D_SMA,SMT assembly
 D3,SS34,SS34,MDD,,SMA,Diode_SMD:D_SMA,SMT assembly
@@ -53,55 +53,55 @@ JP1,CAN term,,,,SolderJumper-2_P1.3mm_Open_Pad1.0x1.5mm,Jumper:SolderJumper-2_P1
 L1,33uH 3A,33uH 12x12 shielded power inductor,,,12x12mm,Inductor_SMD:L_12x12mm_H6mm,SMT assembly
 LED1,green,KT-0805G,Hubei KENTO,C2297,0805,LED_SMD:LED_0805_2012Metric,SMT assembly
 LED2,blue,KT-0805B,Hubei KENTO,,0805,LED_SMD:LED_0805_2012Metric,SMT assembly
-R1,2.2k,2.2k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R2,10k,10k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R3,10k,10k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R4,1k,1k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R5,5.1k,5.1k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R6,5.1k,5.1k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R7,100k,100k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R8,22k,22k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R9,120,120 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R101,0,0 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R102,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R103,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R104,1.2k,1.2k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R105,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R106,100k,100k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R107,100k,100k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
-R111,22k,22k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R112,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R113,2.2k,2.2k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
-R201,0,0 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R202,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R203,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R204,1.2k,1.2k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R205,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R206,100k,100k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R207,100k,100k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
-R211,22k,22k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R212,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R213,2.2k,2.2k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
-R301,0,0 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R302,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R303,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R304,1.2k,1.2k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R305,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R306,100k,100k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R307,100k,100k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
-R311,22k,22k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R312,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R313,2.2k,2.2k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
-R401,0,0 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R402,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R403,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R404,1.2k,1.2k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R405,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R406,100k,100k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R407,100k,100k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
-R411,22k,22k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R412,4.7k,4.7k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
-R413,2.2k,2.2k 1% 0805 thick film,,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
+R1,2.2k,0805W8F2201T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R2,10k,0805W8F1002T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R3,10k,0805W8F1002T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R4,1k,0805W8F1001T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R5,5.1k,0805W8F5101T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R6,5.1k,0805W8F5101T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R7,100k,0805W8F1003T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R8,22k,0805W8F2202T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R9,120,0805W8F1200T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R101,0,0805W8F0000T5E,UNI-ROYAL,C17477,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R102,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R103,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R104,1.2k,0805W8F1201T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R105,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R106,100k,0805W8F1003T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R107,100k,0805W8F1003T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
+R111,22k,0805W8F2202T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R112,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R113,2.2k,0805W8F2201T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
+R201,0,0805W8F0000T5E,UNI-ROYAL,C17477,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R202,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R203,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R204,1.2k,0805W8F1201T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R205,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R206,100k,0805W8F1003T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R207,100k,0805W8F1003T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
+R211,22k,0805W8F2202T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R212,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R213,2.2k,0805W8F2201T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
+R301,0,0805W8F0000T5E,UNI-ROYAL,C17477,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R302,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R303,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R304,1.2k,0805W8F1201T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R305,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R306,100k,0805W8F1003T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R307,100k,0805W8F1003T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
+R311,22k,0805W8F2202T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R312,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R313,2.2k,0805W8F2201T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
+R401,0,0805W8F0000T5E,UNI-ROYAL,C17477,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R402,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R403,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R404,1.2k,0805W8F1201T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R405,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R406,100k,0805W8F1003T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R407,100k,0805W8F1003T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
+R411,22k,0805W8F2202T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R412,4.7k,0805W8F4701T5E,UNI-ROYAL,C17673,0805,Resistor_SMD:R_0805_2012Metric,SMT assembly
+R413,2.2k,0805W8F2201T5E,UNI-ROYAL,,0805,Resistor_SMD:R_0805_2012Metric,"DNP (optional, not fitted)"
 SW1,RESET,TS-1187A-B-A-B,XKB,C318884,SMD 5.1x5.1,Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A,SMT assembly
 SW2,BOOT,TS-1187A-B-A-B,XKB,C318884,SMD 5.1x5.1,Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A,SMT assembly
 U1,ESP32-S3-WROOM-1U-N8,ESP32-S3-WROOM-1U-N8,Espressif,,MODULE,RF_Module:ESP32-S3-WROOM-1U,SMT assembly
