@@ -1,0 +1,2353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M50 wiring and CAN network</title>
+<meta name="claude:search" content="Interactive wiring, relay and CAN bus viewer for a DIY ESP32 and Teensy power distribution build on an M50-powered E36. Click any component to see every wire, pin, fuse and gauge it connects to; browse CAN messages with a bit-level byte map; search and copy the full wire list. Like a PDM configuration tool, harness diagram or CAN database browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111215);--ink:light-dark(#15171b,#eceef1);--soft:light-dark(#5a5f68,#a3a8b2);--red:#c8102e;--redink:light-dark(#b00d27,#ff5a6e);--card:light-dark(#f3f4f6,#1b1d22);--card2:light-dark(#e8eaee,#23262d);--line:light-dark(#d5d9df,#33363e);--gr:#1d2026}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.4vw,44px)}h2{font-size:clamp(26px,3vw,34px)}h3{font-size:21px}
+p{margin:0 0 1em;max-width:72ch}
+a{color:var(--redink)}
+button{font:inherit}
+.pad{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{background:var(--red);color:#fff;padding-top:22px;padding-bottom:18px}
+header p{color:#ffe9ec;margin:0;font-size:16px}
+header a{color:#fff}
+.stats{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:12px;font-size:15px;color:#ffe9ec}
+.stats b{font:700 26px/1 "Barlow Condensed",sans-serif;color:#fff;margin-right:6px}
+nav{display:flex;gap:6px;background:var(--gr);position:sticky;top:0;z-index:5;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav a{flex:none;color:#fff;text-decoration:none;padding:10px 16px;border-radius:6px;font-weight:600}
+nav a[aria-current=page]{background:var(--red)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--redink);outline-offset:2px}
+main{padding-top:20px;padding-bottom:40px}
+section[hidden]{display:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:20px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-size:15px}
+.chip i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.chip[aria-pressed=false]{opacity:.45}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-weight:600}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+input[type=search]{font-size:16px;min-height:44px;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:min(320px,100%)}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start}
+@media(max-width:1100px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+.diag{background:var(--card);border-radius:10px;overflow:auto;max-height:78vh}
+.diag svg{display:block}
+.diag.fit svg{width:100%;height:auto}
+svg .comp rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+svg .comp{cursor:pointer}
+svg .comp text{fill:var(--ink);font:600 14px Barlow,sans-serif}
+svg .comp text.g{fill:var(--soft);font:500 12px Barlow,sans-serif}
+svg .comp.sel rect{stroke:var(--red);stroke-width:3}
+svg .comp.hit rect{stroke:var(--redink);stroke-width:2}
+svg .comp.fut rect{stroke-dasharray:5 4}
+svg .comp.dim{opacity:.35}
+svg .wire{fill:none;stroke-width:2.4;cursor:pointer;transition:opacity .15s}
+svg .wire.multi{stroke-width:3.6}
+svg .wire.dim{opacity:.1}
+svg .wire.on{stroke-width:4.5}
+svg .grouplabel{fill:var(--soft);font:700 13px "Barlow Condensed",sans-serif;letter-spacing:.02em}
+.panel{background:var(--card);border-radius:10px;padding:18px;position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto}
+@media(max-width:1100px){.panel{position:static;max-height:none}}
+.panel .kind{color:var(--soft);font-size:14px;margin-bottom:6px}
+.pin{border-top:1px solid var(--line);padding:10px 0}
+.pin h4{margin:0 0 4px;font-size:15px}
+.w{display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font-size:15px;margin:6px 0}
+.w i{width:12px;height:12px;border-radius:50%;margin-top:5px}
+.w small{display:block;color:var(--soft);font-size:14px}
+.link{background:none;border:0;padding:0;color:var(--redink);text-decoration:underline;cursor:pointer;font-weight:600;font-size:15px;text-align:left}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--soft);font-weight:600;font-size:14px}
+tr.click{cursor:pointer}tr.click:hover td,tr.cur td{background:var(--card)}
+.scroll{overflow-x:auto}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+.swatch{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+.buses{display:grid;gap:14px;margin-bottom:24px}
+.bus{background:var(--card);border-radius:10px;padding:16px}
+.bus h3{margin-bottom:10px}
+.line{position:relative;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;padding:18px 0 4px}
+.line::before{content:"";position:absolute;left:0;right:0;top:6px;height:6px;border-radius:3px;background:#8b5cf6}
+.node{flex:1 1 150px;background:var(--bg);border:2px solid var(--line);border-radius:8px;padding:10px 12px;position:relative}
+.node.fut{border-style:dashed;color:var(--soft)}
+.node b{display:block}
+.node small{color:var(--soft);font-size:14px;display:block;overflow-wrap:anywhere}
+.term{font-size:14px;color:var(--soft);margin-top:8px}
+.cgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:1000px){.cgrid{grid-template-columns:minmax(0,1fr)}}
+.bytes{display:grid;grid-template-columns:64px repeat(8,minmax(0,1fr));gap:3px;font-size:13px;margin:10px 0 14px}
+.bytes .h{color:var(--soft);text-align:center}
+.bytes .b{min-height:34px;border-radius:4px;background:var(--card2);display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-weight:600;overflow:hidden;padding:0 2px;line-height:1.1}
+.bytes .b.e{color:var(--soft);font-weight:400}
+.load{display:flex;align-items:center;gap:12px;margin:6px 0 18px}
+.load .bar{flex:1;height:12px;background:var(--card2);border-radius:6px;overflow:hidden;max-width:420px}
+.load .bar i{display:block;height:100%;background:#8b5cf6}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-bottom:26px}
+.file{background:var(--card);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.file a{font-weight:600;font-size:17px}
+.file p{margin:0;font-size:15px;color:var(--soft)}
+ol{padding-left:1.3em}ol li{margin-bottom:6px}
+.note{font-size:14px;color:var(--soft)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){svg .wire{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="pad">
+  <h1>M50 wiring and CAN network</h1>
+  <p>Every wire, relay, fuse and CAN message in the build. Click a component to trace its wires. Same data as the CSV, DBC and WireViz files.</p>
+  <div class="stats" id="stats"></div>
+</header>
+<nav class="pad" aria-label="Views">
+  <a href="#wiring" data-v="wiring">Wiring and relays</a>
+  <a href="#can" data-v="can">CAN bus</a>
+  <a href="#wires" data-v="wires">Wire list</a>
+  <a href="#files" data-v="files">Files</a>
+</nav>
+<main class="pad">
+
+<section id="v-wiring">
+  <div class="tools" id="chips" role="group" aria-label="Wire types"></div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search parts, pins, circuits" aria-label="Search parts, pins and circuits">
+    <button class="btn" id="fitBtn" type="button">Actual size</button>
+    <button class="btn" id="clearBtn" type="button">Clear selection</button>
+  </div>
+  <div class="wgrid">
+    <div class="diag fit" id="diag"><svg id="svg" role="img" aria-label="Wiring diagram: power on the left, relay boxes, controllers, sensors, engine, then cluster and wheel sensors on the right"></svg></div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</section>
+
+<section id="v-can" hidden>
+  <h2>CAN bus: three buses, five messages, about <span id="loadPct"></span> of bus 1 in use</h2>
+  <p>Bus 1 links your own nodes at 500 kbit/s with a 120 Ω resistor at each physical end. Buses 2 and 3 run from the Teensy to a standalone ECU and an ABS unit later, so neither can be upset by your own network. All signals are little-endian (Intel), the same as the DBC file.</p>
+  <div class="buses" id="buses"></div>
+  <div class="cgrid">
+    <div>
+      <h3>Messages</h3>
+      <div class="scroll"><table class="stack" id="msgT"><thead><tr><th>ID</th><th>Name</th><th>Sender</th><th>Every</th><th>Bytes</th></tr></thead><tbody></tbody></table></div>
+      <div class="load"><span class="note">Bus 1 load</span><div class="bar"><i id="loadBar"></i></div><span class="note" id="loadTxt"></span></div>
+    </div>
+    <div id="msgDetail"></div>
+  </div>
+</section>
+
+<section id="v-wires" hidden>
+  <h2>Wire list</h2>
+  <div class="tools">
+    <input type="search" id="wq" placeholder="Filter wires" aria-label="Filter wires">
+    <select id="wt" class="btn" aria-label="Wire type"></select>
+    <button class="btn red" id="copyCsv" type="button">Copy as CSV</button>
+    <span class="note" id="copyMsg" role="status"></span>
+  </div>
+  <p class="note" id="wcount"></p>
+  <div class="scroll"><table class="stack" id="wireT"><thead><tr><th>Wire</th><th>From</th><th>To</th><th>Type</th><th>Gauge</th><th>Fuse</th><th>Circuit</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="v-files" hidden>
+  <h2>Files: open the same data in SavvyCAN, WireViz and Excel</h2>
+  <div class="files">
+    <div class="file"><a href="wiring.csv">wiring.csv</a><p>Every wire with from/to pins, gauge, fuse and purpose, plus an empty Done column to tick off as you build. Opens in Excel or Google Sheets.</p></div>
+    <div class="file"><a href="m50-can.dbc">m50-can.dbc</a><p>CAN database for SavvyCAN, Cangaroo or any DBC tool. Decodes every message into named signals with units.</p></div>
+    <div class="file"><a href="harness-power-relays.svg">Harness: power and relays</a><p>WireViz drawing of the battery, kill switch, MIDI fuse, both relay boxes and fuse blocks. Source: <a href="harness-power-relays.yml">harness-power-relays.yml</a></p></div>
+    <div class="file"><a href="harness-controller.svg">Harness: controller</a><p>ESP32 power box, buttons, sensors, latching relay, driver chip and cluster. Source: <a href="harness-controller.yml">harness-controller.yml</a></p></div>
+    <div class="file"><a href="harness-wheels-can.svg">Harness: wheel speed and CAN</a><p>Wheel sensors, VR conditioners, Teensy and all three CAN buses. Source: <a href="harness-wheels-can.yml">harness-wheels-can.yml</a></p></div>
+    <div class="file"><a href="esp32_powerbox.ino">esp32_powerbox.ino</a><p>Power box firmware for the ESP32-S3: ignition hold, start interlocks, fan and aux, tach, coolant, battery voltage, speedometer output, CAN. Compiles on Arduino-ESP32 3.3.</p></div>
+    <div class="file"><a href="teensy_chassis.ino">teensy_chassis.ino</a><p>Chassis node firmware for the Teensy 4.1: four wheel speeds, vehicle speed and slip, CAN, SD card logging. Syntax-checked; needs a real Teensyduino compile.</p></div>
+    <div class="file"><a href="network.py">network.py</a><p>The single source of truth. Change a wire here, run <a href="build.py">build.py</a>, and every file above regenerates.</p></div>
+  </div>
+  <div class="cgrid">
+    <div>
+      <h3>See live CAN traffic in SavvyCAN</h3>
+      <ol>
+        <li>Install SavvyCAN (free, Windows, Mac, Linux).</li>
+        <li>Plug a viewer into the bus 1 tap: a CANable 2.0, or your spare ESP32-S3 with an SN65HVD230 running the community wifican firmware.</li>
+        <li>In SavvyCAN, open Connection, add the device (Network connection for wifican), set 500 kbit/s.</li>
+        <li>File, Load DBC, choose m50-can.dbc. Messages now show as named signals: WheelFL, CoolantTemp, EngineRPM.</li>
+        <li>Use Graphing to plot wheel speeds or slip, and Save Frames to keep a log.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Redraw the harness with WireViz</h3>
+      <ol>
+        <li>Install Graphviz, then run: <span class="mono">pip install wireviz</span></li>
+        <li>Run: <span class="mono">wireviz harness-power-relays.yml</span></li>
+        <li>It writes an SVG, PNG, HTML page and a parts list next to the file.</li>
+      </ol>
+      <p class="note">This page shows the design, not live states. In phase 2 the power box serves this same view over its own Wi-Fi with relays and signals lit up live.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<script type="application/json" id="netdata">{
+ "types": {
+  "power": {
+   "label": "Battery power",
+   "color": "#d7263d"
+  },
+  "switched": {
+   "label": "Switched power",
+   "color": "#f08a24"
+  },
+  "ground": {
+   "label": "Ground",
+   "color": "#6b7280"
+  },
+  "signal": {
+   "label": "Signal",
+   "color": "#2f6fdb"
+  },
+  "sensor": {
+   "label": "Sensor",
+   "color": "#1f9d55"
+  },
+  "can": {
+   "label": "CAN bus",
+   "color": "#8b5cf6"
+  },
+  "harness": {
+   "label": "Stock engine harness",
+   "color": "#9aa1ab"
+  }
+ },
+ "components": [
+  {
+   "id": "battery",
+   "label": "Battery",
+   "group": "power",
+   "col": 0,
+   "row": 0,
+   "h": 1,
+   "desc": "12 V battery. Trunk mount on an E36, so the main cable runs the length of the car."
+  },
+  {
+   "id": "kill",
+   "label": "Master kill switch",
+   "group": "power",
+   "col": 0,
+   "row": 1,
+   "h": 1,
+   "desc": "6-pole FIA-style switch. Main contacts cut the battery cable; the aux contacts break the ignition hold chain so the engine stops even with the alternator charging."
+  },
+  {
+   "id": "alt",
+   "label": "Alternator",
+   "group": "power",
+   "col": 0,
+   "row": 2,
+   "h": 1,
+   "desc": "Stock M50 alternator. Charge output to the starter post; exciter (D+) from the cluster's charge lamp."
+  },
+  {
+   "id": "starter",
+   "label": "Starter motor",
+   "group": "power",
+   "col": 0,
+   "row": 3,
+   "h": 1,
+   "desc": "B+ stud is the main power post for the whole car. Terminal 50 is the solenoid trigger."
+  },
+  {
+   "id": "midi",
+   "label": "100 A MIDI fuse",
+   "group": "power",
+   "col": 0,
+   "row": 4,
+   "h": 1,
+   "desc": "Main fuse feeding both relay boxes. Mount close to the starter post."
+  },
+  {
+   "id": "chassisgnd",
+   "label": "Chassis ground",
+   "group": "ground",
+   "col": 0,
+   "row": 6,
+   "h": 1,
+   "desc": "Main chassis ground point. Use one star point for the ESP32, Teensy and sensor grounds."
+  },
+  {
+   "id": "enginegnd",
+   "label": "Engine ground",
+   "group": "ground",
+   "col": 0,
+   "row": 7,
+   "h": 1,
+   "desc": "Engine block / head ground points from the stock harness, strapped to the chassis."
+  },
+  {
+   "id": "boxA",
+   "label": "Box A: DME logic",
+   "group": "box",
+   "col": 1,
+   "row": 0,
+   "h": 3,
+   "desc": "Pre-wired 6-relay / 6-fuse box. K1 DME main relay, K2 fuel pump relay. F4 DME memory, F5 cluster memory. K3-K6 and F3, F6 spare. Slot layout varies by box: map these names to your box's labels."
+  },
+  {
+   "id": "fbA",
+   "label": "Fuse block A: DME bus",
+   "group": "box",
+   "col": 1,
+   "row": 3,
+   "h": 2,
+   "desc": "6-way blade fuse block with a common feed from K1 (DME main relay output)."
+  },
+  {
+   "id": "boxB",
+   "label": "Box B: smart",
+   "group": "box",
+   "col": 1,
+   "row": 5,
+   "h": 3,
+   "desc": "Pre-wired 6-relay / 6-fuse box. K4 ignition (terminal 15), K5 starter, K6 fan, K7 aux. F11 controller power, F12 ignition hold chain."
+  },
+  {
+   "id": "fbB",
+   "label": "Fuse block B: ignition bus",
+   "group": "box",
+   "col": 1,
+   "row": 8,
+   "h": 2,
+   "desc": "6-way blade fuse block with a common feed from K4 (ignition relay output)."
+  },
+  {
+   "id": "panel",
+   "label": "Button panel",
+   "group": "control",
+   "col": 2,
+   "row": 0,
+   "h": 1,
+   "desc": "Four 19 mm illuminated momentary buttons: IGN, START, FAN, AUX. Each button switches its ESP32 input to ground."
+  },
+  {
+   "id": "toggle",
+   "label": "Covered kill toggle",
+   "group": "control",
+   "col": 2,
+   "row": 1,
+   "h": 1,
+   "desc": "Driver's engine kill. In series with the ignition hold chain."
+  },
+  {
+   "id": "latch",
+   "label": "Latching relay (ignition hold)",
+   "group": "control",
+   "col": 2,
+   "row": 2,
+   "h": 1,
+   "desc": "Omron/Aratas G5RL-K1A-E DC12 dual-coil latching relay. Holds the ignition relay on through an ESP32 reset. Mounted on the controller board."
+  },
+  {
+   "id": "esp32",
+   "label": "ESP32-S3 power box",
+   "group": "control",
+   "col": 2,
+   "row": 3,
+   "h": 3,
+   "desc": "Node 1. Runs ignition, start, fan and aux, reads tach, coolant, clutch and battery voltage, drives the cluster speedometer, and talks CAN. Protected supply: 1N5822 diode, 1.5KE24A TVS, 12 V to 5 V buck."
+  },
+  {
+   "id": "uln",
+   "label": "ULN2803A relay driver",
+   "group": "control",
+   "col": 2,
+   "row": 6,
+   "h": 1,
+   "desc": "8-channel low-side driver with built-in flyback diodes. ESP32 GPIO in, relay coil ground out. COM pin to the 12 V coil supply."
+  },
+  {
+   "id": "buck2",
+   "label": "Teensy 5 V buck",
+   "group": "control",
+   "col": 2,
+   "row": 7,
+   "h": 1,
+   "desc": "Second 12 V to 5 V buck converter, fed from the ignition bus. Powers the Teensy and both VR conditioners."
+  },
+  {
+   "id": "teensy",
+   "label": "Teensy 4.1 chassis node",
+   "group": "control",
+   "col": 2,
+   "row": 8,
+   "h": 2,
+   "desc": "Node 2. Reads four wheel speeds, works out vehicle speed and slip, logs to its SD card, and bridges three CAN buses."
+  },
+  {
+   "id": "viewer",
+   "label": "CAN viewer",
+   "group": "control",
+   "col": 2,
+   "row": 10,
+   "h": 1,
+   "desc": "Spare ESP32-S3 + SN65HVD230 running the community wifican firmware, or a CANable 2.0. Plugs into the bus 1 diagnostic tap; view in SavvyCAN with m50-can.dbc."
+  },
+  {
+   "id": "vr1",
+   "label": "VR conditioner 1 (front)",
+   "group": "sensor",
+   "col": 3,
+   "row": 0,
+   "h": 1,
+   "desc": "Dual-channel MAX9926 board. IN1 front-left, IN2 front-right. Open-drain outputs need a 4.7 kΩ pull-up to 3.3 V."
+  },
+  {
+   "id": "vr2",
+   "label": "VR conditioner 2 (rear)",
+   "group": "sensor",
+   "col": 3,
+   "row": 1,
+   "h": 1,
+   "desc": "Second MAX9926 board for the rear sensors. Phase 2."
+  },
+  {
+   "id": "clt",
+   "label": "Coolant temp sensor",
+   "group": "sensor",
+   "col": 3,
+   "row": 2,
+   "h": 1,
+   "desc": "AEM 30-2012 in a 38 mm hose adapter. Separate from the DME's own sensor."
+  },
+  {
+   "id": "clutch",
+   "label": "Clutch switch",
+   "group": "sensor",
+   "col": 3,
+   "row": 3,
+   "h": 1,
+   "desc": "Closed with the pedal down. In series with the starter relay coil, so the engine can only crank with the clutch in, whatever the firmware does."
+  },
+  {
+   "id": "tempsw",
+   "label": "Backup fan temp switch",
+   "group": "sensor",
+   "col": 3,
+   "row": 4,
+   "h": 1,
+   "desc": "Radiator temp switch. Grounds the fan relay coil when hot, so the fan runs even if the ESP32 is dead."
+  },
+  {
+   "id": "dash",
+   "label": "Dash / logger node (future)",
+   "group": "future",
+   "col": 3,
+   "row": 7,
+   "h": 1,
+   "desc": "Node 3, phase 2: screen and phone link. End of CAN bus 1 (120 Ω termination here)."
+  },
+  {
+   "id": "ecu",
+   "label": "Standalone ECU (future)",
+   "group": "future",
+   "col": 3,
+   "row": 8,
+   "h": 1,
+   "desc": "Phase 3: rusEFI, Speeduino or ECUMaster on CAN bus 2."
+  },
+  {
+   "id": "abs",
+   "label": "ABS unit (future)",
+   "group": "future",
+   "col": 3,
+   "row": 9,
+   "h": 1,
+   "desc": "Phase 4: OEM ABS unit run standalone, on CAN bus 3."
+  },
+  {
+   "id": "dme",
+   "label": "DME (Motronic 3.1)",
+   "group": "engine",
+   "col": 4,
+   "row": 0,
+   "h": 3,
+   "desc": "Stock 1994 325i DME. Controls K1 and K2, fires the coils and injectors, outputs the tach signal. Pin numbers: check ETM."
+  },
+  {
+   "id": "engsens",
+   "label": "Engine sensors (stock)",
+   "group": "engine",
+   "col": 4,
+   "row": 3,
+   "h": 1,
+   "desc": "Crank, cam, MAF, knock, intake and coolant temp, throttle switch. Stock M50 harness to the DME."
+  },
+  {
+   "id": "inj",
+   "label": "Injectors (6)",
+   "group": "engine",
+   "col": 4,
+   "row": 4,
+   "h": 1,
+   "desc": "Common 12 V feed; the DME switches each one to ground."
+  },
+  {
+   "id": "coils",
+   "label": "Ignition coils (6)",
+   "group": "engine",
+   "col": 4,
+   "row": 5,
+   "h": 1,
+   "desc": "Common 12 V feed from the ignition bus; the DME triggers each coil."
+  },
+  {
+   "id": "engact",
+   "label": "Idle valve, VANOS, tank vent",
+   "group": "engine",
+   "col": 4,
+   "row": 6,
+   "h": 1,
+   "desc": "Actuators fed from the DME bus, switched by the DME."
+  },
+  {
+   "id": "o2",
+   "label": "O2 sensor",
+   "group": "engine",
+   "col": 4,
+   "row": 7,
+   "h": 1,
+   "desc": "Heated O2 sensor. If your ETM shows a separate heater relay, put it in Box A slot K3."
+  },
+  {
+   "id": "pump",
+   "label": "Fuel pump",
+   "group": "load",
+   "col": 4,
+   "row": 8,
+   "h": 1,
+   "desc": "Stock E36 in-tank pump. Return-style system, about 3.5 bar at the rail."
+  },
+  {
+   "id": "fan",
+   "label": "Electric fan",
+   "group": "load",
+   "col": 4,
+   "row": 9,
+   "h": 1,
+   "desc": "Rev9Power 12 in slim fan, about 8 A."
+  },
+  {
+   "id": "aux",
+   "label": "Aux / lights",
+   "group": "load",
+   "col": 4,
+   "row": 10,
+   "h": 1,
+   "desc": "Spare switched output: lights, pumps or anything added later."
+  },
+  {
+   "id": "cluster",
+   "label": "E36 gauge cluster",
+   "group": "cluster",
+   "col": 5,
+   "row": 0,
+   "h": 3,
+   "desc": "Whole stock cluster. Tach from the DME, speed from the ESP32, gauges from the stock senders. Pin numbers: check ETM."
+  },
+  {
+   "id": "clustsens",
+   "label": "Cluster senders",
+   "group": "cluster",
+   "col": 5,
+   "row": 3,
+   "h": 1,
+   "desc": "Fuel level senders, gauge temp sender on the head, oil pressure switch."
+  },
+  {
+   "id": "wsFL",
+   "label": "Wheel sensor FL",
+   "group": "wheel",
+   "col": 5,
+   "row": 4,
+   "h": 1,
+   "desc": "Factory E36 front ABS sensor 34521163027 reading the 48-tooth hub ring."
+  },
+  {
+   "id": "wsFR",
+   "label": "Wheel sensor FR",
+   "group": "wheel",
+   "col": 5,
+   "row": 5,
+   "h": 1,
+   "desc": "Factory E36 front ABS sensor reading the 48-tooth hub ring."
+  },
+  {
+   "id": "wsRL",
+   "label": "Wheel sensor RL",
+   "group": "wheel",
+   "col": 5,
+   "row": 6,
+   "h": 1,
+   "desc": "Rear ABS sensor. Phase 2."
+  },
+  {
+   "id": "wsRR",
+   "label": "Wheel sensor RR",
+   "group": "wheel",
+   "col": 5,
+   "row": 7,
+   "h": 1,
+   "desc": "Rear ABS sensor. Phase 2."
+  }
+ ],
+ "wires": [
+  {
+   "id": "P01",
+   "from": "battery",
+   "fromPin": "+",
+   "to": "kill",
+   "toPin": "Main in",
+   "type": "power",
+   "gauge": "2 AWG",
+   "fuse": "",
+   "circuit": "Battery feed",
+   "note": "1/0 AWG if the run from a trunk battery is long"
+  },
+  {
+   "id": "P02",
+   "from": "kill",
+   "fromPin": "Main out",
+   "to": "starter",
+   "toPin": "B+ stud",
+   "type": "power",
+   "gauge": "2 AWG",
+   "fuse": "",
+   "circuit": "Battery feed",
+   "note": ""
+  },
+  {
+   "id": "P03",
+   "from": "alt",
+   "fromPin": "B+",
+   "to": "starter",
+   "toPin": "B+ stud",
+   "type": "power",
+   "gauge": "6 AWG",
+   "fuse": "",
+   "circuit": "Charge feed",
+   "note": "Charging current passes the kill switch, so killing it also stops charging"
+  },
+  {
+   "id": "P04",
+   "from": "starter",
+   "fromPin": "B+ stud",
+   "to": "midi",
+   "toPin": "In",
+   "type": "power",
+   "gauge": "4 AWG",
+   "fuse": "",
+   "circuit": "Main feed",
+   "note": ""
+  },
+  {
+   "id": "P05",
+   "from": "midi",
+   "fromPin": "Out",
+   "to": "boxA",
+   "toPin": "B+ input",
+   "type": "power",
+   "gauge": "8 AWG",
+   "fuse": "100 A",
+   "circuit": "Box A feed",
+   "note": ""
+  },
+  {
+   "id": "P06",
+   "from": "midi",
+   "fromPin": "Out",
+   "to": "boxB",
+   "toPin": "B+ input",
+   "type": "power",
+   "gauge": "8 AWG",
+   "fuse": "100 A",
+   "circuit": "Box B feed",
+   "note": ""
+  },
+  {
+   "id": "G01",
+   "from": "battery",
+   "fromPin": "−",
+   "to": "chassisgnd",
+   "toPin": "Main",
+   "type": "ground",
+   "gauge": "2 AWG",
+   "fuse": "",
+   "circuit": "Battery ground",
+   "note": ""
+  },
+  {
+   "id": "G02",
+   "from": "enginegnd",
+   "fromPin": "Block strap",
+   "to": "chassisgnd",
+   "toPin": "Main",
+   "type": "ground",
+   "gauge": "2 AWG",
+   "fuse": "",
+   "circuit": "Engine ground strap",
+   "note": ""
+  },
+  {
+   "id": "G03",
+   "from": "boxA",
+   "fromPin": "Ground",
+   "to": "chassisgnd",
+   "toPin": "Main",
+   "type": "ground",
+   "gauge": "12 AWG",
+   "fuse": "",
+   "circuit": "Box A ground",
+   "note": ""
+  },
+  {
+   "id": "G04",
+   "from": "boxB",
+   "fromPin": "Ground",
+   "to": "chassisgnd",
+   "toPin": "Main",
+   "type": "ground",
+   "gauge": "12 AWG",
+   "fuse": "",
+   "circuit": "Box B ground",
+   "note": ""
+  },
+  {
+   "id": "G05",
+   "from": "esp32",
+   "fromPin": "GND",
+   "to": "chassisgnd",
+   "toPin": "Star point",
+   "type": "ground",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Controller ground",
+   "note": "Same star point as the Teensy"
+  },
+  {
+   "id": "G06",
+   "from": "teensy",
+   "fromPin": "GND",
+   "to": "chassisgnd",
+   "toPin": "Star point",
+   "type": "ground",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Teensy ground",
+   "note": ""
+  },
+  {
+   "id": "G07",
+   "from": "buck2",
+   "fromPin": "GND",
+   "to": "chassisgnd",
+   "toPin": "Star point",
+   "type": "ground",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Teensy buck ground",
+   "note": ""
+  },
+  {
+   "id": "G08",
+   "from": "dme",
+   "fromPin": "Grounds",
+   "to": "enginegnd",
+   "toPin": "Stock points",
+   "type": "ground",
+   "gauge": "16 AWG",
+   "fuse": "",
+   "circuit": "DME grounds",
+   "note": "Stock harness ground points"
+  },
+  {
+   "id": "G09",
+   "from": "cluster",
+   "fromPin": "Ground",
+   "to": "chassisgnd",
+   "toPin": "Main",
+   "type": "ground",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Cluster ground",
+   "note": "Use every ground pin the cluster has"
+  },
+  {
+   "id": "G10",
+   "from": "fan",
+   "fromPin": "−",
+   "to": "chassisgnd",
+   "toPin": "Main",
+   "type": "ground",
+   "gauge": "14 AWG",
+   "fuse": "",
+   "circuit": "Fan ground",
+   "note": ""
+  },
+  {
+   "id": "G11",
+   "from": "pump",
+   "fromPin": "−",
+   "to": "chassisgnd",
+   "toPin": "Main",
+   "type": "ground",
+   "gauge": "14 AWG",
+   "fuse": "",
+   "circuit": "Fuel pump ground",
+   "note": ""
+  },
+  {
+   "id": "G12",
+   "from": "boxB",
+   "fromPin": "K4 · 85 coil −",
+   "to": "chassisgnd",
+   "toPin": "Main",
+   "type": "ground",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Ignition relay coil ground",
+   "note": ""
+  },
+  {
+   "id": "G13",
+   "from": "tempsw",
+   "fromPin": "Ground",
+   "to": "chassisgnd",
+   "toPin": "Main",
+   "type": "ground",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Backup fan switch ground",
+   "note": "Skip if the switch body grounds through the radiator"
+  },
+  {
+   "id": "G14",
+   "from": "clt",
+   "fromPin": "Ground",
+   "to": "esp32",
+   "toPin": "Sensor GND",
+   "type": "ground",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Coolant sensor ground",
+   "note": "Ground at the controller, not the engine"
+  },
+  {
+   "id": "G15",
+   "from": "vr1",
+   "fromPin": "GND",
+   "to": "chassisgnd",
+   "toPin": "Star point",
+   "type": "ground",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "VR conditioner ground",
+   "note": ""
+  },
+  {
+   "id": "G16",
+   "from": "vr2",
+   "fromPin": "GND",
+   "to": "chassisgnd",
+   "toPin": "Star point",
+   "type": "ground",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "VR conditioner ground",
+   "note": ""
+  },
+  {
+   "id": "A01",
+   "from": "boxA",
+   "fromPin": "K1 · 87 (F1 30 A)",
+   "to": "fbA",
+   "toPin": "Bus in",
+   "type": "switched",
+   "gauge": "10 AWG",
+   "fuse": "F1 30 A",
+   "circuit": "DME main relay output",
+   "note": ""
+  },
+  {
+   "id": "A02",
+   "from": "fbB",
+   "fromPin": "FB2 5 A",
+   "to": "boxA",
+   "toPin": "K1 · 86 coil +",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "FB2 5 A",
+   "circuit": "DME main relay coil feed",
+   "note": "Check ETM: some M50s feed this coil from terminal 30"
+  },
+  {
+   "id": "A03",
+   "from": "boxA",
+   "fromPin": "K1 · 85 coil −",
+   "to": "dme",
+   "toPin": "Main relay control",
+   "type": "signal",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "DME main relay control",
+   "note": "The DME grounds this to close K1"
+  },
+  {
+   "id": "A04",
+   "from": "boxA",
+   "fromPin": "K2 · 87 (F2 15 A)",
+   "to": "pump",
+   "toPin": "+",
+   "type": "switched",
+   "gauge": "14 AWG",
+   "fuse": "F2 15 A",
+   "circuit": "Fuel pump",
+   "note": "15 A matches the factory fuse"
+  },
+  {
+   "id": "A05",
+   "from": "fbA",
+   "fromPin": "FA4 5 A",
+   "to": "boxA",
+   "toPin": "K2 · 86 coil +",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "FA4 5 A",
+   "circuit": "Fuel pump relay coil feed",
+   "note": ""
+  },
+  {
+   "id": "A06",
+   "from": "boxA",
+   "fromPin": "K2 · 85 coil −",
+   "to": "dme",
+   "toPin": "Fuel pump relay control",
+   "type": "signal",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Fuel pump relay control",
+   "note": "The DME runs the pump about 1 s at key-on, then only with the engine turning"
+  },
+  {
+   "id": "A07",
+   "from": "boxA",
+   "fromPin": "F4 5 A",
+   "to": "dme",
+   "toPin": "Terminal 30 (memory)",
+   "type": "power",
+   "gauge": "18 AWG",
+   "fuse": "F4 5 A",
+   "circuit": "DME constant power",
+   "note": ""
+  },
+  {
+   "id": "A08",
+   "from": "boxA",
+   "fromPin": "F5 5 A",
+   "to": "cluster",
+   "toPin": "Terminal 30",
+   "type": "power",
+   "gauge": "18 AWG",
+   "fuse": "F5 5 A",
+   "circuit": "Cluster constant power",
+   "note": "Clock, odometer, service interval memory"
+  },
+  {
+   "id": "A09",
+   "from": "fbA",
+   "fromPin": "FA1 10 A",
+   "to": "dme",
+   "toPin": "Main relay power input",
+   "type": "switched",
+   "gauge": "16 AWG",
+   "fuse": "FA1 10 A",
+   "circuit": "DME power",
+   "note": ""
+  },
+  {
+   "id": "A10",
+   "from": "fbA",
+   "fromPin": "FA1 10 A",
+   "to": "engact",
+   "toPin": "+ feed",
+   "type": "switched",
+   "gauge": "16 AWG",
+   "fuse": "FA1 10 A",
+   "circuit": "Idle valve, VANOS, tank vent",
+   "note": ""
+  },
+  {
+   "id": "A11",
+   "from": "fbA",
+   "fromPin": "FA2 15 A",
+   "to": "inj",
+   "toPin": "Common +",
+   "type": "switched",
+   "gauge": "14 AWG",
+   "fuse": "FA2 15 A",
+   "circuit": "Injectors",
+   "note": ""
+  },
+  {
+   "id": "A12",
+   "from": "fbA",
+   "fromPin": "FA3 10 A",
+   "to": "o2",
+   "toPin": "Heater +",
+   "type": "switched",
+   "gauge": "16 AWG",
+   "fuse": "FA3 10 A",
+   "circuit": "O2 sensor heater",
+   "note": ""
+  },
+  {
+   "id": "B01",
+   "from": "boxB",
+   "fromPin": "K4 · 87 (F7 30 A)",
+   "to": "fbB",
+   "toPin": "Bus in",
+   "type": "switched",
+   "gauge": "10 AWG",
+   "fuse": "F7 30 A",
+   "circuit": "Ignition (terminal 15) bus",
+   "note": ""
+  },
+  {
+   "id": "B02",
+   "from": "boxB",
+   "fromPin": "F12 5 A",
+   "to": "kill",
+   "toPin": "Aux contact in",
+   "type": "power",
+   "gauge": "18 AWG",
+   "fuse": "F12 5 A",
+   "circuit": "Ignition hold chain",
+   "note": ""
+  },
+  {
+   "id": "B03",
+   "from": "kill",
+   "fromPin": "Aux contact out",
+   "to": "toggle",
+   "toPin": "In",
+   "type": "power",
+   "gauge": "18 AWG",
+   "fuse": "F12 5 A",
+   "circuit": "Ignition hold chain",
+   "note": ""
+  },
+  {
+   "id": "B04",
+   "from": "toggle",
+   "fromPin": "Out",
+   "to": "latch",
+   "toPin": "COM",
+   "type": "power",
+   "gauge": "18 AWG",
+   "fuse": "F12 5 A",
+   "circuit": "Ignition hold chain",
+   "note": ""
+  },
+  {
+   "id": "B05",
+   "from": "latch",
+   "fromPin": "NO",
+   "to": "boxB",
+   "toPin": "K4 · 86 coil +",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "F12 5 A",
+   "circuit": "Ignition relay coil",
+   "note": "Latched contact keeps ignition on through an ESP32 reset"
+  },
+  {
+   "id": "B06",
+   "from": "boxB",
+   "fromPin": "K5 · 87 (F8 30 A)",
+   "to": "starter",
+   "toPin": "Terminal 50",
+   "type": "switched",
+   "gauge": "12 AWG",
+   "fuse": "F8 30 A",
+   "circuit": "Starter solenoid",
+   "note": ""
+  },
+  {
+   "id": "B07",
+   "from": "fbB",
+   "fromPin": "FB4 5 A",
+   "to": "clutch",
+   "toPin": "In",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "FB4 5 A",
+   "circuit": "Starter relay coil feed",
+   "note": ""
+  },
+  {
+   "id": "B08",
+   "from": "clutch",
+   "fromPin": "Out (pedal down)",
+   "to": "boxB",
+   "toPin": "K5 · 86 coil +",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "FB4 5 A",
+   "circuit": "Starter relay coil feed",
+   "note": "Hardware interlock: no clutch, no crank"
+  },
+  {
+   "id": "B09",
+   "from": "boxB",
+   "fromPin": "K5 · 85 coil −",
+   "to": "uln",
+   "toPin": "OUT3",
+   "type": "signal",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Starter relay control",
+   "note": "ESP32 GPIO12"
+  },
+  {
+   "id": "B10",
+   "from": "boxB",
+   "fromPin": "K6 · 87 (F9 15 A)",
+   "to": "fan",
+   "toPin": "+",
+   "type": "switched",
+   "gauge": "14 AWG",
+   "fuse": "F9 15 A",
+   "circuit": "Fan",
+   "note": ""
+  },
+  {
+   "id": "B11",
+   "from": "fbB",
+   "fromPin": "FB4 5 A",
+   "to": "boxB",
+   "toPin": "K6 · 86 coil +",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "FB4 5 A",
+   "circuit": "Fan relay coil feed",
+   "note": ""
+  },
+  {
+   "id": "B12",
+   "from": "boxB",
+   "fromPin": "K6 · 85 coil −",
+   "to": "uln",
+   "toPin": "OUT4",
+   "type": "signal",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Fan relay control",
+   "note": "ESP32 GPIO13"
+  },
+  {
+   "id": "B13",
+   "from": "boxB",
+   "fromPin": "K6 · 85 coil −",
+   "to": "tempsw",
+   "toPin": "Switch",
+   "type": "signal",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Fan relay backup",
+   "note": "Temp switch grounds the coil when hot"
+  },
+  {
+   "id": "B14",
+   "from": "boxB",
+   "fromPin": "K7 · 87 (F10 15 A)",
+   "to": "aux",
+   "toPin": "+",
+   "type": "switched",
+   "gauge": "14 AWG",
+   "fuse": "F10 15 A",
+   "circuit": "Aux output",
+   "note": ""
+  },
+  {
+   "id": "B15",
+   "from": "fbB",
+   "fromPin": "FB4 5 A",
+   "to": "boxB",
+   "toPin": "K7 · 86 coil +",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "FB4 5 A",
+   "circuit": "Aux relay coil feed",
+   "note": ""
+  },
+  {
+   "id": "B16",
+   "from": "boxB",
+   "fromPin": "K7 · 85 coil −",
+   "to": "uln",
+   "toPin": "OUT5",
+   "type": "signal",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Aux relay control",
+   "note": "ESP32 GPIO14"
+  },
+  {
+   "id": "B17",
+   "from": "boxB",
+   "fromPin": "F11 5 A",
+   "to": "esp32",
+   "toPin": "12 V in",
+   "type": "power",
+   "gauge": "18 AWG",
+   "fuse": "F11 5 A",
+   "circuit": "Controller power",
+   "note": "Through the 1N5822 diode, 1.5KE24A TVS and buck converter"
+  },
+  {
+   "id": "B18",
+   "from": "boxB",
+   "fromPin": "F11 5 A",
+   "to": "uln",
+   "toPin": "COM",
+   "type": "power",
+   "gauge": "18 AWG",
+   "fuse": "F11 5 A",
+   "circuit": "Flyback diode return",
+   "note": ""
+  },
+  {
+   "id": "B19",
+   "from": "boxB",
+   "fromPin": "F11 5 A",
+   "to": "latch",
+   "toPin": "Coil +",
+   "type": "power",
+   "gauge": "18 AWG",
+   "fuse": "F11 5 A",
+   "circuit": "Latching relay coil supply",
+   "note": ""
+  },
+  {
+   "id": "B20",
+   "from": "boxB",
+   "fromPin": "F11 5 A",
+   "to": "esp32",
+   "toPin": "GPIO1 battery sense",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "F11 5 A",
+   "circuit": "Battery voltage",
+   "note": "100 kΩ / 22 kΩ divider to the ADC"
+  },
+  {
+   "id": "T01",
+   "from": "fbB",
+   "fromPin": "FB1 15 A",
+   "to": "coils",
+   "toPin": "Common +",
+   "type": "switched",
+   "gauge": "14 AWG",
+   "fuse": "FB1 15 A",
+   "circuit": "Ignition coils",
+   "note": ""
+  },
+  {
+   "id": "T02",
+   "from": "fbB",
+   "fromPin": "FB2 5 A",
+   "to": "dme",
+   "toPin": "Terminal 15 input",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "FB2 5 A",
+   "circuit": "DME ignition input",
+   "note": ""
+  },
+  {
+   "id": "T03",
+   "from": "fbB",
+   "fromPin": "FB3 5 A",
+   "to": "cluster",
+   "toPin": "Terminal 15",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "FB3 5 A",
+   "circuit": "Cluster ignition power",
+   "note": ""
+  },
+  {
+   "id": "T04",
+   "from": "fbB",
+   "fromPin": "FB5 5 A",
+   "to": "buck2",
+   "toPin": "12 V in",
+   "type": "switched",
+   "gauge": "18 AWG",
+   "fuse": "FB5 5 A",
+   "circuit": "Teensy supply",
+   "note": ""
+  },
+  {
+   "id": "T05",
+   "from": "buck2",
+   "fromPin": "5 V out",
+   "to": "teensy",
+   "toPin": "VIN",
+   "type": "power",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Teensy 5 V",
+   "note": ""
+  },
+  {
+   "id": "T06",
+   "from": "buck2",
+   "fromPin": "5 V out",
+   "to": "vr1",
+   "toPin": "VCC",
+   "type": "power",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "VR conditioner 5 V",
+   "note": ""
+  },
+  {
+   "id": "T07",
+   "from": "buck2",
+   "fromPin": "5 V out",
+   "to": "vr2",
+   "toPin": "VCC",
+   "type": "power",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "VR conditioner 5 V",
+   "note": ""
+  },
+  {
+   "id": "T08",
+   "from": "fbB",
+   "fromPin": "FB6 5 A",
+   "to": "esp32",
+   "toPin": "GPIO15 ignition sense",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "FB6 5 A",
+   "circuit": "Ignition sense",
+   "note": "Through a PC817 optocoupler"
+  },
+  {
+   "id": "S01",
+   "from": "panel",
+   "fromPin": "IGN",
+   "to": "esp32",
+   "toPin": "GPIO4",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "IGN button",
+   "note": "Other side of each button to ground"
+  },
+  {
+   "id": "S02",
+   "from": "panel",
+   "fromPin": "START",
+   "to": "esp32",
+   "toPin": "GPIO5",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "START button",
+   "note": ""
+  },
+  {
+   "id": "S03",
+   "from": "panel",
+   "fromPin": "FAN",
+   "to": "esp32",
+   "toPin": "GPIO6",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "FAN button",
+   "note": ""
+  },
+  {
+   "id": "S04",
+   "from": "panel",
+   "fromPin": "AUX",
+   "to": "esp32",
+   "toPin": "GPIO16",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "AUX button",
+   "note": ""
+  },
+  {
+   "id": "S05",
+   "from": "esp32",
+   "fromPin": "GPIO10",
+   "to": "uln",
+   "toPin": "IN1",
+   "type": "signal",
+   "gauge": "board",
+   "fuse": "",
+   "circuit": "Ignition latch SET",
+   "note": ""
+  },
+  {
+   "id": "S06",
+   "from": "esp32",
+   "fromPin": "GPIO11",
+   "to": "uln",
+   "toPin": "IN2",
+   "type": "signal",
+   "gauge": "board",
+   "fuse": "",
+   "circuit": "Ignition latch RESET",
+   "note": ""
+  },
+  {
+   "id": "S07",
+   "from": "esp32",
+   "fromPin": "GPIO12",
+   "to": "uln",
+   "toPin": "IN3",
+   "type": "signal",
+   "gauge": "board",
+   "fuse": "",
+   "circuit": "Starter control",
+   "note": ""
+  },
+  {
+   "id": "S08",
+   "from": "esp32",
+   "fromPin": "GPIO13",
+   "to": "uln",
+   "toPin": "IN4",
+   "type": "signal",
+   "gauge": "board",
+   "fuse": "",
+   "circuit": "Fan control",
+   "note": ""
+  },
+  {
+   "id": "S09",
+   "from": "esp32",
+   "fromPin": "GPIO14",
+   "to": "uln",
+   "toPin": "IN5",
+   "type": "signal",
+   "gauge": "board",
+   "fuse": "",
+   "circuit": "Aux control",
+   "note": ""
+  },
+  {
+   "id": "S10",
+   "from": "latch",
+   "fromPin": "SET coil −",
+   "to": "uln",
+   "toPin": "OUT1",
+   "type": "signal",
+   "gauge": "board",
+   "fuse": "",
+   "circuit": "Ignition latch SET",
+   "note": ""
+  },
+  {
+   "id": "S11",
+   "from": "latch",
+   "fromPin": "RESET coil −",
+   "to": "uln",
+   "toPin": "OUT2",
+   "type": "signal",
+   "gauge": "board",
+   "fuse": "",
+   "circuit": "Ignition latch RESET",
+   "note": ""
+  },
+  {
+   "id": "S12",
+   "from": "dme",
+   "fromPin": "Tach output (TD)",
+   "to": "cluster",
+   "toPin": "Tach input",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Tach",
+   "note": ""
+  },
+  {
+   "id": "S13",
+   "from": "dme",
+   "fromPin": "Tach output (TD)",
+   "to": "esp32",
+   "toPin": "GPIO9 tach",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Tach to controller",
+   "note": "Through a PC817 with a 10 kΩ resistor so the cluster still sees a clean signal"
+  },
+  {
+   "id": "S14",
+   "from": "clutch",
+   "fromPin": "Out (pedal down)",
+   "to": "esp32",
+   "toPin": "GPIO7 clutch sense",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Clutch sense",
+   "note": "Through a PC817"
+  },
+  {
+   "id": "S15",
+   "from": "clt",
+   "fromPin": "Signal",
+   "to": "esp32",
+   "toPin": "GPIO2",
+   "type": "sensor",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Coolant temp",
+   "note": "2.2 kΩ pull-up to 3.3 V"
+  },
+  {
+   "id": "S16",
+   "from": "esp32",
+   "fromPin": "GPIO21 speed out",
+   "to": "cluster",
+   "toPin": "Speed input",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Speedometer",
+   "note": "Through a 2N2222 transistor"
+  },
+  {
+   "id": "S17",
+   "from": "cluster",
+   "fromPin": "Speed output",
+   "to": "dme",
+   "toPin": "Vehicle speed input",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Speed to DME",
+   "note": "Stock: the cluster passes speed on to the DME"
+  },
+  {
+   "id": "S18",
+   "from": "cluster",
+   "fromPin": "Charge lamp",
+   "to": "alt",
+   "toPin": "D+ exciter",
+   "type": "signal",
+   "gauge": "18 AWG",
+   "fuse": "",
+   "circuit": "Alternator exciter",
+   "note": "Add a 68–100 Ω 5 W resistor in parallel as a backup"
+  },
+  {
+   "id": "S19",
+   "from": "clustsens",
+   "fromPin": "Senders",
+   "to": "cluster",
+   "toPin": "Gauge inputs",
+   "type": "sensor",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Fuel, temp gauge, oil pressure",
+   "note": ""
+  },
+  {
+   "id": "S20",
+   "from": "dme",
+   "fromPin": "Check engine lamp",
+   "to": "cluster",
+   "toPin": "Check engine lamp",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Check engine light",
+   "note": ""
+  },
+  {
+   "id": "W01",
+   "from": "wsFL",
+   "fromPin": "Sensor ±",
+   "to": "vr1",
+   "toPin": "IN1 ±",
+   "type": "sensor",
+   "gauge": "20 AWG shielded pair",
+   "fuse": "",
+   "circuit": "Wheel speed FL",
+   "note": "Shield grounded at the conditioner end only"
+  },
+  {
+   "id": "W02",
+   "from": "wsFR",
+   "fromPin": "Sensor ±",
+   "to": "vr1",
+   "toPin": "IN2 ±",
+   "type": "sensor",
+   "gauge": "20 AWG shielded pair",
+   "fuse": "",
+   "circuit": "Wheel speed FR",
+   "note": ""
+  },
+  {
+   "id": "W03",
+   "from": "wsRL",
+   "fromPin": "Sensor ±",
+   "to": "vr2",
+   "toPin": "IN1 ±",
+   "type": "sensor",
+   "gauge": "20 AWG shielded pair",
+   "fuse": "",
+   "circuit": "Wheel speed RL",
+   "note": "Phase 2"
+  },
+  {
+   "id": "W04",
+   "from": "wsRR",
+   "fromPin": "Sensor ±",
+   "to": "vr2",
+   "toPin": "IN2 ±",
+   "type": "sensor",
+   "gauge": "20 AWG shielded pair",
+   "fuse": "",
+   "circuit": "Wheel speed RR",
+   "note": "Phase 2"
+  },
+  {
+   "id": "W05",
+   "from": "vr1",
+   "fromPin": "OUT1",
+   "to": "teensy",
+   "toPin": "Pin 2 (FL)",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Wheel speed FL",
+   "note": "4.7 kΩ pull-up to 3.3 V"
+  },
+  {
+   "id": "W06",
+   "from": "vr1",
+   "fromPin": "OUT2",
+   "to": "teensy",
+   "toPin": "Pin 3 (FR)",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Wheel speed FR",
+   "note": ""
+  },
+  {
+   "id": "W07",
+   "from": "vr2",
+   "fromPin": "OUT1",
+   "to": "teensy",
+   "toPin": "Pin 4 (RL)",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Wheel speed RL",
+   "note": ""
+  },
+  {
+   "id": "W08",
+   "from": "vr2",
+   "fromPin": "OUT2",
+   "to": "teensy",
+   "toPin": "Pin 5 (RR)",
+   "type": "signal",
+   "gauge": "20 AWG",
+   "fuse": "",
+   "circuit": "Wheel speed RR",
+   "note": ""
+  },
+  {
+   "id": "H01",
+   "from": "engsens",
+   "fromPin": "Sensors",
+   "to": "dme",
+   "toPin": "Sensor inputs",
+   "type": "harness",
+   "gauge": "stock",
+   "fuse": "",
+   "circuit": "Engine sensors",
+   "note": "Stock M50 harness"
+  },
+  {
+   "id": "H02",
+   "from": "inj",
+   "fromPin": "Grounds ×6",
+   "to": "dme",
+   "toPin": "Injector drivers",
+   "type": "harness",
+   "gauge": "stock",
+   "fuse": "",
+   "circuit": "Injector control",
+   "note": ""
+  },
+  {
+   "id": "H03",
+   "from": "coils",
+   "fromPin": "Triggers ×6",
+   "to": "dme",
+   "toPin": "Ignition drivers",
+   "type": "harness",
+   "gauge": "stock",
+   "fuse": "",
+   "circuit": "Coil control",
+   "note": ""
+  },
+  {
+   "id": "H04",
+   "from": "engact",
+   "fromPin": "Controls",
+   "to": "dme",
+   "toPin": "Actuator drivers",
+   "type": "harness",
+   "gauge": "stock",
+   "fuse": "",
+   "circuit": "Actuator control",
+   "note": ""
+  },
+  {
+   "id": "H05",
+   "from": "o2",
+   "fromPin": "Signal",
+   "to": "dme",
+   "toPin": "O2 input",
+   "type": "harness",
+   "gauge": "stock",
+   "fuse": "",
+   "circuit": "O2 signal",
+   "note": ""
+  },
+  {
+   "id": "C01",
+   "from": "esp32",
+   "fromPin": "CAN H/L (GPIO17/18)",
+   "to": "teensy",
+   "toPin": "CAN1 H/L (pins 22/23)",
+   "type": "can",
+   "gauge": "20 AWG twisted pair",
+   "fuse": "",
+   "circuit": "CAN bus 1",
+   "note": "500 kbit/s. 120 Ω at the ESP32 end"
+  },
+  {
+   "id": "C02",
+   "from": "teensy",
+   "fromPin": "CAN1 H/L (pins 22/23)",
+   "to": "dash",
+   "toPin": "CAN H/L",
+   "type": "can",
+   "gauge": "20 AWG twisted pair",
+   "fuse": "",
+   "circuit": "CAN bus 1",
+   "note": "120 Ω at the far end (Teensy until the dash exists)"
+  },
+  {
+   "id": "C03",
+   "from": "teensy",
+   "fromPin": "CAN2 H/L (pins 1/0)",
+   "to": "ecu",
+   "toPin": "CAN H/L",
+   "type": "can",
+   "gauge": "20 AWG twisted pair",
+   "fuse": "",
+   "circuit": "CAN bus 2",
+   "note": "Phase 3"
+  },
+  {
+   "id": "C04",
+   "from": "teensy",
+   "fromPin": "CAN3 H/L (pins 31/30)",
+   "to": "abs",
+   "toPin": "CAN H/L",
+   "type": "can",
+   "gauge": "20 AWG twisted pair",
+   "fuse": "",
+   "circuit": "CAN bus 3",
+   "note": "Phase 4"
+  },
+  {
+   "id": "C05",
+   "from": "viewer",
+   "fromPin": "CAN H/L",
+   "to": "teensy",
+   "toPin": "Bus 1 tap",
+   "type": "can",
+   "gauge": "20 AWG twisted pair",
+   "fuse": "",
+   "circuit": "CAN bus 1",
+   "note": "Diagnostic tap: DT 2-pin connector. No termination in the viewer"
+  }
+ ],
+ "buses": [
+  {
+   "id": "bus1",
+   "label": "CAN bus 1: build network",
+   "rate": "500 kbit/s",
+   "nodes": [
+    "esp32",
+    "teensy",
+    "dash",
+    "viewer"
+   ]
+  },
+  {
+   "id": "bus2",
+   "label": "CAN bus 2: engine (phase 3)",
+   "rate": "500 kbit/s",
+   "nodes": [
+    "teensy",
+    "ecu"
+   ]
+  },
+  {
+   "id": "bus3",
+   "label": "CAN bus 3: ABS (phase 4)",
+   "rate": "500 kbit/s",
+   "nodes": [
+    "teensy",
+    "abs"
+   ]
+  }
+ ],
+ "nodes": {
+  "esp32": "POWERBOX",
+  "teensy": "CHASSIS",
+  "dash": "DASH"
+ },
+ "messages": [
+  {
+   "id": 256,
+   "name": "PowerBox_Status",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 50,
+   "desc": "Power box state, every 50 ms.",
+   "signals": [
+    {
+     "name": "IgnOn",
+     "start": 0,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Ignition relay on (sensed)"
+    },
+    {
+     "name": "StarterOut",
+     "start": 1,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Starter relay driven"
+    },
+    {
+     "name": "FanOut",
+     "start": 2,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Fan relay driven"
+    },
+    {
+     "name": "AuxOut",
+     "start": 3,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Aux relay driven"
+    },
+    {
+     "name": "ClutchIn",
+     "start": 4,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Clutch pedal down"
+    },
+    {
+     "name": "FanOverride",
+     "start": 5,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Manual fan override on"
+    },
+    {
+     "name": "CrankLockout",
+     "start": 6,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Crank timed out or engine caught"
+    },
+    {
+     "name": "CltFault",
+     "start": 7,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Coolant sensor open or shorted"
+    },
+    {
+     "name": "EngineRPM",
+     "start": 8,
+     "len": 16,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 10000,
+     "unit": "rpm",
+     "desc": "From the DME tach signal"
+    },
+    {
+     "name": "CoolantTemp",
+     "start": 24,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": -40,
+     "min": -40,
+     "max": 215,
+     "unit": "degC",
+     "desc": "From the AEM sensor"
+    },
+    {
+     "name": "BatteryVolts",
+     "start": 32,
+     "len": 8,
+     "signed": false,
+     "factor": 0.1,
+     "offset": 0,
+     "min": 0,
+     "max": 25.5,
+     "unit": "V",
+     "desc": "Battery voltage"
+    },
+    {
+     "name": "Counter",
+     "start": 56,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Rolling counter, +1 per message"
+    }
+   ]
+  },
+  {
+   "id": 257,
+   "name": "PowerBox_Buttons",
+   "sender": "POWERBOX",
+   "len": 1,
+   "period": 100,
+   "desc": "Button states, every 100 ms.",
+   "signals": [
+    {
+     "name": "BtnIgn",
+     "start": 0,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "IGN held"
+    },
+    {
+     "name": "BtnStart",
+     "start": 1,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "START held"
+    },
+    {
+     "name": "BtnFan",
+     "start": 2,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "FAN held"
+    },
+    {
+     "name": "BtnAux",
+     "start": 3,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "AUX held"
+    }
+   ]
+  },
+  {
+   "id": 512,
+   "name": "Chassis_WheelSpeeds",
+   "sender": "CHASSIS",
+   "len": 8,
+   "period": 10,
+   "desc": "Four wheel speeds, every 10 ms.",
+   "signals": [
+    {
+     "name": "WheelFL",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.01,
+     "offset": 0,
+     "min": 0,
+     "max": 655.35,
+     "unit": "km/h",
+     "desc": "Front left"
+    },
+    {
+     "name": "WheelFR",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 0.01,
+     "offset": 0,
+     "min": 0,
+     "max": 655.35,
+     "unit": "km/h",
+     "desc": "Front right"
+    },
+    {
+     "name": "WheelRL",
+     "start": 32,
+     "len": 16,
+     "signed": false,
+     "factor": 0.01,
+     "offset": 0,
+     "min": 0,
+     "max": 655.35,
+     "unit": "km/h",
+     "desc": "Rear left (phase 2)"
+    },
+    {
+     "name": "WheelRR",
+     "start": 48,
+     "len": 16,
+     "signed": false,
+     "factor": 0.01,
+     "offset": 0,
+     "min": 0,
+     "max": 655.35,
+     "unit": "km/h",
+     "desc": "Rear right (phase 2)"
+    }
+   ]
+  },
+  {
+   "id": 513,
+   "name": "Chassis_Vehicle",
+   "sender": "CHASSIS",
+   "len": 8,
+   "period": 20,
+   "desc": "Vehicle speed, slip and logger state, every 20 ms.",
+   "signals": [
+    {
+     "name": "VehicleSpeed",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.01,
+     "offset": 0,
+     "min": 0,
+     "max": 655.35,
+     "unit": "km/h",
+     "desc": "Average of the front wheels"
+    },
+    {
+     "name": "Slip",
+     "start": 16,
+     "len": 16,
+     "signed": true,
+     "factor": 0.1,
+     "offset": 0,
+     "min": -100,
+     "max": 1000,
+     "unit": "%",
+     "desc": "Rear vs front speed; 0 until rear sensors exist"
+    },
+    {
+     "name": "LoggerOn",
+     "start": 32,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Writing to the SD card"
+    },
+    {
+     "name": "SdOk",
+     "start": 33,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "SD card found"
+    },
+    {
+     "name": "RearOk",
+     "start": 34,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Rear wheel sensors present"
+    },
+    {
+     "name": "Counter",
+     "start": 56,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Rolling counter"
+    }
+   ]
+  },
+  {
+   "id": 514,
+   "name": "Chassis_TractionRequest",
+   "sender": "CHASSIS",
+   "len": 2,
+   "period": 20,
+   "desc": "Phase 3: power cut request to a standalone ECU. Sent as zeros until then.",
+   "signals": [
+    {
+     "name": "TorqueCut",
+     "start": 0,
+     "len": 8,
+     "signed": false,
+     "factor": 0.5,
+     "offset": 0,
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "desc": "Requested power reduction"
+    },
+    {
+     "name": "TcActive",
+     "start": 8,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Traction control intervening"
+    },
+    {
+     "name": "LaunchActive",
+     "start": 9,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Launch control armed"
+    }
+   ]
+  }
+ ]
+}</script>
+<script>
+{
+const D=JSON.parse(document.getElementById("netdata").textContent);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const C=Object.fromEntries(D.components.map(c=>[c.id,c]));
+const T=D.types;
+const hex=n=>"0x"+n.toString(16).toUpperCase().padStart(3,"0");
+
+// ---------- header stats
+const relays=new Set(),fuses=new Set();
+D.wires.forEach(w=>[w.fromPin,w.toPin].forEach(p=>{const k=p.match(/^K\d+/);if(k)relays.add(k[0]);}));
+D.wires.forEach(w=>{if(w.fuse)fuses.add(w.fuse.split(" ")[0])});
+document.getElementById("stats").innerHTML=[[D.components.length,"components"],[D.wires.length,"wires"],[relays.size,"relays"],[fuses.size,"fuses"],[D.messages.length,"CAN messages"]].map(s=>`<span><b>${s[0]}</b>${s[1]}</span>`).join("");
+
+// ---------- views
+const views=["wiring","can","wires","files"];
+const show=()=>{const v=views.includes(location.hash.slice(1))?location.hash.slice(1):"wiring";views.forEach(x=>{document.getElementById("v-"+x).hidden=x!==v});document.querySelectorAll("nav a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});};
+addEventListener("hashchange",show);show();
+
+// ---------- diagram layout
+const CW=240,BW=200,RH=64,X0=16,Y0=34;
+const geo={};
+D.components.forEach(c=>{geo[c.id]={x:X0+c.col*CW,y:Y0+c.row*RH,w:BW,h:c.h*RH-14}});
+const W=X0+6*CW,H=Math.max(...D.components.map(c=>Y0+(c.row+c.h)*RH))+10;
+const svg=document.getElementById("svg");
+svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.setAttribute("width",W);svg.setAttribute("height",H);
+// bundles: one path per pair of components
+const bmap=new Map();
+D.wires.forEach(w=>{const k=[w.from,w.to].sort().join("|");if(!bmap.has(k))bmap.set(k,{a:w.from,b:w.to,wires:[]});bmap.get(k).wires.push(w)});
+const bundles=[...bmap.values()];
+bundles.forEach((b,i)=>{b.i=i;b.type=b.wires[0].type;});
+// anchor slots per component side
+const sideOf=(me,other)=>C[other].col>C[me].col?"r":C[other].col<C[me].col?"l":"r";
+const slots={};
+bundles.forEach(b=>{[[b.a,b.b],[b.b,b.a]].forEach(([m,o])=>{const k=m+sideOf(m,o);(slots[k]=slots[k]||[]).push({b,o})})});
+const anchor={};
+Object.entries(slots).forEach(([k,list])=>{const id=k.slice(0,-1),s=k.slice(-1),g=geo[id];list.sort((p,q)=>(geo[p.o].y+geo[p.o].h/2)-(geo[q.o].y+geo[q.o].h/2));list.forEach((e,j)=>{anchor[e.b.i+"|"+id]={x:s==="r"?g.x+g.w:g.x,y:g.y+g.h*(j+1)/(list.length+1),s}})});
+const path=b=>{const p=anchor[b.i+"|"+b.a],q=anchor[b.i+"|"+b.b];const dx=p.s===q.s?70:Math.max(40,Math.abs(q.x-p.x)/2);const c1=p.x+(p.s==="r"?dx:-dx),c2=q.x+(q.s==="r"?dx:-dx);return `M${p.x} ${p.y}C${c1} ${p.y} ${c2} ${q.y} ${q.x} ${q.y}`};
+const groups=["Power and ground","Relay boxes and fuses","Controllers","Sensors and future nodes","Engine and loads","Cluster and wheels"];
+svg.innerHTML=groups.map((g,i)=>`<text class="grouplabel" x="${X0+i*CW}" y="20">${esc(g)}</text>`).join("")
+ +`<g id="wl">${bundles.map(b=>`<path class="wire${b.wires.length>1?" multi":""}" data-b="${b.i}" d="${path(b)}" stroke="${T[b.type].color}"><title>${esc(b.wires.map(w=>w.id+" "+w.circuit).join("\n"))}</title></path>`).join("")}</g>`
+ +D.components.map(c=>{const g=geo[c.id];return `<g class="comp${c.group==="future"?" fut":""}" data-c="${esc(c.id)}" tabindex="0" role="button" aria-label="${esc(c.label)}"><rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="7"/><text x="${g.x+10}" y="${g.y+21}">${esc(c.label)}</text><text class="g" x="${g.x+10}" y="${g.y+38}">${esc(D.wires.filter(w=>w.from===c.id||w.to===c.id).length)} wires</text></g>`}).join("");
+
+// ---------- state + rendering
+const hiddenTypes=new Set();let sel=null,selBundle=null,query="";
+const chips=document.getElementById("chips");
+chips.innerHTML=Object.entries(T).map(([k,t])=>`<button class="chip" type="button" aria-pressed="true" data-t="${k}"><i style="background:${t.color}"></i>${esc(t.label)}</button>`).join("");
+chips.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;hiddenTypes.has(t)?hiddenTypes.delete(t):hiddenTypes.add(t);b.setAttribute("aria-pressed",!hiddenTypes.has(t));paint()});
+const matches=c=>!query||[c.label,c.desc,...D.wires.filter(w=>w.from===c.id||w.to===c.id).flatMap(w=>[w.circuit,w.fromPin,w.toPin,w.id])].join(" ").toLowerCase().includes(query);
+const paint=()=>{
+ const conn=new Set();
+ svg.querySelectorAll(".wire").forEach(p=>{const b=bundles[p.dataset.b];const vis=!b.wires.every(w=>hiddenTypes.has(w.type));p.style.display=vis?"":"none";const on=selBundle?b===selBundle:sel?(b.a===sel||b.b===sel):false;p.classList.toggle("on",on);p.classList.toggle("dim",(sel||selBundle)&&!on);if(on){conn.add(b.a);conn.add(b.b)}});
+ svg.querySelectorAll(".comp").forEach(g=>{const id=g.dataset.c;g.classList.toggle("sel",id===sel);g.classList.toggle("hit",!!query&&matches(C[id]));g.classList.toggle("dim",(!!(sel||selBundle)&&!conn.has(id))||(!!query&&!matches(C[id])))});
+ renderPanel();
+};
+const wireRow=(w,me)=>{const other=w.from===me?w.to:w.from,op=w.from===me?w.toPin:w.fromPin;return `<div class="w"><i style="background:${T[w.type].color}"></i><div><b>${esc(w.id)}</b> ${esc(w.circuit)} → <button class="link" type="button" data-go="${esc(other)}">${esc(C[other].label)}</button> · ${esc(op)}<small>${esc([T[w.type].label,w.gauge,w.fuse&&("fuse "+w.fuse),w.note].filter(Boolean).join(" · "))}</small></div></div>`};
+const panel=document.getElementById("panel");
+const renderPanel=()=>{
+ if(selBundle){const b=selBundle;panel.innerHTML=`<div class="kind">Wire bundle</div><h3>${esc(C[b.a].label)} ↔ ${esc(C[b.b].label)}</h3>`+b.wires.map(w=>`<div class="pin"><h4>${esc(w.id)}: ${esc(w.circuit)}</h4><div class="w"><i style="background:${T[w.type].color}"></i><div>${esc(C[w.from].label)} · ${esc(w.fromPin)} → ${esc(C[w.to].label)} · ${esc(w.toPin)}<small>${esc([T[w.type].label,w.gauge,w.fuse&&("fuse "+w.fuse),w.note].filter(Boolean).join(" · "))}</small></div></div></div>`).join("");return}
+ if(!sel){panel.innerHTML=`<div class="kind">Start here</div><h3>Click a component</h3><p>Its wires light up and every pin, fuse, gauge and destination is listed here. Click a wire to see the whole bundle.</p><p class="note">Dashed boxes are future nodes. Pin numbers on the DME and cluster come from the 1994 ETM, so they're named by function here.</p><h3 style="margin-top:14px">Try</h3><p><button class="link" type="button" data-go="boxB">Box B: smart</button>, <button class="link" type="button" data-go="esp32">ESP32-S3 power box</button>, <button class="link" type="button" data-go="latch">Latching relay</button>, <button class="link" type="button" data-go="teensy">Teensy 4.1</button></p>`;return}
+ const c=C[sel],ws=D.wires.filter(w=>w.from===sel||w.to===sel),pins=new Map();
+ ws.forEach(w=>{const p=w.from===sel?w.fromPin:w.toPin;if(!pins.has(p))pins.set(p,[]);pins.get(p).push(w)});
+ const sortKey=p=>{const m=p.match(/^(K|F|FA|FB)(\d+)/);return m?m[1]+String(m[2]).padStart(3,"0"):"~"+p};
+ panel.innerHTML=`<div class="kind">${esc(c.group)} · ${ws.length} wires</div><h3>${esc(c.label)}</h3><p>${esc(c.desc)}</p>`+[...pins.entries()].sort((a,b)=>sortKey(a[0]).localeCompare(sortKey(b[0]))).map(([p,list])=>`<div class="pin"><h4>${esc(p)}</h4>${list.map(w=>wireRow(w,sel)).join("")}</div>`).join("");
+};
+const select=id=>{sel=id;selBundle=null;paint();if(innerWidth<=1100)panel.scrollIntoView({behavior:"smooth",block:"start"})};
+svg.addEventListener("click",e=>{const g=e.target.closest(".comp");if(g){select(g.dataset.c);return}const p=e.target.closest(".wire");if(p){selBundle=bundles[p.dataset.b];sel=null;paint()}});
+svg.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.closest(".comp")){e.preventDefault();select(e.target.closest(".comp").dataset.c)}});
+panel.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){sel=b.dataset.go;selBundle=null;paint();const g=geo[sel],d=document.getElementById("diag");if(!d.classList.contains("fit"))d.scrollTo({left:g.x-40,top:g.y-40,behavior:"smooth"})}});
+document.getElementById("q").addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();paint()});
+document.getElementById("clearBtn").addEventListener("click",()=>{sel=null;selBundle=null;query="";document.getElementById("q").value="";paint()});
+const diag=document.getElementById("diag"),fitBtn=document.getElementById("fitBtn");
+const setFit=f=>{diag.classList.toggle("fit",f);fitBtn.textContent=f?"Actual size":"Fit to width"};
+fitBtn.addEventListener("click",()=>setFit(!diag.classList.contains("fit")));
+setFit(innerWidth>=900);
+paint();
+
+// ---------- CAN view
+const nodeName=id=>C[id]?C[id].label:id;
+document.getElementById("buses").innerHTML=D.buses.map(b=>`<div class="bus"><h3>${esc(b.label)} · ${esc(b.rate)}</h3><div class="line">${b.nodes.map(n=>{const c=C[n];const msgs=D.messages.filter(m=>D.nodes[n]===m.sender);const role=b.id==="bus2"?(n==="teensy"?"Gateway: will send traction requests (phase 3)":"Will read wheel speeds and traction requests"):b.id==="bus3"?(n==="teensy"?"Gateway: will read ABS wheel speeds (phase 4)":"Will send its own wheel speeds"):msgs.length?"Sends "+msgs.map(m=>m.name).join(", "):n==="viewer"?"Listens only":"Listens";return `<div class="node${c&&c.group==="future"?" fut":""}"><b>${esc(nodeName(n))}</b><small>${esc(role)}</small></div>`}).join("")}</div><div class="term">${b.id==="bus1"?"120 Ω at the ESP32 end and at the far end (the Teensy until the dash node exists). The viewer has none.":"120 Ω at each end of this bus."}</div></div>`).join("");
+const frameBits=n=>(47+8*n)*1.2;
+const bps=D.messages.reduce((t,m)=>t+frameBits(m.len)*1000/m.period,0);
+const pct=bps/500000*100;
+document.getElementById("loadPct").textContent=pct.toFixed(0)+"%";
+document.getElementById("loadBar").style.width=Math.min(100,pct*2)+"%";
+document.getElementById("loadTxt").textContent=`about ${pct.toFixed(1)}% (${Math.round(bps/1000)} kbit/s of 500). Keep it under about 50%.`;
+const hues=["#c8102e","#2f6fdb","#1f9d55","#f08a24","#8b5cf6","#0e9aa7","#b4417d","#6b7280","#a16207","#4f46e5","#be123c","#15803d"];
+const msgT=document.querySelector("#msgT tbody");
+msgT.innerHTML=D.messages.map((m,i)=>`<tr class="click" data-m="${i}" tabindex="0"><td class="mono">${hex(m.id)}</td><td>${esc(m.name)}</td><td>${esc(m.sender)}</td><td>${m.period} ms</td><td>${m.len}</td></tr>`).join("");
+const showMsg=i=>{const m=D.messages[i];msgT.querySelectorAll("tr").forEach(r=>r.classList.toggle("cur",+r.dataset.m===i));
+ const bitSig=[];m.signals.forEach((s,k)=>{for(let b=s.start;b<s.start+s.len;b++)bitSig[b]=k});
+ let grid=`<div></div>`+[7,6,5,4,3,2,1,0].map(b=>`<div class="h">bit ${b}</div>`).join("");
+ for(let by=0;by<m.len;by++){grid+=`<div class="h">byte ${by}</div>`;for(let bit=7;bit>=0;bit--){const k=bitSig[by*8+bit];const s=k==null?null:m.signals[k];grid+=s?`<div class="b" style="background:${hues[k%hues.length]}" title="${esc(s.name)}">${by*8+bit===s.start?esc(s.name):""}</div>`:`<div class="b e">–</div>`}}
+ document.getElementById("msgDetail").innerHTML=`<h3><span class="mono">${hex(m.id)}</span> ${esc(m.name)}</h3><p>${esc(m.desc)} Sent by ${esc(m.sender)}, ${m.len} bytes.</p><div class="scroll"><div class="bytes" style="min-width:520px">${grid}</div></div><div class="scroll"><table class="stack"><thead><tr><th>Signal</th><th>Bits</th><th>Scale</th><th>Range</th><th>Meaning</th></tr></thead><tbody>${m.signals.map((s,k)=>`<tr><td><span class="swatch" style="background:${hues[k%hues.length]}"></span>${esc(s.name)}</td><td class="mono">${s.start}–${s.start+s.len-1}${s.signed?" signed":""}</td><td>${esc((s.factor!==1?"× "+s.factor:"")+(s.offset?" "+(s.offset>0?"+ ":"− ")+Math.abs(s.offset):"")||"raw")}</td><td>${esc(s.min+" to "+s.max+(s.unit?" "+s.unit:""))}</td><td>${esc(s.desc)}</td></tr>`).join("")}</tbody></table></div>`;};
+msgT.addEventListener("click",e=>{const r=e.target.closest("tr");if(r)showMsg(+r.dataset.m)});
+msgT.addEventListener("keydown",e=>{const r=e.target.closest("tr");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();showMsg(+r.dataset.m)}});
+showMsg(2);
+
+// ---------- wire list
+const wt=document.getElementById("wt");
+wt.innerHTML=`<option value="">All types</option>`+Object.entries(T).map(([k,t])=>`<option value="${k}">${esc(t.label)}</option>`).join("");
+const wireT=document.querySelector("#wireT tbody");
+const filtered=()=>{const q=document.getElementById("wq").value.trim().toLowerCase(),t=wt.value;return D.wires.filter(w=>(!t||w.type===t)&&(!q||[w.id,C[w.from].label,w.fromPin,C[w.to].label,w.toPin,w.gauge,w.fuse,w.circuit,w.note].join(" ").toLowerCase().includes(q)))};
+const renderWires=()=>{const ws=filtered();document.getElementById("wcount").textContent=`${ws.length} of ${D.wires.length} wires`;wireT.innerHTML=ws.map(w=>`<tr><td class="mono">${esc(w.id)}</td><td>${esc(C[w.from].label)}<br><span class="note">${esc(w.fromPin)}</span></td><td>${esc(C[w.to].label)}<br><span class="note">${esc(w.toPin)}</span></td><td><span class="swatch" style="background:${T[w.type].color}"></span>${esc(T[w.type].label)}</td><td>${esc(w.gauge)}</td><td>${esc(w.fuse)}</td><td>${esc(w.circuit)}</td><td>${esc(w.note)}</td></tr>`).join("")};
+document.getElementById("wq").addEventListener("input",renderWires);wt.addEventListener("change",renderWires);renderWires();
+document.getElementById("copyCsv").addEventListener("click",async()=>{const q=v=>`"${String(v).replace(/"/g,'""')}"`;const rows=[["Wire","From","From pin","To","To pin","Type","Gauge","Fuse","Circuit","Notes"],...filtered().map(w=>[w.id,C[w.from].label,w.fromPin,C[w.to].label,w.toPin,T[w.type].label,w.gauge,w.fuse,w.circuit,w.note])];const msg=document.getElementById("copyMsg");try{await navigator.clipboard.writeText(rows.map(r=>r.map(q).join(",")).join("\n"));msg.textContent="Copied."}catch(e){msg.textContent="Copy was blocked by the browser."}});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,503 @@
+# Power, relay boxes and fuse blocks
+# Generated from data/network.py. Render with: wireviz harness-power-relays.yml
+
+metadata:
+  title: "Power, relay boxes and fuse blocks"
+
+connectors:
+  battery:
+    type: "Battery"
+    pinlabels: ["+", "\u2212"]
+  kill:
+    type: "Master kill switch"
+    pinlabels: ["Main in", "Main out", "Aux contact in", "Aux contact out"]
+  starter:
+    type: "Starter motor"
+    pinlabels: ["B+ stud", "Terminal 50"]
+  alt:
+    type: "Alternator"
+    pinlabels: ["B+"]
+  midi:
+    type: "100 A MIDI fuse"
+    pinlabels: ["In", "Out"]
+  boxA:
+    type: "Box A: DME logic"
+    pinlabels: ["B+ input", "Ground", "K1 \u00b7 87 (F1 30 A)", "K1 \u00b7 86 coil +", "K1 \u00b7 85 coil \u2212", "K2 \u00b7 87 (F2 15 A)", "K2 \u00b7 86 coil +", "K2 \u00b7 85 coil \u2212", "F4 5 A", "F5 5 A"]
+  boxB:
+    type: "Box B: smart"
+    pinlabels: ["B+ input", "Ground", "K4 \u00b7 85 coil \u2212", "K4 \u00b7 87 (F7 30 A)", "F12 5 A", "K4 \u00b7 86 coil +", "K5 \u00b7 87 (F8 30 A)", "K5 \u00b7 86 coil +", "K5 \u00b7 85 coil \u2212", "K6 \u00b7 87 (F9 15 A)", "K6 \u00b7 86 coil +", "K6 \u00b7 85 coil \u2212", "K7 \u00b7 87 (F10 15 A)", "K7 \u00b7 86 coil +", "K7 \u00b7 85 coil \u2212"]
+  chassisgnd:
+    type: "Chassis ground"
+    pinlabels: ["Main"]
+  enginegnd:
+    type: "Engine ground"
+    pinlabels: ["Block strap"]
+  fan:
+    type: "Electric fan"
+    pinlabels: ["\u2212", "+"]
+  pump:
+    type: "Fuel pump"
+    pinlabels: ["\u2212", "+"]
+  tempsw:
+    type: "Backup fan temp switch"
+    pinlabels: ["Ground", "Switch"]
+  fbA:
+    type: "Fuse block A: DME bus"
+    pinlabels: ["Bus in", "FA4 5 A", "FA1 10 A", "FA2 15 A", "FA3 10 A"]
+  fbB:
+    type: "Fuse block B: ignition bus"
+    pinlabels: ["FB2 5 A", "Bus in", "FB4 5 A", "FB1 15 A", "FB3 5 A", "FB5 5 A"]
+  dme:
+    type: "DME (Motronic 3.1)"
+    pinlabels: ["Main relay control", "Fuel pump relay control", "Terminal 30 (memory)", "Main relay power input", "Terminal 15 input"]
+  cluster:
+    type: "E36 gauge cluster"
+    pinlabels: ["Terminal 30", "Terminal 15"]
+  engact:
+    type: "Idle valve, VANOS, tank vent"
+    pinlabels: ["+ feed"]
+  inj:
+    type: "Injectors (6)"
+    pinlabels: ["Common +"]
+  o2:
+    type: "O2 sensor"
+    pinlabels: ["Heater +"]
+  toggle:
+    type: "Covered kill toggle"
+    pinlabels: ["In", "Out"]
+  latch:
+    type: "Latching relay (ignition hold)"
+    pinlabels: ["COM", "NO"]
+  clutch:
+    type: "Clutch switch"
+    pinlabels: ["In", "Out (pedal down)"]
+  uln:
+    type: "ULN2803A relay driver"
+    pinlabels: ["OUT3", "OUT4", "OUT5"]
+  aux:
+    type: "Aux / lights"
+    pinlabels: ["+"]
+  coils:
+    type: "Ignition coils (6)"
+    pinlabels: ["Common +"]
+  buck2:
+    type: "Teensy 5 V buck"
+    pinlabels: ["12 V in"]
+
+cables:
+  P01:
+    wirecount: 1
+    gauge: 2 AWG
+    colors: [RD]
+    notes: "Battery feed; 1/0 AWG if the run from a trunk battery is long"
+  P02:
+    wirecount: 1
+    gauge: 2 AWG
+    colors: [RD]
+    notes: "Battery feed"
+  P03:
+    wirecount: 1
+    gauge: 6 AWG
+    colors: [RD]
+    notes: "Charge feed; Charging current passes the kill switch, so killing it also stops charging"
+  P04:
+    wirecount: 1
+    gauge: 4 AWG
+    colors: [RD]
+    notes: "Main feed"
+  P05:
+    wirecount: 1
+    gauge: 8 AWG
+    colors: [RD]
+    notes: "Box A feed; fuse 100 A"
+  P06:
+    wirecount: 1
+    gauge: 8 AWG
+    colors: [RD]
+    notes: "Box B feed; fuse 100 A"
+  G01:
+    wirecount: 1
+    gauge: 2 AWG
+    colors: [BK]
+    notes: "Battery ground"
+  G02:
+    wirecount: 1
+    gauge: 2 AWG
+    colors: [BK]
+    notes: "Engine ground strap"
+  G03:
+    wirecount: 1
+    gauge: 12 AWG
+    colors: [BK]
+    notes: "Box A ground"
+  G04:
+    wirecount: 1
+    gauge: 12 AWG
+    colors: [BK]
+    notes: "Box B ground"
+  G10:
+    wirecount: 1
+    gauge: 14 AWG
+    colors: [BK]
+    notes: "Fan ground"
+  G11:
+    wirecount: 1
+    gauge: 14 AWG
+    colors: [BK]
+    notes: "Fuel pump ground"
+  G12:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BK]
+    notes: "Ignition relay coil ground"
+  G13:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BK]
+    notes: "Backup fan switch ground; Skip if the switch body grounds through the radiator"
+  A01:
+    wirecount: 1
+    gauge: 10 AWG
+    colors: [OG]
+    notes: "DME main relay output; fuse F1 30 A"
+  A02:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "DME main relay coil feed; fuse FB2 5 A; Check ETM: some M50s feed this coil from terminal 30"
+  A03:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BU]
+    notes: "DME main relay control; The DME grounds this to close K1"
+  A04:
+    wirecount: 1
+    gauge: 14 AWG
+    colors: [OG]
+    notes: "Fuel pump; fuse F2 15 A; 15 A matches the factory fuse"
+  A05:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "Fuel pump relay coil feed; fuse FA4 5 A"
+  A06:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BU]
+    notes: "Fuel pump relay control; The DME runs the pump about 1 s at key-on, then only with the engine turning"
+  A07:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [RD]
+    notes: "DME constant power; fuse F4 5 A"
+  A08:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [RD]
+    notes: "Cluster constant power; fuse F5 5 A; Clock, odometer, service interval memory"
+  A09:
+    wirecount: 1
+    gauge: 16 AWG
+    colors: [OG]
+    notes: "DME power; fuse FA1 10 A"
+  A10:
+    wirecount: 1
+    gauge: 16 AWG
+    colors: [OG]
+    notes: "Idle valve, VANOS, tank vent; fuse FA1 10 A"
+  A11:
+    wirecount: 1
+    gauge: 14 AWG
+    colors: [OG]
+    notes: "Injectors; fuse FA2 15 A"
+  A12:
+    wirecount: 1
+    gauge: 16 AWG
+    colors: [OG]
+    notes: "O2 sensor heater; fuse FA3 10 A"
+  B01:
+    wirecount: 1
+    gauge: 10 AWG
+    colors: [OG]
+    notes: "Ignition (terminal 15) bus; fuse F7 30 A"
+  B02:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [RD]
+    notes: "Ignition hold chain; fuse F12 5 A"
+  B03:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [RD]
+    notes: "Ignition hold chain; fuse F12 5 A"
+  B04:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [RD]
+    notes: "Ignition hold chain; fuse F12 5 A"
+  B05:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "Ignition relay coil; fuse F12 5 A; Latched contact keeps ignition on through an ESP32 reset"
+  B06:
+    wirecount: 1
+    gauge: 12 AWG
+    colors: [OG]
+    notes: "Starter solenoid; fuse F8 30 A"
+  B07:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "Starter relay coil feed; fuse FB4 5 A"
+  B08:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "Starter relay coil feed; fuse FB4 5 A; Hardware interlock: no clutch, no crank"
+  B09:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BU]
+    notes: "Starter relay control; ESP32 GPIO12"
+  B10:
+    wirecount: 1
+    gauge: 14 AWG
+    colors: [OG]
+    notes: "Fan; fuse F9 15 A"
+  B11:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "Fan relay coil feed; fuse FB4 5 A"
+  B12:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BU]
+    notes: "Fan relay control; ESP32 GPIO13"
+  B13:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BU]
+    notes: "Fan relay backup; Temp switch grounds the coil when hot"
+  B14:
+    wirecount: 1
+    gauge: 14 AWG
+    colors: [OG]
+    notes: "Aux output; fuse F10 15 A"
+  B15:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "Aux relay coil feed; fuse FB4 5 A"
+  B16:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BU]
+    notes: "Aux relay control; ESP32 GPIO14"
+  T01:
+    wirecount: 1
+    gauge: 14 AWG
+    colors: [OG]
+    notes: "Ignition coils; fuse FB1 15 A"
+  T02:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "DME ignition input; fuse FB2 5 A"
+  T03:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "Cluster ignition power; fuse FB3 5 A"
+  T04:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [OG]
+    notes: "Teensy supply; fuse FB5 5 A"
+
+connections:
+  -
+    - battery: [1]
+    - P01: [1]
+    - kill: [1]
+  -
+    - kill: [2]
+    - P02: [1]
+    - starter: [1]
+  -
+    - alt: [1]
+    - P03: [1]
+    - starter: [1]
+  -
+    - starter: [1]
+    - P04: [1]
+    - midi: [1]
+  -
+    - midi: [2]
+    - P05: [1]
+    - boxA: [1]
+  -
+    - midi: [2]
+    - P06: [1]
+    - boxB: [1]
+  -
+    - battery: [2]
+    - G01: [1]
+    - chassisgnd: [1]
+  -
+    - enginegnd: [1]
+    - G02: [1]
+    - chassisgnd: [1]
+  -
+    - boxA: [2]
+    - G03: [1]
+    - chassisgnd: [1]
+  -
+    - boxB: [2]
+    - G04: [1]
+    - chassisgnd: [1]
+  -
+    - fan: [1]
+    - G10: [1]
+    - chassisgnd: [1]
+  -
+    - pump: [1]
+    - G11: [1]
+    - chassisgnd: [1]
+  -
+    - boxB: [3]
+    - G12: [1]
+    - chassisgnd: [1]
+  -
+    - tempsw: [1]
+    - G13: [1]
+    - chassisgnd: [1]
+  -
+    - boxA: [3]
+    - A01: [1]
+    - fbA: [1]
+  -
+    - fbB: [1]
+    - A02: [1]
+    - boxA: [4]
+  -
+    - boxA: [5]
+    - A03: [1]
+    - dme: [1]
+  -
+    - boxA: [6]
+    - A04: [1]
+    - pump: [2]
+  -
+    - fbA: [2]
+    - A05: [1]
+    - boxA: [7]
+  -
+    - boxA: [8]
+    - A06: [1]
+    - dme: [2]
+  -
+    - boxA: [9]
+    - A07: [1]
+    - dme: [3]
+  -
+    - boxA: [10]
+    - A08: [1]
+    - cluster: [1]
+  -
+    - fbA: [3]
+    - A09: [1]
+    - dme: [4]
+  -
+    - fbA: [3]
+    - A10: [1]
+    - engact: [1]
+  -
+    - fbA: [4]
+    - A11: [1]
+    - inj: [1]
+  -
+    - fbA: [5]
+    - A12: [1]
+    - o2: [1]
+  -
+    - boxB: [4]
+    - B01: [1]
+    - fbB: [2]
+  -
+    - boxB: [5]
+    - B02: [1]
+    - kill: [3]
+  -
+    - kill: [4]
+    - B03: [1]
+    - toggle: [1]
+  -
+    - toggle: [2]
+    - B04: [1]
+    - latch: [1]
+  -
+    - latch: [2]
+    - B05: [1]
+    - boxB: [6]
+  -
+    - boxB: [7]
+    - B06: [1]
+    - starter: [2]
+  -
+    - fbB: [3]
+    - B07: [1]
+    - clutch: [1]
+  -
+    - clutch: [2]
+    - B08: [1]
+    - boxB: [8]
+  -
+    - boxB: [9]
+    - B09: [1]
+    - uln: [1]
+  -
+    - boxB: [10]
+    - B10: [1]
+    - fan: [2]
+  -
+    - fbB: [3]
+    - B11: [1]
+    - boxB: [11]
+  -
+    - boxB: [12]
+    - B12: [1]
+    - uln: [2]
+  -
+    - boxB: [12]
+    - B13: [1]
+    - tempsw: [2]
+  -
+    - boxB: [13]
+    - B14: [1]
+    - aux: [1]
+  -
+    - fbB: [3]
+    - B15: [1]
+    - boxB: [14]
+  -
+    - boxB: [15]
+    - B16: [1]
+    - uln: [3]
+  -
+    - fbB: [4]
+    - T01: [1]
+    - coils: [1]
+  -
+    - fbB: [1]
+    - T02: [1]
+    - dme: [5]
+  -
+    - fbB: [5]
+    - T03: [1]
+    - cluster: [2]
+  -
+    - fbB: [6]
+    - T04: [1]
+    - buck2: [1]

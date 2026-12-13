@@ -1,0 +1,352 @@
+# ESP32 power box, buttons, sensors and cluster
+# Generated from data/network.py. Render with: wireviz harness-controller.yml
+
+metadata:
+  title: "ESP32 power box, buttons, sensors and cluster"
+
+connectors:
+  esp32:
+    type: "ESP32-S3 power box"
+    pinlabels: ["GND", "Sensor GND", "12 V in", "GPIO1 battery sense", "GPIO15 ignition sense", "GPIO4", "GPIO5", "GPIO6", "GPIO16", "GPIO10", "GPIO11", "GPIO12", "GPIO13", "GPIO14", "GPIO9 tach", "GPIO7 clutch sense", "GPIO2", "GPIO21 speed out"]
+  chassisgnd:
+    type: "Chassis ground"
+    pinlabels: ["Star point", "Main"]
+  teensy:
+    type: "Teensy 4.1 chassis node"
+    pinlabels: ["GND", "VIN"]
+  buck2:
+    type: "Teensy 5 V buck"
+    pinlabels: ["GND", "5 V out"]
+  cluster:
+    type: "E36 gauge cluster"
+    pinlabels: ["Ground", "Tach input", "Speed input", "Speed output", "Charge lamp", "Gauge inputs", "Check engine lamp"]
+  clt:
+    type: "Coolant temp sensor"
+    pinlabels: ["Ground", "Signal"]
+  boxB:
+    type: "Box B: smart"
+    pinlabels: ["F11 5 A"]
+  uln:
+    type: "ULN2803A relay driver"
+    pinlabels: ["COM", "IN1", "IN2", "IN3", "IN4", "IN5", "OUT1", "OUT2"]
+  latch:
+    type: "Latching relay (ignition hold)"
+    pinlabels: ["Coil +", "SET coil \u2212", "RESET coil \u2212"]
+  vr1:
+    type: "VR conditioner 1 (front)"
+    pinlabels: ["VCC"]
+  vr2:
+    type: "VR conditioner 2 (rear)"
+    pinlabels: ["VCC"]
+  fbB:
+    type: "Fuse block B: ignition bus"
+    pinlabels: ["FB6 5 A"]
+  panel:
+    type: "Button panel"
+    pinlabels: ["IGN", "START", "FAN", "AUX"]
+  dme:
+    type: "DME (Motronic 3.1)"
+    pinlabels: ["Tach output (TD)", "Vehicle speed input", "Check engine lamp"]
+  clutch:
+    type: "Clutch switch"
+    pinlabels: ["Out (pedal down)"]
+  alt:
+    type: "Alternator"
+    pinlabels: ["D+ exciter"]
+  clustsens:
+    type: "Cluster senders"
+    pinlabels: ["Senders"]
+
+cables:
+  G05:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BK]
+    notes: "Controller ground; Same star point as the Teensy"
+  G06:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BK]
+    notes: "Teensy ground"
+  G07:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BK]
+    notes: "Teensy buck ground"
+  G09:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BK]
+    notes: "Cluster ground; Use every ground pin the cluster has"
+  G14:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BK]
+    notes: "Coolant sensor ground; Ground at the controller, not the engine"
+  B17:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [RD]
+    notes: "Controller power; fuse F11 5 A; Through the 1N5822 diode, 1.5KE24A TVS and buck converter"
+  B18:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [RD]
+    notes: "Flyback diode return; fuse F11 5 A"
+  B19:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [RD]
+    notes: "Latching relay coil supply; fuse F11 5 A"
+  B20:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Battery voltage; fuse F11 5 A; 100 k\u03a9 / 22 k\u03a9 divider to the ADC"
+  T05:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [RD]
+    notes: "Teensy 5 V"
+  T06:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [RD]
+    notes: "VR conditioner 5 V"
+  T07:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [RD]
+    notes: "VR conditioner 5 V"
+  T08:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Ignition sense; fuse FB6 5 A; Through a PC817 optocoupler"
+  S01:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "IGN button; Other side of each button to ground"
+  S02:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "START button"
+  S03:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "FAN button"
+  S04:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "AUX button"
+  S05:
+    wirecount: 1
+    colors: [BU]
+    notes: "Ignition latch SET; board"
+  S06:
+    wirecount: 1
+    colors: [BU]
+    notes: "Ignition latch RESET; board"
+  S07:
+    wirecount: 1
+    colors: [BU]
+    notes: "Starter control; board"
+  S08:
+    wirecount: 1
+    colors: [BU]
+    notes: "Fan control; board"
+  S09:
+    wirecount: 1
+    colors: [BU]
+    notes: "Aux control; board"
+  S10:
+    wirecount: 1
+    colors: [BU]
+    notes: "Ignition latch SET; board"
+  S11:
+    wirecount: 1
+    colors: [BU]
+    notes: "Ignition latch RESET; board"
+  S12:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Tach"
+  S13:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Tach to controller; Through a PC817 with a 10 k\u03a9 resistor so the cluster still sees a clean signal"
+  S14:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Clutch sense; Through a PC817"
+  S15:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [GN]
+    notes: "Coolant temp; 2.2 k\u03a9 pull-up to 3.3 V"
+  S16:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Speedometer; Through a 2N2222 transistor"
+  S17:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Speed to DME; Stock: the cluster passes speed on to the DME"
+  S18:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BU]
+    notes: "Alternator exciter; Add a 68\u2013100 \u03a9 5 W resistor in parallel as a backup"
+  S19:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [GN]
+    notes: "Fuel, temp gauge, oil pressure"
+  S20:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Check engine light"
+
+connections:
+  -
+    - esp32: [1]
+    - G05: [1]
+    - chassisgnd: [1]
+  -
+    - teensy: [1]
+    - G06: [1]
+    - chassisgnd: [1]
+  -
+    - buck2: [1]
+    - G07: [1]
+    - chassisgnd: [1]
+  -
+    - cluster: [1]
+    - G09: [1]
+    - chassisgnd: [2]
+  -
+    - clt: [1]
+    - G14: [1]
+    - esp32: [2]
+  -
+    - boxB: [1]
+    - B17: [1]
+    - esp32: [3]
+  -
+    - boxB: [1]
+    - B18: [1]
+    - uln: [1]
+  -
+    - boxB: [1]
+    - B19: [1]
+    - latch: [1]
+  -
+    - boxB: [1]
+    - B20: [1]
+    - esp32: [4]
+  -
+    - buck2: [2]
+    - T05: [1]
+    - teensy: [2]
+  -
+    - buck2: [2]
+    - T06: [1]
+    - vr1: [1]
+  -
+    - buck2: [2]
+    - T07: [1]
+    - vr2: [1]
+  -
+    - fbB: [1]
+    - T08: [1]
+    - esp32: [5]
+  -
+    - panel: [1]
+    - S01: [1]
+    - esp32: [6]
+  -
+    - panel: [2]
+    - S02: [1]
+    - esp32: [7]
+  -
+    - panel: [3]
+    - S03: [1]
+    - esp32: [8]
+  -
+    - panel: [4]
+    - S04: [1]
+    - esp32: [9]
+  -
+    - esp32: [10]
+    - S05: [1]
+    - uln: [2]
+  -
+    - esp32: [11]
+    - S06: [1]
+    - uln: [3]
+  -
+    - esp32: [12]
+    - S07: [1]
+    - uln: [4]
+  -
+    - esp32: [13]
+    - S08: [1]
+    - uln: [5]
+  -
+    - esp32: [14]
+    - S09: [1]
+    - uln: [6]
+  -
+    - latch: [2]
+    - S10: [1]
+    - uln: [7]
+  -
+    - latch: [3]
+    - S11: [1]
+    - uln: [8]
+  -
+    - dme: [1]
+    - S12: [1]
+    - cluster: [2]
+  -
+    - dme: [1]
+    - S13: [1]
+    - esp32: [15]
+  -
+    - clutch: [1]
+    - S14: [1]
+    - esp32: [16]
+  -
+    - clt: [2]
+    - S15: [1]
+    - esp32: [17]
+  -
+    - esp32: [18]
+    - S16: [1]
+    - cluster: [3]
+  -
+    - cluster: [4]
+    - S17: [1]
+    - dme: [2]
+  -
+    - cluster: [5]
+    - S18: [1]
+    - alt: [1]
+  -
+    - clustsens: [1]
+    - S19: [1]
+    - cluster: [6]
+  -
+    - dme: [3]
+    - S20: [1]
+    - cluster: [7]

@@ -1,0 +1,91 @@
+VERSION ""
+
+
+NS_ :
+
+BS_:
+
+BU_: POWERBOX CHASSIS DASH
+
+
+BO_ 256 PowerBox_Status: 8 POWERBOX
+ SG_ IgnOn : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ StarterOut : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ FanOut : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ AuxOut : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ ClutchIn : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ FanOverride : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ CrankLockout : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ CltFault : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ EngineRPM : 8|16@1+ (1,0) [0|10000] "rpm" CHASSIS,DASH
+ SG_ CoolantTemp : 24|8@1+ (1,-40) [-40|215] "degC" CHASSIS,DASH
+ SG_ BatteryVolts : 32|8@1+ (0.1,0) [0|25.5] "V" CHASSIS,DASH
+ SG_ Counter : 56|8@1+ (1,0) [0|255] "" CHASSIS,DASH
+
+BO_ 257 PowerBox_Buttons: 1 POWERBOX
+ SG_ BtnIgn : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ BtnStart : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ BtnFan : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ BtnAux : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+
+BO_ 512 Chassis_WheelSpeeds: 8 CHASSIS
+ SG_ WheelFL : 0|16@1+ (0.01,0) [0|655.35] "km/h" POWERBOX,DASH
+ SG_ WheelFR : 16|16@1+ (0.01,0) [0|655.35] "km/h" POWERBOX,DASH
+ SG_ WheelRL : 32|16@1+ (0.01,0) [0|655.35] "km/h" POWERBOX,DASH
+ SG_ WheelRR : 48|16@1+ (0.01,0) [0|655.35] "km/h" POWERBOX,DASH
+
+BO_ 513 Chassis_Vehicle: 8 CHASSIS
+ SG_ VehicleSpeed : 0|16@1+ (0.01,0) [0|655.35] "km/h" POWERBOX,DASH
+ SG_ Slip : 16|16@1- (0.1,0) [-100|1000] "%" POWERBOX,DASH
+ SG_ LoggerOn : 32|1@1+ (1,0) [0|1] "" POWERBOX,DASH
+ SG_ SdOk : 33|1@1+ (1,0) [0|1] "" POWERBOX,DASH
+ SG_ RearOk : 34|1@1+ (1,0) [0|1] "" POWERBOX,DASH
+ SG_ Counter : 56|8@1+ (1,0) [0|255] "" POWERBOX,DASH
+
+BO_ 514 Chassis_TractionRequest: 2 CHASSIS
+ SG_ TorqueCut : 0|8@1+ (0.5,0) [0|100] "%" POWERBOX,DASH
+ SG_ TcActive : 8|1@1+ (1,0) [0|1] "" POWERBOX,DASH
+ SG_ LaunchActive : 9|1@1+ (1,0) [0|1] "" POWERBOX,DASH
+
+
+CM_ BO_ 256 "Power box state, every 50 ms.";
+CM_ SG_ 256 IgnOn "Ignition relay on (sensed)";
+CM_ SG_ 256 StarterOut "Starter relay driven";
+CM_ SG_ 256 FanOut "Fan relay driven";
+CM_ SG_ 256 AuxOut "Aux relay driven";
+CM_ SG_ 256 ClutchIn "Clutch pedal down";
+CM_ SG_ 256 FanOverride "Manual fan override on";
+CM_ SG_ 256 CrankLockout "Crank timed out or engine caught";
+CM_ SG_ 256 CltFault "Coolant sensor open or shorted";
+CM_ SG_ 256 EngineRPM "From the DME tach signal";
+CM_ SG_ 256 CoolantTemp "From the AEM sensor";
+CM_ SG_ 256 BatteryVolts "Battery voltage";
+CM_ SG_ 256 Counter "Rolling counter, +1 per message";
+CM_ BO_ 257 "Button states, every 100 ms.";
+CM_ SG_ 257 BtnIgn "IGN held";
+CM_ SG_ 257 BtnStart "START held";
+CM_ SG_ 257 BtnFan "FAN held";
+CM_ SG_ 257 BtnAux "AUX held";
+CM_ BO_ 512 "Four wheel speeds, every 10 ms.";
+CM_ SG_ 512 WheelFL "Front left";
+CM_ SG_ 512 WheelFR "Front right";
+CM_ SG_ 512 WheelRL "Rear left (phase 2)";
+CM_ SG_ 512 WheelRR "Rear right (phase 2)";
+CM_ BO_ 513 "Vehicle speed, slip and logger state, every 20 ms.";
+CM_ SG_ 513 VehicleSpeed "Average of the front wheels";
+CM_ SG_ 513 Slip "Rear vs front speed; 0 until rear sensors exist";
+CM_ SG_ 513 LoggerOn "Writing to the SD card";
+CM_ SG_ 513 SdOk "SD card found";
+CM_ SG_ 513 RearOk "Rear wheel sensors present";
+CM_ SG_ 513 Counter "Rolling counter";
+CM_ BO_ 514 "Phase 3: power cut request to a standalone ECU. Sent as zeros until then.";
+CM_ SG_ 514 TorqueCut "Requested power reduction";
+CM_ SG_ 514 TcActive "Traction control intervening";
+CM_ SG_ 514 LaunchActive "Launch control armed";
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 10000;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_ "GenMsgCycleTime" BO_ 256 50;
+BA_ "GenMsgCycleTime" BO_ 257 100;
+BA_ "GenMsgCycleTime" BO_ 512 10;
+BA_ "GenMsgCycleTime" BO_ 513 20;
+BA_ "GenMsgCycleTime" BO_ 514 20;

@@ -1,0 +1,185 @@
+# Wheel speed and CAN
+# Generated from data/network.py. Render with: wireviz harness-wheels-can.yml
+
+metadata:
+  title: "Wheel speed and CAN"
+
+connectors:
+  vr1:
+    type: "VR conditioner 1 (front)"
+    pinlabels: ["GND", "IN1 \u00b1", "IN2 \u00b1", "OUT1", "OUT2"]
+  chassisgnd:
+    type: "Chassis ground"
+    pinlabels: ["Star point"]
+  vr2:
+    type: "VR conditioner 2 (rear)"
+    pinlabels: ["GND", "IN1 \u00b1", "IN2 \u00b1", "OUT1", "OUT2"]
+  wsFL:
+    type: "Wheel sensor FL"
+    pinlabels: ["Sensor \u00b1"]
+  wsFR:
+    type: "Wheel sensor FR"
+    pinlabels: ["Sensor \u00b1"]
+  wsRL:
+    type: "Wheel sensor RL"
+    pinlabels: ["Sensor \u00b1"]
+  wsRR:
+    type: "Wheel sensor RR"
+    pinlabels: ["Sensor \u00b1"]
+  teensy:
+    type: "Teensy 4.1 chassis node"
+    pinlabels: ["Pin 2 (FL)", "Pin 3 (FR)", "Pin 4 (RL)", "Pin 5 (RR)", "CAN1 H/L (pins 22/23)", "CAN2 H/L (pins 1/0)", "CAN3 H/L (pins 31/30)", "Bus 1 tap"]
+  esp32:
+    type: "ESP32-S3 power box"
+    pinlabels: ["CAN H/L (GPIO17/18)"]
+  dash:
+    type: "Dash / logger node (future)"
+    pinlabels: ["CAN H/L"]
+  ecu:
+    type: "Standalone ECU (future)"
+    pinlabels: ["CAN H/L"]
+  abs:
+    type: "ABS unit (future)"
+    pinlabels: ["CAN H/L"]
+  viewer:
+    type: "CAN viewer"
+    pinlabels: ["CAN H/L"]
+
+cables:
+  G15:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BK]
+    notes: "VR conditioner ground"
+  G16:
+    wirecount: 1
+    gauge: 18 AWG
+    colors: [BK]
+    notes: "VR conditioner ground"
+  W01:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [GN]
+    notes: "Wheel speed FL; shielded pair; Shield grounded at the conditioner end only"
+  W02:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [GN]
+    notes: "Wheel speed FR; shielded pair"
+  W03:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [GN]
+    notes: "Wheel speed RL; shielded pair; Phase 2"
+  W04:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [GN]
+    notes: "Wheel speed RR; shielded pair; Phase 2"
+  W05:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Wheel speed FL; 4.7 k\u03a9 pull-up to 3.3 V"
+  W06:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Wheel speed FR"
+  W07:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Wheel speed RL"
+  W08:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [BU]
+    notes: "Wheel speed RR"
+  C01:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [VT]
+    notes: "CAN bus 1; twisted pair; 500 kbit/s. 120 \u03a9 at the ESP32 end"
+  C02:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [VT]
+    notes: "CAN bus 1; twisted pair; 120 \u03a9 at the far end (Teensy until the dash exists)"
+  C03:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [VT]
+    notes: "CAN bus 2; twisted pair; Phase 3"
+  C04:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [VT]
+    notes: "CAN bus 3; twisted pair; Phase 4"
+  C05:
+    wirecount: 1
+    gauge: 20 AWG
+    colors: [VT]
+    notes: "CAN bus 1; twisted pair; Diagnostic tap: DT 2-pin connector. No termination in the viewer"
+
+connections:
+  -
+    - vr1: [1]
+    - G15: [1]
+    - chassisgnd: [1]
+  -
+    - vr2: [1]
+    - G16: [1]
+    - chassisgnd: [1]
+  -
+    - wsFL: [1]
+    - W01: [1]
+    - vr1: [2]
+  -
+    - wsFR: [1]
+    - W02: [1]
+    - vr1: [3]
+  -
+    - wsRL: [1]
+    - W03: [1]
+    - vr2: [2]
+  -
+    - wsRR: [1]
+    - W04: [1]
+    - vr2: [3]
+  -
+    - vr1: [4]
+    - W05: [1]
+    - teensy: [1]
+  -
+    - vr1: [5]
+    - W06: [1]
+    - teensy: [2]
+  -
+    - vr2: [4]
+    - W07: [1]
+    - teensy: [3]
+  -
+    - vr2: [5]
+    - W08: [1]
+    - teensy: [4]
+  -
+    - esp32: [1]
+    - C01: [1]
+    - teensy: [5]
+  -
+    - teensy: [5]
+    - C02: [1]
+    - dash: [1]
+  -
+    - teensy: [6]
+    - C03: [1]
+    - ecu: [1]
+  -
+    - teensy: [7]
+    - C04: [1]
+    - abs: [1]
+  -
+    - viewer: [1]
+    - C05: [1]
+    - teensy: [8]

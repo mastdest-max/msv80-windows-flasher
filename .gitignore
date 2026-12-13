@@ -1,0 +1,5 @@
+# WireViz extras (regenerate with: wireviz out/harness-*.yml)
+out/*.png
+out/*.html
+out/*.tsv
+__pycache__/
