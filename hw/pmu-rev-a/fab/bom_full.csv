@@ -1,6 +1,6 @@
 Ref,Value,Manufacturer part,Manufacturer,LCSC,Package,KiCad footprint,Assembly
-C1,47uF 50V,47uF 50V 8x10 SMD electrolytic,,,CASE-8x10,Capacitor_SMD:CP_Elec_8x10,SMT assembly
-C2,47uF 50V,47uF 50V 8x10 SMD electrolytic,,,CASE-8x10,Capacitor_SMD:CP_Elec_8x10,SMT assembly
+C1,47uF 50V,MVK 50V47 8*10,SamYoung,C165625,CASE-8x10,Capacitor_SMD:CP_Elec_8x10,SMT assembly
+C2,47uF 50V,MVK 50V47 8*10,SamYoung,C165625,CASE-8x10,Capacitor_SMD:CP_Elec_8x10,SMT assembly
 C3,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C4,220uF 10V,220uF 10V 6.3x7.7 electrolytic,,,CASE-6.3x7.7,Capacitor_SMD:CP_Elec_6.3x7.7,SMT assembly
 C5,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly

@@ -80,7 +80,7 @@ conn("GND", "J6.1")
 part("D1", "Diode_SMD:D_SMC", "SMCJ24A", "SMCJ24A", "Boarden", "C967198", 21, 22, 270)
 conn("VBAT", "D1.1")     # K
 conn("GND", "D1.2")      # A
-part("C1", "Capacitor_SMD:CP_Elec_8x10", "47uF 50V", "47uF 50V 8x10 SMD electrolytic", "", "", 24, 8, 0)
+part("C1", "Capacitor_SMD:CP_Elec_8x10", "47uF 50V", "MVK 50V47 8*10", "SamYoung", "C165625", 24, 8, 0)
 conn("VBAT", "C1.1")
 conn("GND", "C1.2")
 
@@ -91,7 +91,7 @@ conn("VBAT_F", "F1.2")
 part("D2", "Diode_SMD:D_SMA", "SS34", "SS34", "MDD", "", 21, 36, 90)
 conn("VIN_LOG", "D2.1")  # K
 conn("VBAT_F", "D2.2")   # A
-part("C2", "Capacitor_SMD:CP_Elec_8x10", "47uF 50V", "47uF 50V 8x10 SMD electrolytic", "", "", 29, 36, 0)
+part("C2", "Capacitor_SMD:CP_Elec_8x10", "47uF 50V", "MVK 50V47 8*10", "SamYoung", "C165625", 29, 36, 0)
 conn("VIN_LOG", "C2.1")
 conn("GND", "C2.2")
 cap("C3", "100nF", "VIN_LOG", "GND", 34, 26, 90)

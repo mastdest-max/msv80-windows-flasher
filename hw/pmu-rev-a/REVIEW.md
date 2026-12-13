@@ -45,7 +45,7 @@ look at before ordering. Nothing here has been built or powered yet.
 6. **USB-only power.** With only USB connected, USB 5 V back-feeds the LM2596 output through D4. This is normally harmless for bench programming. Don't connect USB and 12 V while the board is in the car with a laptop on a different ground.
 7. **Placement rotations.** JLCPCB's rotation conventions differ from KiCad's for some packages. Check every part in their placement preview: especially SOT-23, SOT-23-6, SOT-223, SOIC-8, TSDSO-14, TO-263, diodes and electrolytic capacitors.
 8. **Parts JLCPCB may be short of.** Resistors and capacitors use exact Basic-library part numbers, which are always stocked. For anything that shows a shortfall, pick an in-stock equivalent in JLCPCB's search using these rules (all fit the existing footprints):
-   - **C1, C2:** 47 µF, **50 V or higher**, SMD aluminum electrolytic, **8 × 10 mm** (8 × 10.5 fits too)
+   - **C1, C2:** now set to SamYoung MVK 50V47 8×10 (LCSC C165625). Backups: Rubycon 50SKV47M8X10.5 (LCSC C2164312, 8 × 10.5 mm fits), or KEMET A767KN476M1HLAE029 polymer (LCSC C2161539, pricier). Any 47 µF, **50 V or higher**, 8 mm diameter SMD part rated to 105 °C works
    - **C4:** 220 µF, 10 V or higher, SMD aluminum electrolytic, 6.3 × 7.7 mm
    - **D1:** SMCJ24A or equivalent: SMC / DO-214AB package, **unidirectional** ("A", not "CA"), 24 V standoff, 1500 W
    - **D2, D3:** SS34 or equivalent: 3 A, 40 V Schottky, SMA / DO-214AC
