@@ -10,7 +10,7 @@ import design as D
 
 # Parts JLCPCB's standard SMT run won't place: through-hole, mechanical, or not a part at all.
 NOT_A_PART = {"J1", "J6", "J12", "J13", "JP1", "JP2"} | {f"H{i}" for i in range(1, 20)} | {f"TP{i}" for i in range(1, 20)}   # copper pads, jumpers, holes, test points   # copper pads, jumpers, holes, test points
-HAND_SOLDER = {"J2", "J3", "J4", "J9", "J10", "J15", "J16"}                              # through-hole terminal block and Micro-Fit headers
+HAND_SOLDER = {"J2", "J10", "J14", "J20", "J21", "J22", "C790"}   # through-hole: screw terminals, sealed connectors, supercap                              # through-hole terminal block and Micro-Fit headers
 
 
 def package(fp):

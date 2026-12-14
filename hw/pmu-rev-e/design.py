@@ -84,7 +84,7 @@ CAPS = {
     ("100nF", C0805): ("CC0805KRX7R9BB104", "YAGEO", "C49678", "50V"),
     ("10nF", C0805): ("CL21B103KBANNNC", "Samsung", "", "50V"),
     ("1nF", C0805): ("CL21B102KBANNNC", "Samsung", "", "50V"),
-    ("33pF", C0805): ("CL21C330JBANNNC", "Samsung", "", "50V"),
+    ("33pF", C0805): ("0805CG330J500NT", "FH", "C157687", "50V"),          # rev E: Samsung part was short at JLCPCB
     ("1uF", C0805): ("CL21B105KAFNNNE", "Samsung", "", "25V"),
     ("10uF", C0805): ("CL21A106KAYNNNE", "Samsung", "", "25V"),
     ("22uF", C1206): ("CL31A226KAHNNNE", "Samsung", "", "25V"),
@@ -120,13 +120,13 @@ def nfet(ref, g, d, x, y, rot=0, mpn="BSS138"):
 
 
 # ================================================================== power entry + logic supply (as rev A)
-part("D1", "Diode_SMD:D_SMC", "SMCJ24A", "SMCJ24A", "Boarden", "C967198", 21, 22, 270)
+part("D1", "Diode_SMD:D_SMC", "SMCJ24A", "SMCJ24A", "Jingdao", "C438105", 21, 22, 270)   # rev E: Boarden part was short
 conn("VBAT", "D1.1")
 conn("GND", "D1.2")
 part("C1", "Capacitor_SMD:CP_Elec_8x10", "47uF 50V", "MVK 50V47 8*10", "SamYoung", "C165625", 24, 8, 0)
 conn("VBAT", "C1.1")
 conn("GND", "C1.2")
-part("F1", "Fuse:Fuse_1206_3216Metric", "1A 63V fast", "0466001.NR", "Littelfuse", "", 21, 30, 270)
+part("F1", "Fuse:Fuse_1206_3216Metric", "1A 63V", "12F.10000063AG12S1B02", "Xucheng", "C140467", 21, 30, 270)   # rev E: Littelfuse part was short
 conn("VBAT", "F1.1")
 conn("VBAT_F", "F1.2")
 part("D2", "Diode_SMD:D_SMA", "SS34", "SS34", "MDD", "", 21, 36, 90)

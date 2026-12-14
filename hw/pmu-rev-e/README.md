@@ -16,7 +16,7 @@ what was checked and what to confirm before ordering.
 2. Board options: **Layers 4**, **1.6 mm**, **outer copper 2 oz**, LeadFree HASL or ENIG.
 3. Turn on **PCB Assembly**, top side.
 4. Upload `fab/bom_jlc.csv` (BOM) and `fab/cpl_jlc.csv` (placement).
-5. Parts without an LCSC number: the six **BTS7002-1EPP** (use JLCPCB Global Sourcing, or fit BTS7004-1EPP for 15 A), the resettable fuses (pick any Bourns MF-NSMF050-2 / MF-NSMF035-2 equivalent in 1206) and the MCP9700A sensors.
+5. The parts list leaves out the hand-soldered parts (step 7). Parts without an LCSC number: the six **BTS7002-1EPP** (use JLCPCB Global Sourcing, or fit BTS7004-1EPP for 15 A), the resettable fuses (pick any Bourns MF-NSMF050-2 / MF-NSMF035-2 equivalent in 1206) and the MCP9700A sensors.
 6. In the placement preview, **check every part's rotation** against its pin-1 mark.
 7. Solder yourself (through-hole, not assembled by JLCPCB):
    - J20, J21, J22: TE AMPSEAL 23-way PCB headers **1-776087-1** (gold, 17 A per pin), plus 3 × plug 770680-1 and contacts for the harness

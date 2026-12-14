@@ -12,8 +12,8 @@ C11,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metri
 C12,1uF 25V,CL21B105KAFNNNE,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C13,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C14,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C15,33pF 50V,CL21C330JBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C16,33pF 50V,CL21C330JBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C15,33pF 50V,0805CG330J500NT,FH,C157687,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
+C16,33pF 50V,0805CG330J500NT,FH,C157687,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C17,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C18,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C19,10uF 25V,CL21A106KAYNNNE,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
@@ -67,7 +67,7 @@ C620,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metr
 C630,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C701,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C702,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-C790,0.47F 5.5V supercap,"0.47 F 5.5 V radial supercapacitor, D <= 12.5 mm, 5 mm pitch",,,CP_Radial_D12.5mm_P5.00mm,Capacitor_THT:CP_Radial_D12.5mm_P5.00mm,SMT assembly
+C790,0.47F 5.5V supercap,"0.47 F 5.5 V radial supercapacitor, D <= 12.5 mm, 5 mm pitch",,,CP_Radial_D12.5mm_P5.00mm,Capacitor_THT:CP_Radial_D12.5mm_P5.00mm,hand solder (through-hole)
 C801,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C802,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C901,100nF 50V,CC0805KRX7R9BB104,YAGEO,C49678,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
@@ -109,7 +109,7 @@ C3051,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT
 C3061,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C3071,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
 C5403,10nF 50V,CL21B103KBANNNC,Samsung,,0805,Capacitor_SMD:C_0805_2012Metric,SMT assembly
-D1,SMCJ24A,SMCJ24A,Boarden,C967198,SMC,Diode_SMD:D_SMC,SMT assembly
+D1,SMCJ24A,SMCJ24A,Jingdao,C438105,SMC,Diode_SMD:D_SMC,SMT assembly
 D2,SS34,SS34,MDD,,SMA,Diode_SMD:D_SMA,SMT assembly
 D3,SS34,SS34,MDD,,SMA,Diode_SMD:D_SMA,SMT assembly
 D4,B5819W,B5819W,CJ,C8598,SOD-123,Diode_SMD:D_SOD-123,SMT assembly
@@ -149,7 +149,7 @@ D306,BAT54S,BAT54S,CJ,C19726,SOT-23,Package_TO_SOT_SMD:SOT-23,SMT assembly
 D307,BAT54S,BAT54S,CJ,C19726,SOT-23,Package_TO_SOT_SMD:SOT-23,SMT assembly
 D541,BAT54S,BAT54S,CJ,C19726,SOT-23,Package_TO_SOT_SMD:SOT-23,SMT assembly
 D542,BAT54S,BAT54S,CJ,C19726,SOT-23,Package_TO_SOT_SMD:SOT-23,SMT assembly
-F1,1A 63V fast,0466001.NR,Littelfuse,,1206,Fuse:Fuse_1206_3216Metric,SMT assembly
+F1,1A 63V,12F.10000063AG12S1B02,Xucheng,C140467,1206,Fuse:Fuse_1206_3216Metric,SMT assembly
 F2,PTC 0.5A,MF-NSMF050-2,Bourns,,1206,Fuse:Fuse_1206_3216Metric,SMT assembly
 F31,PTC 0.35A,MF-NSMF035-2,Bourns,,1206,Fuse:Fuse_1206_3216Metric,SMT assembly
 F32,PTC 0.35A,MF-NSMF035-2,Bourns,,1206,Fuse:Fuse_1206_3216Metric,SMT assembly
@@ -175,11 +175,11 @@ J8,microSD,104031-0811,Molex,C585350,microSD,Connector_Card:microSD_HC_Molex_104
 J10,Outputs 9-16,"MKDS 1,5/16-5,08 (or 2 x MKDS 1,5/8-5,08)",Phoenix Contact,,"TerminalBlock_Phoenix_MKDS-1,5-16-5.08_1x16_P5.08mm_Horizontal","TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-16-5.08_1x16_P5.08mm_Horizontal",hand solder (through-hole)
 J12,OUT17 stud M5,,,,MountingHole_5.3mm_M5_Pad_Via,MountingHole:MountingHole_5.3mm_M5_Pad_Via,not a part
 J13,OUT18 stud M5,,,,MountingHole_5.3mm_M5_Pad_Via,MountingHole:MountingHole_5.3mm_M5_Pad_Via,not a part
-J14,H-bridge outputs,"MKDS 1,5/8-5,08",Phoenix Contact,,"TerminalBlock_Phoenix_MKDS-1,5-8-5.08_1x08_P5.08mm_Horizontal","TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-8-5.08_1x08_P5.08mm_Horizontal",SMT assembly
+J14,H-bridge outputs,"MKDS 1,5/8-5,08",Phoenix Contact,,"TerminalBlock_Phoenix_MKDS-1,5-8-5.08_1x08_P5.08mm_Horizontal","TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-8-5.08_1x08_P5.08mm_Horizontal",hand solder (through-hole)
 J17,GPS antenna,U.FL-R-SMT-1(10),Hirose,C88373,U.FL_Hirose_U.FL-R-SMT-1_Vertical,Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical,SMT assembly
-J20,Inputs,1-776087-1,TE,,TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,Connector_TE-Connectivity:TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,SMT assembly
-J21,Sensors / CAN,1-776087-1,TE,,TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,Connector_TE-Connectivity:TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,SMT assembly
-J22,Injectors / low-side,1-776087-1,TE,,TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,Connector_TE-Connectivity:TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,SMT assembly
+J20,Inputs,1-776087-1,TE,,TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,Connector_TE-Connectivity:TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,hand solder (through-hole)
+J21,Sensors / CAN,1-776087-1,TE,,TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,Connector_TE-Connectivity:TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,hand solder (through-hole)
+J22,Injectors / low-side,1-776087-1,TE,,TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,Connector_TE-Connectivity:TE_AMPSEAL_1-776087-x_3Rows_23_P0.4mm_Horizontal,hand solder (through-hole)
 JP1,CAN1 term,,,,SolderJumper-2_P1.3mm_Open_Pad1.0x1.5mm,Jumper:SolderJumper-2_P1.3mm_Open_Pad1.0x1.5mm,not a part
 JP2,CAN2 term,,,,SolderJumper-2_P1.3mm_Open_Pad1.0x1.5mm,Jumper:SolderJumper-2_P1.3mm_Open_Pad1.0x1.5mm,not a part
 L1,33uH 3A,33uH 12x12 shielded power inductor,,,12x12mm,Inductor_SMD:L_12x12mm_H6mm,SMT assembly
