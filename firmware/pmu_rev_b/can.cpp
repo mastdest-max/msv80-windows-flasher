@@ -1,0 +1,228 @@
+#include "can.h"
+#include <SPI.h>
+#include <driver/twai.h>
+#include "control.h"
+
+// ================================================================== CAN1: TWAI
+bool can1Send(const CanFrame &f) {
+  if (!S.can1Ok) return false;
+  twai_message_t m = {};
+  m.identifier = f.id;
+  m.data_length_code = f.len;
+  memcpy(m.data, f.data, f.len);
+  return twai_transmit(&m, 0) == ESP_OK;     // never block the control loop
+}
+
+static void can1Begin() {
+  twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT((gpio_num_t)PIN_CAN1_TX, (gpio_num_t)PIN_CAN1_RX, TWAI_MODE_NORMAL);
+  g.tx_queue_len = 16;
+  g.rx_queue_len = 32;
+  twai_timing_config_t t = TWAI_TIMING_CONFIG_500KBITS();
+  twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
+  S.can1Ok = twai_driver_install(&g, &t, &f) == ESP_OK && twai_start() == ESP_OK;
+}
+
+// ================================================================== CAN2: minimal MCP2515 driver (8 MHz crystal)
+enum { MCP_RESET = 0xC0, MCP_READ = 0x03, MCP_WRITE = 0x02, MCP_BITMOD = 0x05, MCP_STATUS = 0xA0,
+       MCP_RTS_TX0 = 0x81, MCP_LOAD_TX0 = 0x40, MCP_READ_RX0 = 0x90, MCP_READ_RX1 = 0x94 };
+enum { R_CANSTAT = 0x0E, R_CANCTRL = 0x0F, R_CNF3 = 0x28, R_CNF2 = 0x29, R_CNF1 = 0x2A, R_CANINTE = 0x2B,
+       R_CANINTF = 0x2C, R_TXB0CTRL = 0x30, R_RXB0CTRL = 0x60, R_RXB1CTRL = 0x70 };
+static const SPISettings mcpSpi(8000000, MSBFIRST, SPI_MODE0);
+
+static void mcpWrite(uint8_t reg, uint8_t v) {
+  SPI.beginTransaction(mcpSpi);
+  digitalWrite(PIN_CAN2_CS, LOW);
+  SPI.transfer(MCP_WRITE);
+  SPI.transfer(reg);
+  SPI.transfer(v);
+  digitalWrite(PIN_CAN2_CS, HIGH);
+  SPI.endTransaction();
+}
+
+static uint8_t mcpRead(uint8_t reg) {
+  SPI.beginTransaction(mcpSpi);
+  digitalWrite(PIN_CAN2_CS, LOW);
+  SPI.transfer(MCP_READ);
+  SPI.transfer(reg);
+  uint8_t v = SPI.transfer(0);
+  digitalWrite(PIN_CAN2_CS, HIGH);
+  SPI.endTransaction();
+  return v;
+}
+
+static void mcpCmd(uint8_t c) {
+  SPI.beginTransaction(mcpSpi);
+  digitalWrite(PIN_CAN2_CS, LOW);
+  SPI.transfer(c);
+  digitalWrite(PIN_CAN2_CS, HIGH);
+  SPI.endTransaction();
+}
+
+static void can2Begin() {
+  pinMode(PIN_CAN2_CS, OUTPUT);
+  digitalWrite(PIN_CAN2_CS, HIGH);
+  pinMode(PIN_CAN2_INT, INPUT);              // 10k pull-up on the board
+  mcpCmd(MCP_RESET);
+  delay(5);
+  // 500 kbit/s from 8 MHz: TQ = 250 ns, 8 TQ per bit (sync 1 + prop 1 + PS1 3 + PS2 3)
+  mcpWrite(R_CNF1, 0x00);
+  mcpWrite(R_CNF2, 0x90);
+  mcpWrite(R_CNF3, 0x02);
+  mcpWrite(R_RXB0CTRL, 0x64);                // receive any message, roll over into RXB1
+  mcpWrite(R_RXB1CTRL, 0x60);
+  mcpWrite(R_CANINTE, 0x03);                 // RX0/RX1 interrupts (INT pin)
+  mcpWrite(R_CANCTRL, 0x00);                 // normal mode
+  delay(2);
+  S.can2Ok = (mcpRead(R_CANSTAT) & 0xE0) == 0x00;
+}
+
+bool can2Send(const CanFrame &f) {
+  if (!S.can2Ok || (mcpRead(R_TXB0CTRL) & 0x08)) return false;   // previous frame still pending
+  SPI.beginTransaction(mcpSpi);
+  digitalWrite(PIN_CAN2_CS, LOW);
+  SPI.transfer(MCP_LOAD_TX0);
+  SPI.transfer((uint8_t)(f.id >> 3));
+  SPI.transfer((uint8_t)((f.id & 0x07) << 5));
+  SPI.transfer(0);
+  SPI.transfer(0);
+  SPI.transfer(f.len);
+  for (int i = 0; i < f.len; i++) SPI.transfer(f.data[i]);
+  digitalWrite(PIN_CAN2_CS, HIGH);
+  SPI.endTransaction();
+  mcpCmd(MCP_RTS_TX0);
+  return true;
+}
+
+static bool can2Receive(CanFrame &f) {
+  if (!S.can2Ok || digitalRead(PIN_CAN2_INT)) return false;      // INT is active low
+  SPI.beginTransaction(mcpSpi);
+  digitalWrite(PIN_CAN2_CS, LOW);
+  SPI.transfer(MCP_STATUS);
+  uint8_t st = SPI.transfer(0);
+  digitalWrite(PIN_CAN2_CS, HIGH);
+  SPI.endTransaction();
+  uint8_t cmd = (st & 0x01) ? MCP_READ_RX0 : (st & 0x02) ? MCP_READ_RX1 : 0;
+  if (!cmd) { mcpWrite(R_CANINTF, 0x00); return false; }
+  SPI.beginTransaction(mcpSpi);
+  digitalWrite(PIN_CAN2_CS, LOW);
+  SPI.transfer(cmd);                         // reading the buffer clears its flag
+  uint8_t sidh = SPI.transfer(0), sidl = SPI.transfer(0);
+  SPI.transfer(0);
+  SPI.transfer(0);
+  uint8_t dlc = SPI.transfer(0) & 0x0F;
+  f.len = dlc > 8 ? 8 : dlc;
+  for (int i = 0; i < f.len; i++) f.data[i] = SPI.transfer(0);
+  digitalWrite(PIN_CAN2_CS, HIGH);
+  SPI.endTransaction();
+  f.id = ((uint32_t)sidh << 3) | (sidl >> 5);
+  return true;
+}
+
+// ================================================================== messages
+static void put16(uint8_t *b, int at, uint16_t v) { b[at] = v & 0xFF; b[at + 1] = v >> 8; }
+static uint16_t kmhRaw(float k) { return (uint16_t)constrain(lroundf(k * 100), 0L, 65535L); }
+
+static void handle(const CanFrame &f) {
+  if (f.id == 0x300 && f.len >= 2) {          // Dash_Command
+    uint8_t req = f.data[0], mask = f.data[1];
+    for (int i = 0; i < 4; i++)
+      if (mask & (1 << i)) controlRequest(CH_LIGHTS + i, req & (1 << i));
+    if (mask & 0x10) S.fanOverride = req & 0x10;
+    if (f.len >= 4) {
+      uint16_t lr = f.data[2] | (f.data[3] << 8);
+      if (lr >= 2000 && lr <= 7000) S.launchRpm = lr;
+    }
+  }
+}
+
+static void sendBoth(const CanFrame &f) {
+  can1Send(f);
+  can2Send(f);
+}
+
+static void transmit() {
+  static uint32_t t10 = 0, t20 = 0, t50 = 0, t100 = 0;
+  static uint8_t ctr100 = 0, ctr201 = 0, ctr101 = 0;
+  uint32_t now = millis();
+  CanFrame f;
+  if (now - t10 >= 10) {                     // Chassis_WheelSpeeds (now sent by the PMU)
+    t10 = now;
+    f = {0x200, 8, {}};
+    for (int i = 0; i < 4; i++) put16(f.data, i * 2, kmhRaw(S.wheelKmh[i]));
+    sendBoth(f);
+  }
+  if (now - t20 >= 20) {                     // Chassis_Vehicle
+    t20 = now;
+    f = {0x201, 8, {}};
+    put16(f.data, 0, kmhRaw(S.vehicleKmh));
+    put16(f.data, 2, (uint16_t)(int16_t)constrain(lroundf(S.slipPct * 10), -1000L, 10000L));
+    f.data[4] = S.sdOk << 1 | 1 << 2;        // logger state in PMU_Inputs; rear sensors fitted
+    f.data[7] = ctr201++;
+    sendBoth(f);
+  }
+  if (now - t50 >= 50) {
+    t50 = now;
+    f = {0x100, 8, {}};                      // PMU_Status
+    f.data[0] = S.ignLatched | S.ch[CH_START].on << 1 | S.ch[CH_FAN].on << 2 |
+                (S.ch[CH_AUX1].on || S.ch[CH_AUX2].on) << 3 | S.clutch << 4 | S.fanOverride << 5 |
+                S.crankLockout << 6 | isnan(S.coolantC) << 7;
+    put16(f.data, 1, (uint16_t)constrain(S.rpm, 0, 10000));
+    f.data[3] = isnan(S.coolantC) ? 0 : (uint8_t)constrain(lroundf(S.coolantC + 40), 0L, 255L);
+    f.data[4] = (uint8_t)constrain(lroundf(S.vbat * 10), 0L, 255L);
+    f.data[7] = ctr100++;
+    sendBoth(f);
+    f = {0x101, 8, {}};                      // PMU_Inputs
+    for (int i = 0; i < 7; i++) f.data[0] |= S.in[i] << i;
+    f.data[0] |= S.kill << 7;
+    f.data[1] = S.launchArm | S.launchActive << 1 | S.flatShiftActive << 2 | S.ignLatched << 3 |
+                S.shiftLight << 4 | S.sdOk << 5;
+    f.data[2] = S.cutMask;
+    f.data[3] = (uint8_t)lroundf(S.tpsPct);
+    put16(f.data, 4, (uint16_t)S.launchRpm);
+    f.data[7] = ctr101++;
+    sendBoth(f);
+  }
+  if (now - t100 >= 100) {
+    t100 = now;
+    f = {0x102, 8, {}};                      // PMU_Currents, 0.2 A per bit
+    for (int k = 0; k < CH_COUNT; k++) f.data[k] = (uint8_t)constrain(lroundf(S.ch[k].amps * 5), 0L, 255L);
+    sendBoth(f);
+    f = {0x103, 2, {}};                      // PMU_Outputs
+    for (int k = 0; k < CH_COUNT; k++) {
+      bool on = (k == CH_IGN || k == CH_INJ) ? S.ignLatched : S.ch[k].on;
+      f.data[0] |= on << k;
+      f.data[1] |= S.ch[k].fault << k;
+    }
+    sendBoth(f);
+  }
+}
+
+void canBegin() {
+  SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI, -1);
+  can1Begin();
+  can2Begin();
+}
+
+void canService() {
+  CanFrame f;
+  if (S.can1Ok) {
+    twai_message_t m;
+    while (twai_receive(&m, 0) == ESP_OK) {
+      f.id = m.identifier;
+      f.len = m.data_length_code > 8 ? 8 : m.data_length_code;
+      memcpy(f.data, m.data, f.len);
+      handle(f);
+    }
+    static uint32_t lastCheck = 0;
+    if (millis() - lastCheck > 100) {
+      lastCheck = millis();
+      twai_status_info_t s;
+      if (twai_get_status_info(&s) == ESP_OK) {
+        if (s.state == TWAI_STATE_BUS_OFF) twai_initiate_recovery();
+        else if (s.state == TWAI_STATE_STOPPED) twai_start();
+      }
+    }
+  }
+  for (int i = 0; i < 4 && can2Receive(f); i++) handle(f);
+  transmit();
+}

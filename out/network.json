@@ -1650,11 +1650,11 @@
  "messages": [
   {
    "id": 256,
-   "name": "PowerBox_Status",
+   "name": "PMU_Status",
    "sender": "POWERBOX",
    "len": 8,
    "period": 50,
-   "desc": "Power box state, every 50 ms.",
+   "desc": "PMU state, every 50 ms.",
    "signals": [
     {
      "name": "IgnOn",
@@ -1666,7 +1666,7 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "Ignition relay on (sensed)"
+     "desc": "Ignition latch on"
     },
     {
      "name": "StarterOut",
@@ -1678,7 +1678,7 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "Starter relay driven"
+     "desc": "Starter output on"
     },
     {
      "name": "FanOut",
@@ -1690,7 +1690,7 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "Fan relay driven"
+     "desc": "Fan output on"
     },
     {
      "name": "AuxOut",
@@ -1702,7 +1702,7 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "Aux relay driven"
+     "desc": "Aux 1 or aux 2 on"
     },
     {
      "name": "ClutchIn",
@@ -1774,7 +1774,7 @@
      "min": -40,
      "max": 215,
      "unit": "degC",
-     "desc": "From the AEM sensor"
+     "desc": "Coolant temperature"
     },
     {
      "name": "BatteryVolts",
@@ -1798,20 +1798,20 @@
      "min": 0,
      "max": 255,
      "unit": "",
-     "desc": "Rolling counter, +1 per message"
+     "desc": "Rolling counter"
     }
    ]
   },
   {
    "id": 257,
-   "name": "PowerBox_Buttons",
+   "name": "PMU_Inputs",
    "sender": "POWERBOX",
-   "len": 1,
-   "period": 100,
-   "desc": "Button states, every 100 ms.",
+   "len": 8,
+   "period": 50,
+   "desc": "Inputs and launch / fuel-cut state, every 50 ms.",
    "signals": [
     {
-     "name": "BtnIgn",
+     "name": "In1",
      "start": 0,
      "len": 1,
      "signed": false,
@@ -1820,10 +1820,10 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "IGN held"
+     "desc": "IN1 (clutch)"
     },
     {
-     "name": "BtnStart",
+     "name": "In2",
      "start": 1,
      "len": 1,
      "signed": false,
@@ -1832,10 +1832,10 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "START held"
+     "desc": "IN2 (launch arm)"
     },
     {
-     "name": "BtnFan",
+     "name": "In3",
      "start": 2,
      "len": 1,
      "signed": false,
@@ -1844,10 +1844,10 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "FAN held"
+     "desc": "IN3 (start button)"
     },
     {
-     "name": "BtnAux",
+     "name": "In4",
      "start": 3,
      "len": 1,
      "signed": false,
@@ -1856,14 +1856,490 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "AUX held"
+     "desc": "IN4 (throttle, digital view)"
+    },
+    {
+     "name": "In5",
+     "start": 4,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "IN5 (coolant, digital view)"
+    },
+    {
+     "name": "In6",
+     "start": 5,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "IN6 (fan button)"
+    },
+    {
+     "name": "In7",
+     "start": 6,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "IN7 (spare)"
+    },
+    {
+     "name": "Kill",
+     "start": 7,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Hardware kill active"
+    },
+    {
+     "name": "LaunchArmed",
+     "start": 8,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Launch arm input on"
+    },
+    {
+     "name": "LaunchActive",
+     "start": 9,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Launch control holding rpm"
+    },
+    {
+     "name": "FlatShiftActive",
+     "start": 10,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Flat shift holding rpm"
+    },
+    {
+     "name": "IgnLatched",
+     "start": 11,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Ignition latch state"
+    },
+    {
+     "name": "ShiftLight",
+     "start": 12,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Shift light on"
+    },
+    {
+     "name": "SdOk",
+     "start": 13,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Logging to microSD"
+    },
+    {
+     "name": "CutMask",
+     "start": 16,
+     "len": 6,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 63,
+     "unit": "",
+     "desc": "Cylinders cut (bit 0 = cylinder 1)"
+    },
+    {
+     "name": "Throttle",
+     "start": 24,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "desc": "Throttle position"
+    },
+    {
+     "name": "LaunchRpm",
+     "start": 32,
+     "len": 16,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 10000,
+     "unit": "rpm",
+     "desc": "Launch control target"
+    },
+    {
+     "name": "Counter",
+     "start": 56,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Rolling counter"
+    }
+   ]
+  },
+  {
+   "id": 258,
+   "name": "PMU_Currents",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 100,
+   "desc": "Measured current per output, every 100 ms.",
+   "signals": [
+    {
+     "name": "Current1_IGN",
+     "start": 0,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 1 (IGN) current"
+    },
+    {
+     "name": "Current2_INJ",
+     "start": 8,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 2 (INJ) current"
+    },
+    {
+     "name": "Current3_FAN",
+     "start": 16,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 3 (FAN) current"
+    },
+    {
+     "name": "Current4_START",
+     "start": 24,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 4 (START) current"
+    },
+    {
+     "name": "Current5_LIGHTS",
+     "start": 32,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 5 (LIGHTS) current"
+    },
+    {
+     "name": "Current6_AUX1",
+     "start": 40,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 6 (AUX1) current"
+    },
+    {
+     "name": "Current7_AUX2",
+     "start": 48,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 7 (AUX2) current"
+    },
+    {
+     "name": "Current8_DASH",
+     "start": 56,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 8 (DASH) current"
+    }
+   ]
+  },
+  {
+   "id": 259,
+   "name": "PMU_Outputs",
+   "sender": "POWERBOX",
+   "len": 2,
+   "period": 100,
+   "desc": "Output on and fault bits, every 100 ms.",
+   "signals": [
+    {
+     "name": "On1",
+     "start": 0,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 1 on"
+    },
+    {
+     "name": "On2",
+     "start": 1,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 2 on"
+    },
+    {
+     "name": "On3",
+     "start": 2,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 3 on"
+    },
+    {
+     "name": "On4",
+     "start": 3,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 4 on"
+    },
+    {
+     "name": "On5",
+     "start": 4,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 5 on"
+    },
+    {
+     "name": "On6",
+     "start": 5,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 6 on"
+    },
+    {
+     "name": "On7",
+     "start": 6,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 7 on"
+    },
+    {
+     "name": "On8",
+     "start": 7,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 8 on"
+    },
+    {
+     "name": "Fault1",
+     "start": 8,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 1 tripped"
+    },
+    {
+     "name": "Fault2",
+     "start": 9,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 2 tripped"
+    },
+    {
+     "name": "Fault3",
+     "start": 10,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 3 tripped"
+    },
+    {
+     "name": "Fault4",
+     "start": 11,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 4 tripped"
+    },
+    {
+     "name": "Fault5",
+     "start": 12,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 5 tripped"
+    },
+    {
+     "name": "Fault6",
+     "start": 13,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 6 tripped"
+    },
+    {
+     "name": "Fault7",
+     "start": 14,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 7 tripped"
+    },
+    {
+     "name": "Fault8",
+     "start": 15,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 8 tripped"
     }
    ]
   },
   {
    "id": 512,
    "name": "Chassis_WheelSpeeds",
-   "sender": "CHASSIS",
+   "sender": "POWERBOX",
    "len": 8,
    "period": 10,
    "desc": "Four wheel speeds, every 10 ms.",
@@ -1902,7 +2378,7 @@
      "min": 0,
      "max": 655.35,
      "unit": "km/h",
-     "desc": "Rear left (phase 2)"
+     "desc": "Rear left"
     },
     {
      "name": "WheelRR",
@@ -1914,17 +2390,17 @@
      "min": 0,
      "max": 655.35,
      "unit": "km/h",
-     "desc": "Rear right (phase 2)"
+     "desc": "Rear right"
     }
    ]
   },
   {
    "id": 513,
    "name": "Chassis_Vehicle",
-   "sender": "CHASSIS",
+   "sender": "POWERBOX",
    "len": 8,
    "period": 20,
-   "desc": "Vehicle speed, slip and logger state, every 20 ms.",
+   "desc": "Vehicle speed and slip, every 20 ms.",
    "signals": [
     {
      "name": "VehicleSpeed",
@@ -1948,19 +2424,7 @@
      "min": -100,
      "max": 1000,
      "unit": "%",
-     "desc": "Rear vs front speed; 0 until rear sensors exist"
-    },
-    {
-     "name": "LoggerOn",
-     "start": 32,
-     "len": 1,
-     "signed": false,
-     "factor": 1,
-     "offset": 0,
-     "min": 0,
-     "max": 1,
-     "unit": "",
-     "desc": "Writing to the SD card"
+     "desc": "Rear vs front speed"
     },
     {
      "name": "SdOk",
@@ -1972,7 +2436,7 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "SD card found"
+     "desc": "microSD found"
     },
     {
      "name": "RearOk",
@@ -1984,7 +2448,7 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "Rear wheel sensors present"
+     "desc": "Rear wheel sensors fitted"
     },
     {
      "name": "Counter",
@@ -2001,27 +2465,75 @@
    ]
   },
   {
-   "id": 514,
-   "name": "Chassis_TractionRequest",
-   "sender": "CHASSIS",
-   "len": 2,
-   "period": 20,
-   "desc": "Phase 3: power cut request to a standalone ECU. Sent as zeros until then.",
+   "id": 768,
+   "name": "Dash_Command",
+   "sender": "DASH",
+   "len": 4,
+   "period": 100,
+   "desc": "Requests from a dash or keypad: outputs 5-8, fan override, launch rpm.",
    "signals": [
     {
-     "name": "TorqueCut",
+     "name": "ReqLights",
      "start": 0,
-     "len": 8,
+     "len": 1,
      "signed": false,
-     "factor": 0.5,
+     "factor": 1,
      "offset": 0,
      "min": 0,
-     "max": 100,
-     "unit": "%",
-     "desc": "Requested power reduction"
+     "max": 1,
+     "unit": "",
+     "desc": "Output 5 on/off"
     },
     {
-     "name": "TcActive",
+     "name": "ReqAux1",
+     "start": 1,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 6 on/off"
+    },
+    {
+     "name": "ReqAux2",
+     "start": 2,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 7 on/off"
+    },
+    {
+     "name": "ReqDash",
+     "start": 3,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 8 forced on"
+    },
+    {
+     "name": "ReqFanOverride",
+     "start": 4,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Fan override"
+    },
+    {
+     "name": "MaskLights",
      "start": 8,
      "len": 1,
      "signed": false,
@@ -2030,10 +2542,10 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "Traction control intervening"
+     "desc": "Apply ReqLights"
     },
     {
-     "name": "LaunchActive",
+     "name": "MaskAux1",
      "start": 9,
      "len": 1,
      "signed": false,
@@ -2042,7 +2554,55 @@
      "min": 0,
      "max": 1,
      "unit": "",
-     "desc": "Launch control armed"
+     "desc": "Apply ReqAux1"
+    },
+    {
+     "name": "MaskAux2",
+     "start": 10,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqAux2"
+    },
+    {
+     "name": "MaskDash",
+     "start": 11,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqDash"
+    },
+    {
+     "name": "MaskFan",
+     "start": 12,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqFanOverride"
+    },
+    {
+     "name": "LaunchRpm",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 10000,
+     "unit": "rpm",
+     "desc": "New launch rpm (0 = no change)"
     }
    ]
   }

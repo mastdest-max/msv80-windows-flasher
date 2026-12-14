@@ -190,43 +190,73 @@ CAN_NODES = {"esp32": "POWERBOX", "teensy": "CHASSIS", "dash": "DASH"}
 # signal: (name, start_bit, length, signed, factor, offset, min, max, unit, description)
 # Little-endian (Intel) byte order throughout.
 CAN_MESSAGES = [
-    (0x100, "PowerBox_Status", "POWERBOX", 8, 50, "Power box state, every 50 ms.", [
-        ("IgnOn", 0, 1, False, 1, 0, 0, 1, "", "Ignition relay on (sensed)"),
-        ("StarterOut", 1, 1, False, 1, 0, 0, 1, "", "Starter relay driven"),
-        ("FanOut", 2, 1, False, 1, 0, 0, 1, "", "Fan relay driven"),
-        ("AuxOut", 3, 1, False, 1, 0, 0, 1, "", "Aux relay driven"),
+    # Rev B: the PMU (ESP32, node POWERBOX) sends everything below except Dash_Command.
+    (0x100, "PMU_Status", "POWERBOX", 8, 50, "PMU state, every 50 ms.", [
+        ("IgnOn", 0, 1, False, 1, 0, 0, 1, "", "Ignition latch on"),
+        ("StarterOut", 1, 1, False, 1, 0, 0, 1, "", "Starter output on"),
+        ("FanOut", 2, 1, False, 1, 0, 0, 1, "", "Fan output on"),
+        ("AuxOut", 3, 1, False, 1, 0, 0, 1, "", "Aux 1 or aux 2 on"),
         ("ClutchIn", 4, 1, False, 1, 0, 0, 1, "", "Clutch pedal down"),
         ("FanOverride", 5, 1, False, 1, 0, 0, 1, "", "Manual fan override on"),
         ("CrankLockout", 6, 1, False, 1, 0, 0, 1, "", "Crank timed out or engine caught"),
         ("CltFault", 7, 1, False, 1, 0, 0, 1, "", "Coolant sensor open or shorted"),
         ("EngineRPM", 8, 16, False, 1, 0, 0, 10000, "rpm", "From the DME tach signal"),
-        ("CoolantTemp", 24, 8, False, 1, -40, -40, 215, "degC", "From the AEM sensor"),
+        ("CoolantTemp", 24, 8, False, 1, -40, -40, 215, "degC", "Coolant temperature"),
         ("BatteryVolts", 32, 8, False, 0.1, 0, 0, 25.5, "V", "Battery voltage"),
-        ("Counter", 56, 8, False, 1, 0, 0, 255, "", "Rolling counter, +1 per message"),
-    ]),
-    (0x101, "PowerBox_Buttons", "POWERBOX", 1, 100, "Button states, every 100 ms.", [
-        ("BtnIgn", 0, 1, False, 1, 0, 0, 1, "", "IGN held"),
-        ("BtnStart", 1, 1, False, 1, 0, 0, 1, "", "START held"),
-        ("BtnFan", 2, 1, False, 1, 0, 0, 1, "", "FAN held"),
-        ("BtnAux", 3, 1, False, 1, 0, 0, 1, "", "AUX held"),
-    ]),
-    (0x200, "Chassis_WheelSpeeds", "CHASSIS", 8, 10, "Four wheel speeds, every 10 ms.", [
-        ("WheelFL", 0, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front left"),
-        ("WheelFR", 16, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front right"),
-        ("WheelRL", 32, 16, False, 0.01, 0, 0, 655.35, "km/h", "Rear left (phase 2)"),
-        ("WheelRR", 48, 16, False, 0.01, 0, 0, 655.35, "km/h", "Rear right (phase 2)"),
-    ]),
-    (0x201, "Chassis_Vehicle", "CHASSIS", 8, 20, "Vehicle speed, slip and logger state, every 20 ms.", [
-        ("VehicleSpeed", 0, 16, False, 0.01, 0, 0, 655.35, "km/h", "Average of the front wheels"),
-        ("Slip", 16, 16, True, 0.1, 0, -100, 1000, "%", "Rear vs front speed; 0 until rear sensors exist"),
-        ("LoggerOn", 32, 1, False, 1, 0, 0, 1, "", "Writing to the SD card"),
-        ("SdOk", 33, 1, False, 1, 0, 0, 1, "", "SD card found"),
-        ("RearOk", 34, 1, False, 1, 0, 0, 1, "", "Rear wheel sensors present"),
         ("Counter", 56, 8, False, 1, 0, 0, 255, "", "Rolling counter"),
     ]),
-    (0x202, "Chassis_TractionRequest", "CHASSIS", 2, 20, "Phase 3: power cut request to a standalone ECU. Sent as zeros until then.", [
-        ("TorqueCut", 0, 8, False, 0.5, 0, 0, 100, "%", "Requested power reduction"),
-        ("TcActive", 8, 1, False, 1, 0, 0, 1, "", "Traction control intervening"),
-        ("LaunchActive", 9, 1, False, 1, 0, 0, 1, "", "Launch control armed"),
+    (0x101, "PMU_Inputs", "POWERBOX", 8, 50, "Inputs and launch / fuel-cut state, every 50 ms.", [
+        ("In1", 0, 1, False, 1, 0, 0, 1, "", "IN1 (clutch)"),
+        ("In2", 1, 1, False, 1, 0, 0, 1, "", "IN2 (launch arm)"),
+        ("In3", 2, 1, False, 1, 0, 0, 1, "", "IN3 (start button)"),
+        ("In4", 3, 1, False, 1, 0, 0, 1, "", "IN4 (throttle, digital view)"),
+        ("In5", 4, 1, False, 1, 0, 0, 1, "", "IN5 (coolant, digital view)"),
+        ("In6", 5, 1, False, 1, 0, 0, 1, "", "IN6 (fan button)"),
+        ("In7", 6, 1, False, 1, 0, 0, 1, "", "IN7 (spare)"),
+        ("Kill", 7, 1, False, 1, 0, 0, 1, "", "Hardware kill active"),
+        ("LaunchArmed", 8, 1, False, 1, 0, 0, 1, "", "Launch arm input on"),
+        ("LaunchActive", 9, 1, False, 1, 0, 0, 1, "", "Launch control holding rpm"),
+        ("FlatShiftActive", 10, 1, False, 1, 0, 0, 1, "", "Flat shift holding rpm"),
+        ("IgnLatched", 11, 1, False, 1, 0, 0, 1, "", "Ignition latch state"),
+        ("ShiftLight", 12, 1, False, 1, 0, 0, 1, "", "Shift light on"),
+        ("SdOk", 13, 1, False, 1, 0, 0, 1, "", "Logging to microSD"),
+        ("CutMask", 16, 6, False, 1, 0, 0, 63, "", "Cylinders cut (bit 0 = cylinder 1)"),
+        ("Throttle", 24, 8, False, 1, 0, 0, 100, "%", "Throttle position"),
+        ("LaunchRpm", 32, 16, False, 1, 0, 0, 10000, "rpm", "Launch control target"),
+        ("Counter", 56, 8, False, 1, 0, 0, 255, "", "Rolling counter"),
+    ]),
+    (0x102, "PMU_Currents", "POWERBOX", 8, 100, "Measured current per output, every 100 ms.", [
+        (f"Current{k}_{n}", (k - 1) * 8, 8, False, 0.2, 0, 0, 51, "A", f"Output {k} ({n}) current")
+        for k, n in [(1, "IGN"), (2, "INJ"), (3, "FAN"), (4, "START"), (5, "LIGHTS"), (6, "AUX1"), (7, "AUX2"), (8, "DASH")]
+    ]),
+    (0x103, "PMU_Outputs", "POWERBOX", 2, 100, "Output on and fault bits, every 100 ms.", [
+        *[(f"On{k}", k - 1, 1, False, 1, 0, 0, 1, "", f"Output {k} on") for k in range(1, 9)],
+        *[(f"Fault{k}", 8 + k - 1, 1, False, 1, 0, 0, 1, "", f"Output {k} tripped") for k in range(1, 9)],
+    ]),
+    (0x200, "Chassis_WheelSpeeds", "POWERBOX", 8, 10, "Four wheel speeds, every 10 ms.", [
+        ("WheelFL", 0, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front left"),
+        ("WheelFR", 16, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front right"),
+        ("WheelRL", 32, 16, False, 0.01, 0, 0, 655.35, "km/h", "Rear left"),
+        ("WheelRR", 48, 16, False, 0.01, 0, 0, 655.35, "km/h", "Rear right"),
+    ]),
+    (0x201, "Chassis_Vehicle", "POWERBOX", 8, 20, "Vehicle speed and slip, every 20 ms.", [
+        ("VehicleSpeed", 0, 16, False, 0.01, 0, 0, 655.35, "km/h", "Average of the front wheels"),
+        ("Slip", 16, 16, True, 0.1, 0, -100, 1000, "%", "Rear vs front speed"),
+        ("SdOk", 33, 1, False, 1, 0, 0, 1, "", "microSD found"),
+        ("RearOk", 34, 1, False, 1, 0, 0, 1, "", "Rear wheel sensors fitted"),
+        ("Counter", 56, 8, False, 1, 0, 0, 255, "", "Rolling counter"),
+    ]),
+    (0x300, "Dash_Command", "DASH", 4, 100, "Requests from a dash or keypad: outputs 5-8, fan override, launch rpm.", [
+        ("ReqLights", 0, 1, False, 1, 0, 0, 1, "", "Output 5 on/off"),
+        ("ReqAux1", 1, 1, False, 1, 0, 0, 1, "", "Output 6 on/off"),
+        ("ReqAux2", 2, 1, False, 1, 0, 0, 1, "", "Output 7 on/off"),
+        ("ReqDash", 3, 1, False, 1, 0, 0, 1, "", "Output 8 forced on"),
+        ("ReqFanOverride", 4, 1, False, 1, 0, 0, 1, "", "Fan override"),
+        ("MaskLights", 8, 1, False, 1, 0, 0, 1, "", "Apply ReqLights"),
+        ("MaskAux1", 9, 1, False, 1, 0, 0, 1, "", "Apply ReqAux1"),
+        ("MaskAux2", 10, 1, False, 1, 0, 0, 1, "", "Apply ReqAux2"),
+        ("MaskDash", 11, 1, False, 1, 0, 0, 1, "", "Apply ReqDash"),
+        ("MaskFan", 12, 1, False, 1, 0, 0, 1, "", "Apply ReqFanOverride"),
+        ("LaunchRpm", 16, 16, False, 1, 0, 0, 10000, "rpm", "New launch rpm (0 = no change)"),
     ]),
 ]
