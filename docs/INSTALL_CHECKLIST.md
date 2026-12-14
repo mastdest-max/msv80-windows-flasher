@@ -75,7 +75,7 @@ the engine never depends on the PMU's firmware.
 
 - [ ] **Main fuse:** fit the 100 A MIDI/ANL fuse within 30 cm of the battery. The E36 battery is in the trunk, so the PMU feed is a long run
 - [ ] **Master switch:** fit it within the driver's reach, between the fuse and everything else (rally rules usually say where)
-- [ ] **J1 feed:** run 6 AWG (up to 60 A) or 4 AWG (towards 100 A, or a long run) from the switched side to **J1 BATTERY IN**
+- [ ] **J1 feed:** run 4 AWG (25 mm²) fine-stranded tinned copper battery cable from the switched side to **J1 BATTERY IN**, along the factory battery cable route (under the rear seat, right-hand sill). The cable must be rated above its fuse: if you use 6 AWG, fit a 60 A main fuse, not 100 A
 - [ ] **J6 ground:** run the same size from **J6 GND** to a clean chassis ground point near the case
 - [ ] **Separate circuits:** keep the starter and alternator cables on their own circuit. They don't go through the PMU
 - [ ] **Engine-critical relays:** fit the 2-way fuse holder from the battery feed to the **DME main relay** and **fuel pump relay** contact feeds (stock fuse values). These stay switched by the DME

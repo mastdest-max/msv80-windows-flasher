@@ -151,7 +151,7 @@ protected by the PMU's own current limit for that output; check longer runs for 
 
 | Stud | Board net | Connects to | Cable | Protection |
 |---|---|---|---|---|
-| J1 (M5) | `VBAT_IN` | Battery positive, through the main fuse and master switch | 6 AWG (16 mm²) up to 60 A; 4 AWG (25 mm²) if you'll go towards 100 A or the run is long (E36 battery is in the trunk) | 100 A MIDI/ANL fuse within 30 cm of the battery; FIA-type master switch |
+| J1 (M5) | `VBAT_IN` | Battery positive, through the main fuse and master switch | 4 AWG (25 mm²) fine-stranded tinned copper (welding or SGX/GXL battery cable), as the E36 run from the trunk is 4-5 m. The cable must be rated above its fuse: 6 AWG (16 mm²) only with a 60 A fuse | 100 A MIDI/ANL fuse within 30 cm of the battery; FIA-type master switch |
 | J6 (M5) | `GND` | Chassis ground point near the case, and battery negative | Same size as the J1 cable | - |
 | J12 (M5) | `OUT17` (HC1, 40 A) | See outputs below | 8 AWG (8 mm²) | Electronic, 40 A |
 | J13 (M5) | `OUT18` (HC2, 40 A) | See outputs below | 8-10 AWG | Electronic, 40 A |
