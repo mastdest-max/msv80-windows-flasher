@@ -70,6 +70,34 @@ BO_ 259 PMU_Outputs: 2 POWERBOX
  SG_ Fault7 : 14|1@1+ (1,0) [0|1] "" CHASSIS,DASH
  SG_ Fault8 : 15|1@1+ (1,0) [0|1] "" CHASSIS,DASH
 
+BO_ 260 PMU_Currents2: 8 POWERBOX
+ SG_ Current9_RADIO : 0|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current10_AMP_REM : 8|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current11_AUX3 : 16|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current12_AUX4 : 24|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current13_AUX5 : 32|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current14_AUX6 : 40|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current15_AUX7 : 48|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current16_AUX8 : 56|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+
+BO_ 261 PMU_Outputs2: 2 POWERBOX
+ SG_ On9 : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On10 : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On11 : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On12 : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On13 : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On14 : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On15 : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On16 : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault9 : 8|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault10 : 9|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault11 : 10|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault12 : 11|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault13 : 12|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault14 : 13|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault15 : 14|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault16 : 15|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+
 BO_ 512 Chassis_WheelSpeeds: 8 POWERBOX
  SG_ WheelFL : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
  SG_ WheelFR : 16|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
@@ -95,6 +123,24 @@ BO_ 768 Dash_Command: 4 DASH
  SG_ MaskDash : 11|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
  SG_ MaskFan : 12|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
  SG_ LaunchRpm : 16|16@1+ (1,0) [0|10000] "rpm" POWERBOX,CHASSIS
+
+BO_ 769 Dash_Command2: 2 DASH
+ SG_ ReqRadio : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqAmpRem : 1|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqAux3 : 2|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqAux4 : 3|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqAux5 : 4|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqAux6 : 5|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqAux7 : 6|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqAux8 : 7|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskRadio : 8|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskAmpRem : 9|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskAux3 : 10|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskAux4 : 11|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskAux5 : 12|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskAux6 : 13|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskAux7 : 14|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskAux8 : 15|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
 
 
 CM_ BO_ 256 "PMU state, every 50 ms.";
@@ -155,6 +201,32 @@ CM_ SG_ 259 Fault5 "Output 5 tripped";
 CM_ SG_ 259 Fault6 "Output 6 tripped";
 CM_ SG_ 259 Fault7 "Output 7 tripped";
 CM_ SG_ 259 Fault8 "Output 8 tripped";
+CM_ BO_ 260 "Rev C only: measured current for outputs 9-16, every 100 ms.";
+CM_ SG_ 260 Current9_RADIO "Output 9 (RADIO) current";
+CM_ SG_ 260 Current10_AMP_REM "Output 10 (AMP_REM) current";
+CM_ SG_ 260 Current11_AUX3 "Output 11 (AUX3) current";
+CM_ SG_ 260 Current12_AUX4 "Output 12 (AUX4) current";
+CM_ SG_ 260 Current13_AUX5 "Output 13 (AUX5) current";
+CM_ SG_ 260 Current14_AUX6 "Output 14 (AUX6) current";
+CM_ SG_ 260 Current15_AUX7 "Output 15 (AUX7) current";
+CM_ SG_ 260 Current16_AUX8 "Output 16 (AUX8) current";
+CM_ BO_ 261 "Rev C only: on and fault bits for outputs 9-16, every 100 ms.";
+CM_ SG_ 261 On9 "Output 9 on";
+CM_ SG_ 261 On10 "Output 10 on";
+CM_ SG_ 261 On11 "Output 11 on";
+CM_ SG_ 261 On12 "Output 12 on";
+CM_ SG_ 261 On13 "Output 13 on";
+CM_ SG_ 261 On14 "Output 14 on";
+CM_ SG_ 261 On15 "Output 15 on";
+CM_ SG_ 261 On16 "Output 16 on";
+CM_ SG_ 261 Fault9 "Output 9 tripped";
+CM_ SG_ 261 Fault10 "Output 10 tripped";
+CM_ SG_ 261 Fault11 "Output 11 tripped";
+CM_ SG_ 261 Fault12 "Output 12 tripped";
+CM_ SG_ 261 Fault13 "Output 13 tripped";
+CM_ SG_ 261 Fault14 "Output 14 tripped";
+CM_ SG_ 261 Fault15 "Output 15 tripped";
+CM_ SG_ 261 Fault16 "Output 16 tripped";
 CM_ BO_ 512 "Four wheel speeds, every 10 ms.";
 CM_ SG_ 512 WheelFL "Front left";
 CM_ SG_ 512 WheelFR "Front right";
@@ -178,12 +250,32 @@ CM_ SG_ 768 MaskAux2 "Apply ReqAux2";
 CM_ SG_ 768 MaskDash "Apply ReqDash";
 CM_ SG_ 768 MaskFan "Apply ReqFanOverride";
 CM_ SG_ 768 LaunchRpm "New launch rpm (0 = no change)";
+CM_ BO_ 769 "Rev C only: requests for outputs 9-16. Amp turn-on (10) always follows the radio.";
+CM_ SG_ 769 ReqRadio "Output 9 on/off";
+CM_ SG_ 769 ReqAmpRem "Output 10 on/off";
+CM_ SG_ 769 ReqAux3 "Output 11 on/off";
+CM_ SG_ 769 ReqAux4 "Output 12 on/off";
+CM_ SG_ 769 ReqAux5 "Output 13 on/off";
+CM_ SG_ 769 ReqAux6 "Output 14 on/off";
+CM_ SG_ 769 ReqAux7 "Output 15 on/off";
+CM_ SG_ 769 ReqAux8 "Output 16 on/off";
+CM_ SG_ 769 MaskRadio "Apply request for output 9";
+CM_ SG_ 769 MaskAmpRem "Apply request for output 10";
+CM_ SG_ 769 MaskAux3 "Apply request for output 11";
+CM_ SG_ 769 MaskAux4 "Apply request for output 12";
+CM_ SG_ 769 MaskAux5 "Apply request for output 13";
+CM_ SG_ 769 MaskAux6 "Apply request for output 14";
+CM_ SG_ 769 MaskAux7 "Apply request for output 15";
+CM_ SG_ 769 MaskAux8 "Apply request for output 16";
 BA_DEF_ BO_ "GenMsgCycleTime" INT 0 10000;
 BA_DEF_DEF_ "GenMsgCycleTime" 0;
 BA_ "GenMsgCycleTime" BO_ 256 50;
 BA_ "GenMsgCycleTime" BO_ 257 50;
 BA_ "GenMsgCycleTime" BO_ 258 100;
 BA_ "GenMsgCycleTime" BO_ 259 100;
+BA_ "GenMsgCycleTime" BO_ 260 100;
+BA_ "GenMsgCycleTime" BO_ 261 100;
 BA_ "GenMsgCycleTime" BO_ 512 10;
 BA_ "GenMsgCycleTime" BO_ 513 20;
 BA_ "GenMsgCycleTime" BO_ 768 100;
+BA_ "GenMsgCycleTime" BO_ 769 100;

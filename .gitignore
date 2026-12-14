@@ -24,3 +24,17 @@ hw/pmu-rev-b/drc_repair.rpt
 hw/pmu-rev-b/drc_widen.rpt
 hw/pmu-rev-b/fab/gerbers/
 hw/pmu-rev-b/logs/
+# rev C build intermediates
+hw/pmu-rev-c/m50-pmu-rev-c.kicad_pcb
+hw/pmu-rev-c/m50-pmu-rev-c.kicad_pro
+hw/pmu-rev-c/*.svg
+hw/pmu-rev-c/*.log
+hw/pmu-rev-c/drc_place.rpt
+hw/pmu-rev-c/drc_repair.rpt
+hw/pmu-rev-c/drc_repair2.rpt
+hw/pmu-rev-c/drc_silk.rpt
+hw/pmu-rev-c/drc_widen.rpt
+hw/pmu-rev-c/drc_fresh.rpt
+hw/pmu-rev-c/fix.*
+hw/pmu-rev-c/fab/gerbers/
+hw/pmu-rev-c/logs/

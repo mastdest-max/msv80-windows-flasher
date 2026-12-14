@@ -233,6 +233,14 @@ CAN_MESSAGES = [
         *[(f"On{k}", k - 1, 1, False, 1, 0, 0, 1, "", f"Output {k} on") for k in range(1, 9)],
         *[(f"Fault{k}", 8 + k - 1, 1, False, 1, 0, 0, 1, "", f"Output {k} tripped") for k in range(1, 9)],
     ]),
+    (0x104, "PMU_Currents2", "POWERBOX", 8, 100, "Rev C only: measured current for outputs 9-16, every 100 ms.", [
+        (f"Current{k}_{n}", (k - 9) * 8, 8, False, 0.2, 0, 0, 51, "A", f"Output {k} ({n}) current")
+        for k, n in [(9, "RADIO"), (10, "AMP_REM"), (11, "AUX3"), (12, "AUX4"), (13, "AUX5"), (14, "AUX6"), (15, "AUX7"), (16, "AUX8")]
+    ]),
+    (0x105, "PMU_Outputs2", "POWERBOX", 2, 100, "Rev C only: on and fault bits for outputs 9-16, every 100 ms.", [
+        *[(f"On{k}", k - 9, 1, False, 1, 0, 0, 1, "", f"Output {k} on") for k in range(9, 17)],
+        *[(f"Fault{k}", 8 + k - 9, 1, False, 1, 0, 0, 1, "", f"Output {k} tripped") for k in range(9, 17)],
+    ]),
     (0x200, "Chassis_WheelSpeeds", "POWERBOX", 8, 10, "Four wheel speeds, every 10 ms.", [
         ("WheelFL", 0, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front left"),
         ("WheelFR", 16, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front right"),
@@ -258,5 +266,9 @@ CAN_MESSAGES = [
         ("MaskDash", 11, 1, False, 1, 0, 0, 1, "", "Apply ReqDash"),
         ("MaskFan", 12, 1, False, 1, 0, 0, 1, "", "Apply ReqFanOverride"),
         ("LaunchRpm", 16, 16, False, 1, 0, 0, 10000, "rpm", "New launch rpm (0 = no change)"),
+    ]),
+    (0x301, "Dash_Command2", "DASH", 2, 100, "Rev C only: requests for outputs 9-16. Amp turn-on (10) always follows the radio.", [
+        *[(f"Req{n.title().replace('_', '')}", k - 9, 1, False, 1, 0, 0, 1, "", f"Output {k} on/off") for k, n in [(9, "RADIO"), (10, "AMP_REM"), (11, "AUX3"), (12, "AUX4"), (13, "AUX5"), (14, "AUX6"), (15, "AUX7"), (16, "AUX8")]],
+        *[(f"Mask{n.title().replace('_', '')}", 8 + k - 9, 1, False, 1, 0, 0, 1, "", f"Apply request for output {k}") for k, n in [(9, "RADIO"), (10, "AMP_REM"), (11, "AUX3"), (12, "AUX4"), (13, "AUX5"), (14, "AUX6"), (15, "AUX7"), (16, "AUX8")]],
     ]),
 ]
