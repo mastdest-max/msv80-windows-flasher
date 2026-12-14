@@ -165,8 +165,8 @@ H2,M3,,,,MountingHole_3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,not a part
 H3,M3,,,,MountingHole_3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,not a part
 H4,M3,,,,MountingHole_3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,not a part
 H5,M3,,,,MountingHole_3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,not a part
-H6,M3,,,,MountingHole_3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,SMT assembly
-H7,M3,,,,MountingHole_3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,SMT assembly
+H6,M3,,,,MountingHole_3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,not a part
+H7,M3,,,,MountingHole_3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,not a part
 J1,BATTERY IN M5,,,,MountingHole_5.3mm_M5_Pad_Via,MountingHole:MountingHole_5.3mm_M5_Pad_Via,not a part
 J2,Outputs 8x2,"MKDS 1,5/16-5,08 (or 2 x MKDS 1,5/8-5,08)",Phoenix Contact,,"TerminalBlock_Phoenix_MKDS-1,5-16-5.08_1x16_P5.08mm_Horizontal","TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-16-5.08_1x16_P5.08mm_Horizontal",hand solder (through-hole)
 J5,USB-C,TYPE-C-31-M-12,Korean Hroparts,C165948,USB-C 16P,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12,SMT assembly

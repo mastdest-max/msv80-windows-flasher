@@ -9,7 +9,7 @@ from collections import OrderedDict
 import design as D
 
 # Parts JLCPCB's standard SMT run won't place: through-hole, mechanical, or not a part at all.
-NOT_A_PART = {"J1", "J6", "J11", "J12", "J13", "JP1", "JP2", "H1", "H2", "H3", "H4", "H5", "TP1", "TP2", "TP3", "TP4", "TP5", "TP6"}   # copper pads, jumpers, holes, test points
+NOT_A_PART = {"J1", "J6", "J12", "J13", "JP1", "JP2"} | {f"H{i}" for i in range(1, 20)} | {f"TP{i}" for i in range(1, 20)}   # copper pads, jumpers, holes, test points   # copper pads, jumpers, holes, test points
 HAND_SOLDER = {"J2", "J3", "J4", "J9", "J10", "J15", "J16"}                              # through-hole terminal block and Micro-Fit headers
 
 
