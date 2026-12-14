@@ -24,11 +24,11 @@ hole is at least 7.3 mm from a bend line (they ask for half the .472" die width,
 
 **Hardware** (all from SendCutSend's catalog; the holes are drawn at their listed sizes):
 
-| SKU | Qty | Hole | Where | Which side |
-|---|---|---|---|---|
-| **S-M3-0** (M3 nut) | 24 | 0.168" | All holes in the 4 outer flanges | Nut body on the **underside** of the flange; flush face on the flange top, where the lid sits |
-| **FH-M4-12** (M4 stud, 12 mm) | 4 | 0.159" | 4 holes near the front and back edges of the floor | Head flush on the **outside** (bottom); stud points **up into** the box |
-| **FH-M5-12** (M5 stud, 12 mm) | 4 | 0.198" | 4 holes near the floor's corners | Head flush on the **inside**; stud points **down** out of the box (mounting) |
+| SKU | Name in SendCutSend's list | Qty | Hole | Where | Which side |
+|---|---|---|---|---|---|
+| **S-M3-0** | Nut, M3 | 24 | 0.168" | All holes in the 4 outer flanges | Nut body on the **underside** of the flange; flush face on the flange top, where the lid sits |
+| **FH-M4-12** | **Flush stud, M4 × 0.7, .472"** | 4 | 0.159" | 4 holes near the front and back edges of the floor | Head flush on the **outside** (bottom); stud points **up into** the box |
+| **FH-M5-12** | **Flush stud, M5 × 0.8, .472"** | 4 | 0.198" | 4 holes near the floor's corners | Head flush on the **inside**; stud points **down** out of the box (mounting) |
 
 Every hardware hole meets SendCutSend's minimum distances (.250" for S-M3-0, .283" for the studs, to any edge or bend area).
 
