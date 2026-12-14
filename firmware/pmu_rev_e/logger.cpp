@@ -3,6 +3,7 @@
 #include <SPI.h>
 
 static File logFile;
+static char curName[16] = "";
 
 void logBegin() {
   S.sdOk = SD.begin(PIN_SD_CS, SPI, 20000000);
@@ -14,6 +15,7 @@ void logBegin() {
   }
   logFile = SD.open(name, FILE_WRITE);
   if (!logFile) { S.sdOk = false; return; }
+  snprintf(curName, sizeof curName, "%s", name + 1);
   logFile.print("ms,rpm,speed_kmh,fl,fr,rl,rr,slip_pct,tps_pct,coolant_c,vbat,clutch,launch,flat,cut_mask,"
                 "ign,start,fan,lights,aux1,aux2,dash,outputs_on_hex,ls_on_hex,"
                 "ain1,ain2,ain3,ain4,ain5,ain6,ain7,ain8,sensor5v,acc_x_g,acc_y_g,acc_z_g,gyro_x,gyro_y,yaw_dps,"
@@ -46,4 +48,15 @@ void logUpdate() {
     lastFlush = now;
     logFile.flush();
   }
+}
+
+const char *logCurrentName() { return curName; }
+
+void logFlush() {
+  if (S.sdOk && logFile) logFile.flush();
+}
+
+void logClose() {
+  if (logFile) logFile.close();
+  S.sdOk = false;              // logUpdate() stops; the card itself stays mounted for downloads
 }

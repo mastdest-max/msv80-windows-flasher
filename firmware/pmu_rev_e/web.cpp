@@ -3,9 +3,16 @@
 #include "settings.h"
 #include <WiFi.h>
 #include <WebServer.h>
+#include <Update.h>
+#include <SD.h>
+#include <esp_ota_ops.h>
+#include <esp_task_wdt.h>
+#include "logger.h"
+#include "io.h"
 
 static WebServer server(80);
 #include "webconfig.inc"
+#include "webfiles.inc"
 
 static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>M50 PMU</title>
@@ -137,7 +144,15 @@ void webBegin() {
   server.on("/cfg", HTTP_GET, cfgGetHandler);
   server.on("/cfg", HTTP_POST, cfgPostHandler);
   server.on("/cfg/reset", HTTP_POST, cfgResetHandler);
+  server.on("/fw", HTTP_GET, fwInfoHandler);                          // rev F: firmware update + logs
+  server.on("/log", HTTP_GET, logGetHandler);
+  server.on("/log/delete", HTTP_POST, logDeleteHandler);
+  server.on("/update", HTTP_POST, fwDoneHandler, fwUploadHandler);
   server.begin();
+  fwBootCheck();
 }
 
-void webService() { server.handleClient(); }
+void webService() {
+  server.handleClient();
+  fwService();
+}

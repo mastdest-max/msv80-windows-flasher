@@ -12,5 +12,5 @@ open('config.html', 'w').write(s[i:s.index(')HTML"', i)])
 PY
 python3 server.py & SRV=$!
 sleep 1
-node uitest.js
+FW_BIN="${FW_BIN:?set FW_BIN to a compiled pmu_rev_e .bin}" node uitest.js
 kill $SRV

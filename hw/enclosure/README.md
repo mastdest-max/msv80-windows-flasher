@@ -13,13 +13,18 @@ This is a watertight aluminium box. It has one welded tub, a flat lid on a silic
 
 ![Assembly](assembly_view.png)
 
-| File | What it is |
+**To order, use the rev F package: [`hw/pmu-rev-f/sendcutsend/`](../pmu-rev-f/sendcutsend/).** It holds only what you upload, an order sheet (`ORDER.md`), the reference files, and the whole lot as one zip (`M50-PMU-rev-F-SendCutSend.zip`). Every board revision from F on gets its own `sendcutsend/` folder like it.
+
+| File (in `hw/pmu-rev-f/sendcutsend/`) | What it is |
 |---|---|
 | `tub_flat.dxf` | **Upload to SendCutSend.** Flat pattern of the tub, layer CUT only |
-| `tub_bends_reference.dxf` | Same, plus the 8 bend lines, bend directions, hardware and weld notes (reference, don't upload) |
 | `lid.dxf` | **Upload.** Flat lid |
 | `spreader_plate.dxf` | **Upload.** Heat-spreader plate (13 holes to be tapped M3) |
-| `lid_gasket.dxf` | Lid gasket outline, for a gasket or waterjet shop, or to cut by hand |
+| `reference/tub_bends_reference.dxf` | The tub flat plus the 8 bend lines, bend directions, hardware and weld notes (reference, don't upload) |
+| `reference/lid_gasket.dxf` | Lid gasket outline, for a gasket or waterjet shop, or to cut by hand |
+
+| File (here, in `hw/enclosure/`) | What it is |
+|---|---|
 | `tub_flat_preview.png` | The flat pattern with every hole labelled |
 | `left_wall_connectors.png` | The left wall from outside, with the connector cutouts dimensioned |
 | `mounting_map.png` | Top view: board, spreader, thermal pads, studs, glands, gasket and lid screws |

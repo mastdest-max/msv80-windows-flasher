@@ -36,7 +36,7 @@ the engine never depends on the PMU's firmware.
   - Kill switch (dash-mounted, in the driver's reach)
 - [ ] **Antennas:** 2.4 GHz antenna with u.FL-to-SMA bulkhead pigtail (Wi-Fi); active GPS antenna with u.FL-to-SMA pigtail
 - [ ] **Case** (full list and order steps in [../hw/enclosure/README.md](../hw/enclosure/README.md)):
-  - Welded tub, lid and heat-spreader plate from SendCutSend (files in `hw/enclosure/`)
+  - Welded tub, lid and heat-spreader plate from SendCutSend: upload the files in `hw/pmu-rev-f/sendcutsend/` (its `ORDER.md` lists the material and services for each)
   - 12 × EJOT DELTA PT 25×10 screws for the AMPSEAL headers
   - Insulating silicone gap pad (3-6 W/m·K, 1 mm) and thermal paste
   - IP68 cable glands: 7 × M20×1.5 (5 with 4-hole seal inserts), 2 × M16×1.5

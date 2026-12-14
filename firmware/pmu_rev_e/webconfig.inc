@@ -19,7 +19,7 @@ button.on{background:#c8102e}#bar{position:fixed;bottom:0;left:0;right:0;backgro
 <div id="bar"><input id="pin" type="password" inputmode="numeric" placeholder="PIN" style="width:110px">
 <button onclick="save()" class="on">Apply and save</button></div>
 <script>
-let C=null,tab='Outputs';const T=['Outputs','Inputs','Settings','Backup'];
+let C=null,tab='Outputs';const T=['Outputs','Inputs','Settings','Backup','Files'];
 const SRC=['Off','Always on','With ignition','Input','Request only','Coolant above','Engine running','Follow output','Fan stage 2'];
 const ITY=['Switch to ground','Switch to 12 V','Analog'];
 const oid=(k,f)=>256+k*16+f, iid=(i,f)=>1024+i*16+f;
@@ -54,7 +54,36 @@ function draw(){document.getElementById('tabs').innerHTML=T.map(t=>`<button clas
  if(tab=='Backup'){h+=`<div class=c><h3>Backup</h3><button onclick="dl()">Download configuration</button></div>
   <div class=c><h3>Restore</h3><input type=file id=up accept=".json"><button onclick="up()">Restore from file</button></div>
   <div class=c><h3>Factory reset</h3><small>Back to the built-in defaults (PIN 1234).</small><button onclick="reset()">Factory reset</button></div>`}
+ if(tab=='Files'){document.getElementById('m').innerHTML=`<div class=c id=fwc><h3>Firmware</h3><small>Loading...</small></div><div class=c id=lgc><h3>Logs</h3></div>`;files();return}
  document.getElementById('m').innerHTML=h;}
+const pin=()=>document.getElementById('pin').value;
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' kB';
+async function files(){let F;try{F=await (await fetch('/fw')).json()}catch(e){msg('Board not answering');return}
+ const dis=F.allowed?'':' disabled';
+ const lock=F.allowed?'':'<p style="color:#ffcf5a">Ignition on, engine running or car moving: updates and downloads are locked.</p>';
+ document.getElementById('fwc').innerHTML=`<h3>Firmware</h3><small>Running: ${F.version} (slot ${F.slot})</small>${lock}
+  <input type=file id=fwf accept=".bin" style="width:100%;margin:8px 0"><button class=on onclick="fwUp()"${dis}>Install update</button>
+  <div style="height:10px;background:#2a2e36;border-radius:5px;margin-top:8px"><div id=pb style="height:10px;width:0;background:#c8102e;border-radius:5px"></div></div>
+  <small>Enter the PIN below first. Every output switches off during the update. Keep the phone close: if the upload stops, the old firmware keeps running. The board restarts by itself when it's done.</small>`;
+ const logs=F.logs.slice().sort((a,b)=>a.n<b.n?1:-1);
+ const rows=logs.map(l=>`<label><span>${l.n}${l.n==F.current?' (now)':''}<br><small>${kb(l.s)}</small></span><span style="display:flex;gap:6px"><button style="width:auto;padding:0 12px" onclick="lg('${l.n}')"${dis}>Download</button>${l.n==F.current?'':`<button style="width:auto;padding:0 12px" onclick="ld('${l.n}')"${dis}>Delete</button>`}</span></label>`).join('');
+ document.getElementById('lgc').innerHTML=`<h3>Logs</h3>${F.sd?'':'<small>No SD card found.</small>'}${rows||(F.sd?'<small>No logs yet.</small>':'')}${logs.length>1?`<button onclick="ld('')"${dis}>Delete all old logs</button>`:''}`}
+async function lg(n){msg('Downloading '+n+' ...');const r=await fetch(`/log?f=${n}&pin=${encodeURIComponent(pin())}`);
+ if((r.headers.get('content-type')||'').includes('json')){const j=await r.json();msg('Not downloaded: '+j.error);return}
+ if(!r.ok){msg('Not downloaded: HTTP '+r.status);return}
+ const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();a.remove();msg('Downloaded '+n)}
+async function ld(n){if(!confirm(n?`Delete ${n}?`:'Delete every log except the one being written now?'))return;
+ const f=new URLSearchParams();f.set('pin',pin());if(n)f.set('f',n);else f.set('all','1');
+ const r=await (await fetch('/log/delete',{method:'POST',body:f})).json();msg(r.error?'Not deleted: '+r.error:`Deleted ${r.deleted} log${r.deleted==1?'':'s'}`);files()}
+function fwUp(){const fl=document.getElementById('fwf').files[0];if(!fl){msg('Choose the firmware .bin file first');return}
+ if(!confirm(`Install ${fl.name}? Every output switches off and the board restarts.`))return;
+ const fd=new FormData();fd.append('firmware',fl,fl.name);const x=new XMLHttpRequest();
+ x.open('POST','/update?pin='+encodeURIComponent(pin()));msg('Uploading ...');
+ x.upload.onprogress=e=>{if(e.lengthComputable)document.getElementById('pb').style.width=(100*e.loaded/e.total)+'%'};
+ x.onload=()=>{let r={};try{r=JSON.parse(x.responseText)}catch(e){}
+  if(r.ok){msg('Updated. The board is restarting: this page reloads in 15 s.');setTimeout(()=>location.reload(),15000)}
+  else{msg('Not installed: '+(r.error||('HTTP '+x.status)));document.getElementById('pb').style.width='0'}};
+ x.onerror=()=>msg('Upload failed: connection lost. The old firmware is still running.');x.send(fd)}
 function collect(){const f=new URLSearchParams();f.set('pin',document.getElementById('pin').value);
  document.querySelectorAll('[data-id]').forEach(e=>{if(e.type=='number'&&e.value==='')return;
   const val=e.type=='checkbox'?(e.checked?1:0):Math.round(parseFloat(e.value)*parseFloat(e.dataset.sc||1));f.set('p'+e.dataset.id,val)});

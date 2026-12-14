@@ -24,6 +24,36 @@ a 60-check simulation (`sh test/run.sh`), including the configuration rules and 
 
 No extra libraries are needed. CAN2 uses a small built-in MCP2515 driver.
 
+## Updates and logs over Wi-Fi (rev F)
+
+After the first USB flash, the lid can stay on. The phone setup page (`/config`, **Files** tab) does both jobs:
+
+- **Firmware update:**
+  - In the Arduino IDE, use **Sketch > Export Compiled Binary**. This makes `pmu_rev_e.ino.bin`; with arduino-cli, add `--output-dir`.
+  - Pick that file on the Files tab, enter the PIN and press **Install update**.
+  - The board restarts on the new firmware by itself.
+- **Logs:** each SD log (`LOGnnn.CSV`, one per power-up) has a **Download** button. **Delete all old logs** keeps only the one being written.
+
+**Rules built into the firmware (`webfiles.inc`):**
+- **When it works:** only with the PIN, the ignition **off**, the engine stopped and the car still. While a file goes up or down, the control loop pauses, which is harmless when parked.
+- **Before an update:** every output switches off, logging stops and the watchdog is relaxed to 20 s.
+- **Safe writing:** the new firmware goes into the second app slot and is only booted once it's complete and passes the image check (size, checksum, chip type).
+- **Right firmware only:** the image must contain the marker `M50-PMU-FIRMWARE/rev-e-f/1`, so the dash display's firmware or a random file is refused.
+- **Interrupted upload:** the old firmware keeps running.
+- **Rollback:** if the bootloader has rollback enabled, the new firmware is marked good only after it has run for 30 s.
+- **Partition scheme:** keep one with two app slots, such as the default or "8M with spiffs (3MB APP/1.5MB SPIFFS)". A no-OTA scheme can't update over Wi-Fi. The firmware uses about 81% of a default slot.
+
+**How it was tested:**
+- **Marker check:** the real compiled image was fed through it in 300 random chunkings and accepted every time. The marker split across a chunk boundary at every offset was found every time. Images without the marker were refused every time.
+- **Browser test:** `test/web/run.sh` (needs `FW_BIN=<path to the .bin>`) checks the Files tab against a mock board:
+  - wrong PIN refused, for both download and update
+  - a non-PMU file refused
+  - the real image accepted, with the progress bar reaching 100%
+  - log download and delete
+  - everything locked with the ignition on
+
+**Not yet tried on a real ESP32:** the actual flash write, the reboot and rollback, and how fast SD downloads run over Wi-Fi.
+
 ## Modules
 
 | File | What it does |
