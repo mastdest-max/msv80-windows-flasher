@@ -70,28 +70,20 @@ These were checked by reading `tub_flat.dxf` back and unfolding the left wall:
 
 ## 1. Order from SendCutSend
 
-**Tub: `tub_flat.dxf`**, 5052-H32 aluminium, 0.080"
-- **Bending:** 8 bends, shown in `tub_bends_reference.dxf` (the DXF shows the **inside** face):
-  - 4 × floor-to-wall, 90° **up** toward that face.
-  - 4 × wall-to-lid-flange, 90° **down**, so the flanges point outward.
-  - Inside radius 0.050". I used K = 0.43 from SendCutSend's example; their tool re-checks the flat.
-- **Welding:**
-  - All 4 vertical corner seams and all 4 lid-flange corner seams, continuous and watertight, closing the small corner-relief gaps.
-  - Ask for the welds on top of the flange to be ground flush, because the lid gasket sits there.
-- **Hardware:**
-  - 24 × **PEM CLS-M3-1** nuts in the flange holes (4.22 mm). They sit flush on the flange's **top** face (the face shown), with the nut body underneath.
-  - 4 × **PEM FH-M4-12** studs in the 4.0 mm floor holes near the front and back edges, **pointing up into the box**, heads flush underneath. These hold the spreader.
-  - 4 × **PEM FH-M5-15** studs in the 5.0 mm floor holes near the corners, **pointing down**, heads flush inside. These mount the box.
-  - The hole sizes are PEM's standard. SendCutSend's hardware step confirms them.
-- **Finish:** leave it bare, or powder coat the **outside only**. The inside of the left wall around each cutout is a sealing surface (TE: flat within 0.5, Ra ≤ 0.4 µm), so keep it unpainted and unscratched.
-- **If their bending tool refuses a 4-sided box with outward flanges:** SendCutSend lists 3- and 4-sided boxes with flanges up to 3" with hardware, so it should pass. If not, send me the message and I'll adjust the flat.
+**The exact settings for each upload are in [`hw/pmu-rev-f/sendcutsend/ORDER.md`](../pmu-rev-f/sendcutsend/ORDER.md).** The files follow SendCutSend's own rules (sendcutsend.com bending, tapping and hardware pages, read December 2026):
+- **One layer per file.** In the tub file, cuts are solid lines and the 8 bends are **dashed lines on each bend's centre line, edge to edge**. SendCutSend needs those dashed lines to offer bending on a DXF.
+- **Their 5052 .080" bend specs:** K .48, bend deduction .116" at 90°, radius .038". The script checks that its own bend deduction equals theirs.
+- **Bend-line clearance:** every hole is at least 7.3 mm from a bend line. They ask for half the .472" die width, 6.0 mm.
+- **Hardware from their catalog,** drawn at their hole sizes, each meeting its minimum distance to edges, bend areas and the next part:
+  - **S-M3-0** nuts: 24, 0.168" holes, at least .250" from edges and bend areas. They replace the CLS-M3-1 used earlier, which they don't stock.
+  - **FH-M4-12** studs: 4, 0.159" holes.
+  - **FH-M5-12** studs: 4, 0.198" holes.
+- **Tapping:** 13 holes drawn at **2.60 mm (0.102")**, SendCutSend's size for **M3 × 0.5**. In their tapping dialog: M3 × 0.5, all holes of this size, through. Each tapped hole is at least 7.0 mm from any other cut; the pin windows were pulled back from them wherever the pins allow.
 
-**Lid: `lid.dxf`**, 5052-H32, 0.080", no bends. It has 24 × Ø3.4 holes.
-
-**Heat spreader: `spreader_plate.dxf`**, 6061-T6, 0.250"
-- **Tapping:** the 13 × Ø2.5 holes, M3×0.5.
-- It needs no other services.
-- The open notches and windows give the pins and studs underneath the board room.
+Summary of the order:
+- **Tub** (`tub_flat.dxf`, 5052 H32 .080"): bending (walls up 90°, flanges out 90°), hardware (24 S-M3-0, 4 FH-M4-12 studs up, 4 FH-M5-12 studs down), and welding (8 corner seams, flange-top welds ground flush). Bare finish, or powder coat the outside only: the inside of the connector wall is a sealing face (TE: flat within 0.5, Ra ≤ 0.4 µm).
+- **Lid** (`lid.dxf`, 5052 H32 .080"): no services.
+- **Heat spreader** (`spreader_plate.dxf`, 6061 T6 .250"): tapping only.
 
 The **gasket isn't a SendCutSend part.** Have `lid_gasket.dxf` waterjet-cut from 1/8" (3.2 mm) closed-cell silicone sponge sheet, or cut it by hand. Or lay a 6 mm wide self-adhesive closed-cell silicone sponge strip around the flange (see the orange band in `mounting_map.png`), with one 45° scarf joint at the back.
 
@@ -100,7 +92,7 @@ The **gasket isn't a SendCutSend part.** Have `lid_gasket.dxf` waterjet-cut from
 | Qty | Part | Notes |
 |---|---|---|
 | 12 | EJOT DELTA PT 25×10 (or WN 5451 2.5×10) thread-forming screws | AMPSEAL header screws |
-| 24 | M3×8 stainless button-head screws | Lid |
+| 24 | M3×10 stainless button-head screws | Lid (through the lid, the squeezed gasket and the flange into the S-M3-0 nuts) |
 | 13 | M3×8 pan-head screws + washers | Board to spreader (through the 1 mm pad) |
 | 4 | M4 nyloc nuts + washers | Spreader to the floor studs |
 | 4 | M5 nyloc nuts + washers | Box to your bracket |

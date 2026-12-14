@@ -6,22 +6,22 @@
  ],
  "box_outside_mm": {
   "with_flanges": [
-   264.1,
-   274.0
+   266.1,
+   276.0
   ],
   "height_floor_bottom_to_lid_top": 52.3,
   "connector_side_clearance_needed": "about 100 mm left of the box for the AMPSEAL plugs and wire bends"
  },
  "tub_flat_mm": [
-  351.2,
-  361.2
+  354.4,
+  364.3
  ],
  "bend": {
-  "K": 0.43,
-  "inside_radius": 1.27,
-  "bend_allowance": 3.367,
-  "flat_wall": 41.428,
-  "flat_flange": 15.698
+  "K": 0.48,
+  "inside_radius": 0.9652,
+  "bend_allowance": 3.048,
+  "flat_wall": 42.038,
+  "flat_flange": 17.003
  },
  "board_in_box": {
   "x0": 3.05,
@@ -151,14 +151,36 @@
  ],
  "lid_screws": 24,
  "pem": {
-  "CLS-M3-1 (flanges)": 24,
+  "S-M3-0 (flanges)": 24,
   "FH-M4-12 (spreader, up)": 4,
-  "FH-M5-15 (mounting, down)": 4
+  "FH-M5-12 (mounting, down)": 4
  },
  "spreader_mm": [
   200.6,
   223.5
  ],
+ "spreader_tapped_hole_clearance_mm": {
+  "H13": 7.0,
+  "H12": 7.0,
+  "H11": 7.0,
+  "H10": 7.0,
+  "H9": 7.0,
+  "H8": 7.0,
+  "H6": 9.7,
+  "H3": 7.8,
+  "H4": 7.0,
+  "H2": 7.0,
+  "H1": 12.4,
+  "H7": 7.9,
+  "H5": 37.4
+ },
+ "tub_feature_min_distance_to_bend_line_mm": 7.28,
+ "sendcutsend_specs": {
+  "K": 0.48,
+  "bend_radius_in": 0.038,
+  "bend_deduction_in": 0.116,
+  "half_die_mm": 5.99
+ },
  "thermal_pad_areas_mm": {
   "outputs 1-8": [
    175.3,

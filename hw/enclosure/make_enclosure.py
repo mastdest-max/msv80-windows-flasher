@@ -36,7 +36,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import Circle as MCircle, Polygon as MPoly, Rectangle  # noqa: E402
-from shapely.geometry import Point, box as SB  # noqa: E402
+from shapely.geometry import LineString, Point, Polygon as SP, box as SB  # noqa: E402
 from shapely.ops import unary_union  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,11 +60,17 @@ M3_HOLES = [(r, x, y) for r, x, y in mh["m3_holes"]]
 mm = pcbnew.ToMM
 
 # ================================================================== sheet metal (SendCutSend 5052-H32 0.080")
-T = 2.032                      # 0.080"
-R_IN = 1.27                    # inside bend radius 0.050" (SendCutSend's published example for 0.080" 5052)
-K = 0.43                       # K-factor from the same example; their bending tool re-checks the flat
+IN = 25.4
+T = 0.080 * IN                 # 0.080"
+# SendCutSend's own bending specs for 5052 .080" (sendcutsend.com/bending-calculator, "bend specs" table):
+# K .48, bend deduction .116" at 90 deg, effective bend radius .038", die width .472", min formed flange .313"
+R_IN = 0.038 * IN
+K = 0.48
 BA = math.pi / 2 * (R_IN + K * T)       # bend allowance, 90 deg
 OSSB = R_IN + T                         # outside set-back
+assert abs((2 * OSSB - BA) - 0.116 * IN) < 0.01, "bend deduction must match SendCutSend's .116 in"
+HALF_DIE = 0.472 * IN / 2               # cut features at least half the die width from every bend centreline
+MIN_FLANGE = 0.313 * IN
 WELD_GAP = 0.15                         # butt gap left at each corner seam for the weld
 
 # ================================================================== AMPSEAL 23 header, TE C-776087 E12 / 114-16016 S3
@@ -103,9 +109,9 @@ G_BACK = 25.0                  # and at the back (outputs 9-16, H-bridges, groun
 XIN = round(XB0 + BW + G_RIGHT, 2)
 YIN = round(YB0 + BH + G_BACK, 2)
 ZTF = 46.0                     # top of the lid flange above the floor top
-FLW = 19.0                     # flange: wall inner face to flange edge
-GASKET = (4.5, 10.5)           # lid gasket band, measured out from the wall inner faces (flat land starts at OSSB)
-SCREW_D = 14.2                 # lid screws: wall inner face to hole centre (4.8 mm to the flange edge for PEM CLS-M3)
+FLW = 20.0                     # flange: wall inner face to flange edge
+GASKET = (4.0, 10.0)           # lid gasket band, measured out from the wall inner faces (flat land starts at OSSB)
+SCREW_D = 13.5                 # lid screws: wall inner face to hole centre (6.5 mm to the flange edge: S-M3-0 needs .250")
 GASKET_COMPRESSED = 2.2        # 3.2 mm sponge at about 30 %
 SLIDE = TE["panel_to_tip"] + 1.0   # sideways travel during assembly so the shroud tips clear the wall
 SPREAD_X = (3.5, round(XB0 + BW + 3.0, 2))
@@ -138,7 +144,10 @@ WALL_FEATURES = [
 # floor studs (PEM flush-head, press-fit): spreader hold-down M4 (pointing up), car mounting M5 (pointing down)
 STUD_UP = [(50.0, 9.0), (150.0, 9.0), (50.0, round(YB0 + BH + 7.0, 2)), (150.0, round(YB0 + BH + 7.0, 2))]
 STUD_DOWN = [(15.0, 15.0), (XIN - 15.0, 15.0), (15.0, YIN - 15.0), (XIN - 15.0, YIN - 15.0)]
-PEM = {"CLS-M3-1": 4.22, "FH-M4": 4.0, "FH-M5": 5.0}   # PEM standard sheet hole sizes (+0.08)
+# PEM hardware that SendCutSend stocks (sendcutsend.com/guidelines/hardware/catalog): hole H, minimum distance from the
+# hole centre to a cut edge or to the bend allowance area (K/N), minimum centre-to-centre for the same SKU (M), inches
+PEM = {"S-M3-0": (0.168, 0.250, 0.336), "FH-M4-12": (0.159, 0.283, 0.364), "FH-M5-12": (0.198, 0.283, 0.384)}
+PEM_MM = {k: tuple(round(v * IN, 3) for v in t) for k, t in PEM.items()}
 
 
 # ================================================================== geometry helpers
@@ -204,6 +213,7 @@ def tub_panels():
 
 
 PANELS = tub_panels()
+FLAT_OUTLINE = unary_union(list(PANELS.values()))
 BEND_LINES = [  # (label, (u0, v0, u1, v1), direction seen from the inside face)
     ("floor-left 90 UP", (U_L0 - BA / 2, V_F0, U_L0 - BA / 2, V_B0)),
     ("floor-right 90 UP", (U_R0 + BA / 2, V_F0, U_R0 + BA / 2, V_B0)),
@@ -219,9 +229,9 @@ BEND_LINES = [  # (label, (u0, v0, u1, v1), direction seen from the inside face)
 FEATURES = []   # dicts: name, shape ('circle'|'rrect'), u, v, d | (w, h, r), panel, kind, note
 
 
-def add_circle(name, uv, d, panel, kind, note=""):
+def add_circle(name, uv, d, panel, kind, note="", sku=""):
     FEATURES.append({"name": name, "shape": "circle", "u": uv[0], "v": uv[1], "d": d, "panel": panel,
-                     "kind": kind, "note": note})
+                     "kind": kind, "note": note, "sku": sku})
 
 
 # TE header cutouts + screw holes on the left wall
@@ -271,12 +281,12 @@ def screw_flange(x, y):
 
 for (x, y) in LID_SCREWS:
     w, a, d = screw_flange(x, y)
-    add_circle("lid screw PEM CLS-M3-1", flange_uv(w, a, d), PEM["CLS-M3-1"], f"flange {w}", "PEM nut")
+    add_circle("lid screw PEM S-M3-0", flange_uv(w, a, d), PEM_MM["S-M3-0"][0], f"flange {w}", "PEM nut", sku="S-M3-0")
 
 for (x, y) in STUD_UP:
-    add_circle("spreader stud PEM FH-M4-12 (up)", (x, y), PEM["FH-M4"], "floor", "PEM stud up")
+    add_circle("spreader stud PEM FH-M4-12 (up)", (x, y), PEM_MM["FH-M4-12"][0], "floor", "PEM stud up", sku="FH-M4-12")
 for (x, y) in STUD_DOWN:
-    add_circle("mounting stud PEM FH-M5-15 (down)", (x, y), PEM["FH-M5"], "floor", "PEM stud down")
+    add_circle("mounting stud PEM FH-M5-12 (down)", (x, y), PEM_MM["FH-M5-12"][0], "floor", "PEM stud down", sku="FH-M5-12")
 
 
 def feature_geom(f):
@@ -301,10 +311,26 @@ def check_tub():
         pan = PANELS[f["panel"]]
         if not pan.buffer(-T).contains(g):        # at least one material thickness to the panel edge
             issues.append(f"{f['name']}: closer than {T:.2f} mm to the edge of {f['panel']}")
-        dist_bend = g.distance(bends)
-        if dist_bend < 2.5 * T:                   # keep holes 2.5 x thickness from a bend zone (no distortion)
-            issues.append(f"{f['name']}: {dist_bend:.1f} mm from a bend (want {2.5 * T:.1f})")
+        dist_bend = min(g.distance(LineString([(u0, v0), (u1, v1)])) for _, (u0, v0, u1, v1) in BEND_LINES)
+        if dist_bend < HALF_DIE + 0.2:            # SendCutSend: cut features >= half the die width from each bend line
+            issues.append(f"{f['name']}: {dist_bend:.1f} mm from a bend line (SendCutSend wants {HALF_DIE:.1f})")
         f["dist_bend"] = round(dist_bend, 2)
+        if f.get("sku"):                          # hardware: K to any cut edge, N to the bend allowance area
+            h, kn, mm_ = PEM_MM[f["sku"]]
+            c = Point(f["u"], f["v"])
+            others = [feature_geom(o) for o in FEATURES if o is not f]
+            dk = min([FLAT_OUTLINE.exterior.distance(c)] + [c.distance(o) for o in others])
+            dn = c.distance(bends)
+            if dk < kn or dn < kn:
+                issues.append(f"{f['name']}: centre {dk:.1f} mm from a cut edge, {dn:.1f} mm from a bend area (needs {kn:.1f})")
+            for o in FEATURES:
+                if o is not f and o.get("sku") == f["sku"] and Point(o["u"], o["v"]).distance(c) < mm_ - 1e-6:
+                    issues.append(f"{f['name']}: closer than {mm_:.1f} mm to another {f['sku']}")
+    for name, p in PANELS.items():                # SendCutSend minimum formed flange length
+        if name.startswith("flange") or name.startswith("wall"):
+            x0, y0, x1, y1 = p.bounds
+            if min(x1 - x0, y1 - y0) + BA / 2 < MIN_FLANGE:
+                issues.append(f"{name}: shorter than SendCutSend's minimum flange {MIN_FLANGE:.1f} mm")
     for i, fa in enumerate(FEATURES):             # web between holes >= thickness
         ga = feature_geom(fa)
         for fb in FEATURES[i + 1:]:
@@ -399,9 +425,9 @@ def new_doc():
 def add_shapely(msp, geom, layer):
     polys = [geom] if geom.geom_type == "Polygon" else list(geom.geoms)
     for p in polys:
-        msp.add_lwpolyline(list(p.exterior.coords), close=True, dxfattribs={"layer": layer})
+        msp.add_lwpolyline(list(p.exterior.coords)[:-1], close=True, dxfattribs={"layer": layer})   # no repeated end point
         for ring in p.interiors:
-            msp.add_lwpolyline(list(ring.coords), close=True, dxfattribs={"layer": layer})
+            msp.add_lwpolyline(list(ring.coords)[:-1], close=True, dxfattribs={"layer": layer})
 
 
 def add_rrect(msp, cx, cy, w, h, r, layer):
@@ -419,15 +445,17 @@ def write_tub():
     for ref_layers, path in ((False, os.path.join(PKG, "tub_flat.dxf")), (True, os.path.join(REF, "tub_bends_reference.dxf"))):
         doc = new_doc()
         msp = doc.modelspace()
-        add_shapely(msp, outline, "CUT")
+        L0 = "0" if not ref_layers else "CUT"          # SendCutSend: every object on ONE layer in the upload file
+        add_shapely(msp, outline, L0)
         for f in FEATURES:
             if f["shape"] == "circle":
-                msp.add_circle((f["u"], f["v"]), f["d"] / 2, dxfattribs={"layer": "CUT"})
+                msp.add_circle((f["u"], f["v"]), f["d"] / 2, dxfattribs={"layer": L0})
             else:
-                add_rrect(msp, f["u"], f["v"], f["w"], f["h"], f["r"], "CUT")
+                add_rrect(msp, f["u"], f["v"], f["w"], f["h"], f["r"], L0)
+        for label, (u0, v0, u1, v1) in BEND_LINES:      # dashed line on each bend's centre line, edge to edge
+            msp.add_line((u0, v0), (u1, v1), dxfattribs={"layer": L0 if not ref_layers else "BEND", "linetype": "DASHED"})
         if ref_layers:
             for label, (u0, v0, u1, v1) in BEND_LINES:
-                msp.add_line((u0, v0), (u1, v1), dxfattribs={"layer": "BEND", "linetype": "DASHED"})
                 msp.add_text(label, height=3.0, dxfattribs={"layer": "BEND"}).set_placement(
                     ((u0 + u1) / 2 + 2, (v0 + v1) / 2 + 2))
             for f in FEATURES:
@@ -444,11 +472,11 @@ def write_tub():
 
 NOTES_TUB = [
     "TUB: 5052-H32 aluminium 0.080 in (2.03 mm). View = INSIDE face toward you.",
-    "BENDS: 4 x floor-to-wall 90 UP (toward you), then 4 x wall-to-flange 90 DOWN (away). Inside radius 0.050 in.",
+    "BENDS (dashed lines): 4 x floor-to-wall 90 UP (toward you), then 4 x wall-to-flange 90 DOWN (away). SendCutSend 5052 .080 specs.",
     "WELD (SendCutSend welding): all 4 vertical corner seams and all 4 flange corner seams, continuous, watertight;",
     "  close the corner relief gaps; grind the flange-top welds flush (the lid gasket sits there).",
-    "HARDWARE: PEM CLS-M3-1 nuts in all flange holes, flush on the flange TOP (inside face, toward you);",
-    "  PEM FH-M4-12 studs x4 pointing UP into the box; PEM FH-M5-15 studs x4 pointing DOWN (heads flush inside).",
+    "HARDWARE: PEM S-M3-0 nuts in the 24 flange holes (.168 in), flush on the flange TOP (face toward you), body below;",
+    "  PEM FH-M4-12 x4 (.159 in holes) threads UP into the box; PEM FH-M5-12 x4 (.198 in holes) threads DOWN, heads flush inside.",
     "Left wall: 3 x TE AMPSEAL 23 panel cutouts per TE C-776087 sheet 2 - do not powder coat the inside of that wall.",
 ]
 
@@ -456,9 +484,9 @@ NOTES_TUB = [
 def write_lid():
     doc = new_doc()
     msp = doc.modelspace()
-    add_rrect(msp, XIN / 2, YIN / 2, XIN + 2 * FLW, YIN + 2 * FLW, 4.0, "CUT")
+    add_rrect(msp, XIN / 2, YIN / 2, XIN + 2 * FLW, YIN + 2 * FLW, 4.0, "0")
     for (x, y) in LID_SCREWS:
-        msp.add_circle((x, y), 1.7, dxfattribs={"layer": "CUT"})          # M3 clearance 3.4
+        msp.add_circle((x, y), 1.7, dxfattribs={"layer": "0"})            # M3 clearance 3.4
     doc.saveas(os.path.join(PKG, "lid.dxf"))
 
 
@@ -503,12 +531,38 @@ def tht_windows():
     return [w.envelope for w in wins], circles
 
 
+TAP_D = 2.60             # SendCutSend's hole size for M3 x 0.5 tapping (0.102 in = 2.60 mm): draw exactly this
+TAP_KEEP = 7.0           # aim: tapped-hole centre at least this far from any other cut (window, notch, slot, edge)
+
+
+def tht_pins():
+    """Every through-hole pin under the board (box coords) with the clearance the spreader must keep from it."""
+    out = []
+    for f in board.GetFootprints():
+        ref = f.GetReference()
+        if (ref[:1] == "H" and ref[1:].isdigit()) or ref in STUDS_BOARD:
+            continue
+        for p in f.Pads():
+            if p.GetAttribute() in (pcbnew.PAD_ATTRIB_PTH, pcbnew.PAD_ATTRIB_NPTH):
+                r = mm(max(p.GetSize().x, p.GetSize().y, p.GetDrillSize().x)) / 2 + 0.8
+                out.append(Point(XB0 + mm(p.GetPosition().x), YB0 + mm(p.GetPosition().y)).buffer(r, 16))
+    return unary_union(out)
+
+
 def spreader():
     plate = SB(SPREAD_X[0], SPREAD_Y[0], SPREAD_X[1], SPREAD_Y[1])
     taps = [(r, XB0 + x, YB0 + y) for r, x, y in M3_HOLES]
     slots = [SB(x - SLIDE, y - 2.3, x, y + 2.3).buffer(2.3, 16) for (x, y) in STUD_UP]   # assembly-slide slots, 4.6 wide
     rects, circles = tht_windows()
-    wins = list(rects) + [Point(x, y).buffer(r, 32) for _, x, y, r in circles]
+    pins = tht_pins()
+    keep = unary_union([Point(x, y).buffer(TAP_KEEP, 32) for _, x, y in taps])
+    shrunk = []
+    for w in rects:                                   # pull each pin window back from the tapped holes,
+        w2 = w.difference(keep)                       # but never so far that a pin would touch the plate
+        if w2.is_empty or not w2.buffer(1e-6).contains(pins.intersection(w)):
+            w2 = w
+        shrunk.append(w2)
+    wins = shrunk + [Point(x, y).buffer(r, 32) for _, x, y, r in circles]
     # a window closer than MIN_BRIDGE to the plate edge is opened out to the edge (a notch: the spreader isn't a seal)
     px0, py0, px1, py1 = plate.bounds
     cut = []
@@ -528,21 +582,23 @@ def spreader():
     if body.geom_type != "Polygon":
         issues.append("spreader: windows split the plate into pieces")
         body = max(body.geoms, key=lambda g: g.area)
+    if body.intersects(pins):
+        issues.append("spreader: plate material under a through-hole pin")
+    tap_clear = []
     for r, x, y in taps:
-        hole = Point(x, y).buffer(1.25, 32)
-        if body.exterior.distance(hole) < MIN_BRIDGE or any(hole.distance(Point(*ri.coords[0]).buffer(0)) < 0 for ri in body.interiors):
-            pass
-        clear = min([body.exterior.distance(hole)] + [hole.distance(SB(*ri.bounds)) for ri in body.interiors])
-        if clear < 2.5:
-            issues.append(f"spreader: M3 hole {r} only {clear:.1f} mm from a window/edge")
+        c = Point(x, y)
+        d = min([body.exterior.distance(c)] + [c.distance(SP(ri.coords)) for ri in body.interiors])
+        tap_clear.append((r, round(d, 1)))
+        if d < TAP_D / 2 + 3.0:
+            issues.append(f"spreader: tapped hole {r} centre only {d:.1f} mm from another cut")
     doc = new_doc()
     msp = doc.modelspace()
-    add_shapely(msp, body, "CUT")
+    add_shapely(msp, body, "0")
     for r, x, y in taps:
-        msp.add_circle((x, y), 1.25, dxfattribs={"layer": "CUT"})       # 2.5 mm tap drill: SendCutSend taps M3x0.5
+        msp.add_circle((x, y), TAP_D / 2, dxfattribs={"layer": "0"})     # 2.60 mm: SendCutSend taps M3x0.5 at this size
     doc.saveas(os.path.join(PKG, "spreader_plate.dxf"))
-    holes = [("body", body)] + [("M3 " + r, Point(x, y).buffer(1.25, 16)) for r, x, y in taps]
-    return plate, body, holes, issues
+    holes = [("body", body)] + [("M3 " + r, Point(x, y).buffer(TAP_D / 2, 16)) for r, x, y in taps]
+    return plate, body, holes, issues, tap_clear
 
 
 def pad_areas():
@@ -736,40 +792,70 @@ def write_package(summary):
     import zipfile
     for f in ("tub_flat_preview.png", "left_wall_connectors.png", "mounting_map.png", "assembly_view.png"):
         shutil.copy(os.path.join(HERE, f), os.path.join(REF, f))
-    pem = summary["pem"]
     ins = summary["box_inside_mm"]
     out = summary["box_outside_mm"]
+    tc = summary["spreader_tapped_hole_clearance_mm"]
+    h = {k: v[0] for k, v in PEM.items()}
     lines = [
         f"# SendCutSend order: M50 PMU rev {REV} sealed case",
         "",
-        f"Upload the three DXF files in this folder. One of each makes one box. Everything here is regenerated by",
-        f"`hw/enclosure/make_enclosure.py` from the routed rev {REV} board; `hw/enclosure/README.md` explains the design,",
-        f"the parts to buy and the assembly.",
+        "Upload the three DXF files in this folder; one of each makes one box. Each file has every line on one layer, as",
+        "SendCutSend asks. `hw/enclosure/README.md` explains the design, the parts to buy and the assembly. Everything here",
+        f"is regenerated by `hw/enclosure/make_enclosure.py` from the routed rev {REV} board and SendCutSend's own specs.",
         "",
-        "| Upload | Material | Thickness | Qty | Services |",
+        "| Upload | Material | Qty | Services to add |",
+        "|---|---|---|---|",
+        "| `tub_flat.dxf` | **5052 H32 Aluminum, .080\"** | 1 | Bending, Hardware, Welding |",
+        "| `lid.dxf` | **5052 H32 Aluminum, .080\"** | 1 | None (deburring optional) |",
+        "| `spreader_plate.dxf` | **6061 T6 Aluminum, .250\"** | 1 | Tapping |",
+        "",
+        "## tub_flat.dxf",
+        "",
+        "**Bending.** The 8 dashed lines are the bends (dashed = bend, solid = cut). In the 3D preview set them like this:",
+        "",
+        "| Bend | Where | Angle | Direction |",
+        "|---|---|---|---|",
+        "| 1-4 | The 4 dashed lines around the big centre rectangle (floor to walls) | 90 degrees | All the same way: the walls fold up to make an open box |",
+        "| 5-8 | The 4 dashed lines near the outer edges (walls to lid flange) | 90 degrees | The **opposite** way to 1-4: each flange folds outward, like the brim of a hat |",
+        "",
+        "The flat already uses SendCutSend's 5052 .080\" bend specs (K .48, bend deduction .116\", radius .038\"), and every",
+        f"hole is at least {summary['tub_feature_min_distance_to_bend_line_mm']:.1f} mm from a bend line (they ask for half the .472\" die width, 6.0 mm).",
+        "",
+        "**Hardware** (all from SendCutSend's catalog; the holes are drawn at their listed sizes):",
+        "",
+        "| SKU | Qty | Hole | Where | Which side |",
         "|---|---|---|---|---|",
-        "| `tub_flat.dxf` | 5052-H32 aluminium | 0.080\" (2.03 mm) | 1 | **Bending** (8 bends, see below), **welding** (corner seams), **hardware** (PEM, see below), deburr |",
-        "| `lid.dxf` | 5052-H32 aluminium | 0.080\" (2.03 mm) | 1 | Deburr |",
-        "| `spreader_plate.dxf` | 6061-T6 aluminium | 0.250\" (6.35 mm) | 1 | **Tapping**: the 13 holes of 2.5 mm, M3x0.5; deburr |",
+        f"| **S-M3-0** (M3 nut) | {summary['pem']['S-M3-0 (flanges)']} | {h['S-M3-0']:.3f}\" | All holes in the 4 outer flanges | Nut body on the **underside** of the flange; flush face on the flange top, where the lid sits |",
+        f"| **FH-M4-12** (M4 stud, 12 mm) | {summary['pem']['FH-M4-12 (spreader, up)']} | {h['FH-M4-12']:.3f}\" | 4 holes near the front and back edges of the floor | Head flush on the **outside** (bottom); stud points **up into** the box |",
+        f"| **FH-M5-12** (M5 stud, 12 mm) | {summary['pem']['FH-M5-12 (mounting, down)']} | {h['FH-M5-12']:.3f}\" | 4 holes near the floor's corners | Head flush on the **inside**; stud points **down** out of the box (mounting) |",
         "",
-        "## Tub details",
+        "Every hardware hole meets SendCutSend's minimum distances (.250\" for S-M3-0, .283\" for the studs, to any edge or bend area).",
         "",
-        "- **Bends** (`reference/tub_bends_reference.dxf` shows the lines; the DXF is drawn with the box's INSIDE face toward you):",
-        "  4 x floor-to-wall 90 degrees UP, then 4 x wall-to-flange 90 degrees DOWN (the lid flange points outward).",
-        "  Inside radius 0.050\". The flat assumes K = 0.43; let SendCutSend's tool re-check it.",
-        "- **Welding:** all 4 vertical corner seams and all 4 flange corner seams, continuous and watertight, closing the",
-        "  small corner-relief gaps. Grind the flange-top welds flush (the lid gasket sits there).",
-        f"- **Hardware:** {pem['CLS-M3-1 (flanges)']} x PEM CLS-M3-1 in the flange holes, flush on the flange TOP;",
-        f"  {pem['FH-M4-12 (spreader, up)']} x PEM FH-M4-12 studs in the floor pointing UP (inside);",
-        f"  {pem['FH-M5-15 (mounting, down)']} x PEM FH-M5-15 studs in the floor pointing DOWN (mounting).",
-        "- **Finish:** bare, or powder coat the outside only. Keep the inside of the left wall (connector sealing faces) bare.",
-        "- **If the checker refuses the 1.65 mm web** between each AMPSEAL screw hole and its cutout (TE's own layout): delete",
-        "  those 12 small holes and drill them by hand at 3.0-3.2 mm using `reference/left_wall_connectors.png`.",
+        "**Welding:** all 4 vertical corner seams and all 4 flange corner seams, continuous and watertight (this closes the",
+        "small corner-relief gaps). Ask for the welds on top of the flange to be ground flush: the lid gasket sits there.",
+        "",
+        "**Finish:** bare, or powder coat the **outside only**. The inside of the connector wall is a sealing face.",
+        "",
+        "**If the checker refuses** the 1.65 mm web between each AMPSEAL screw hole and its cutout (TE's own layout): delete",
+        "those 12 small holes (3.05 mm) from the file and drill them by hand at 3.0-3.2 mm using `reference/left_wall_connectors.png`.",
+        "",
+        "## spreader_plate.dxf",
+        "",
+        "**Tapping:** in the tapping dialog choose **M3 x 0.5**, hole size **2.60 mm (0.102\")**, **tap all holes of this size**,",
+        f"**through**. There are exactly {len(tc)} holes of that size and nothing else in the file is that size. M3 is the smallest metric",
+        "tap SendCutSend offers in .250\" 6061.",
+        "",
+        f"Each tapped hole's centre is {min(tc.values()):.1f}-{max(tc.values()):.1f} mm from the nearest other cut. The pin windows were pulled back",
+        "from the tapped holes wherever the pins under the board allow it.",
+        "",
+        "## lid.dxf",
+        "",
+        "Flat, no bends, no hardware: 24 clearance holes (3.4 mm) for M3 x 10 screws into the tub's S-M3-0 nuts.",
         "",
         "## Not from SendCutSend",
         "",
         "- `reference/lid_gasket.dxf`: 1/8\" closed-cell silicone sponge, from a gasket or waterjet shop (or cut by hand).",
-        "- Glands, vent, antenna bulkheads, screws, thermal pad: the list in `hw/enclosure/README.md`.",
+        "- Glands, vent, antenna bulkheads, screws and thermal pad: the list in `hw/enclosure/README.md`.",
         "",
         "## Size",
         "",
@@ -780,7 +866,7 @@ def write_package(summary):
         "",
         "| File | What |",
         "|---|---|",
-        "| `reference/tub_bends_reference.dxf` | Flat pattern with bend lines, directions, hardware and weld notes |",
+        "| `reference/tub_bends_reference.dxf` | Flat pattern with labelled bend lines, directions, hardware and weld notes |",
         "| `reference/tub_flat_preview.png` | Flat pattern with every hole labelled |",
         "| `reference/left_wall_connectors.png` | AMPSEAL cutouts from outside, with TE dimensions |",
         "| `reference/mounting_map.png` | Top view: board, spreader, pads, studs, glands, gasket, screws |",
@@ -801,7 +887,7 @@ def main():
     outline = write_tub()
     write_lid()
     write_gasket()
-    plate, sbody, sholes, sp_issues = spreader()
+    plate, sbody, sholes, sp_issues, tap_clear = spreader()
     tub_issues, te_web = check_tub()
     in_issues, in_notes = check_inside()
     areas = pad_areas()
@@ -822,8 +908,11 @@ def main():
         "te_screw_to_cutout_web_mm": te_web,
         "wall_features": [{"wall": w, "along": a, "Z": z, "type": k, "hole_d": GLAND[k][0], "use": n} for w, a, z, k, n in WALL_FEATURES],
         "lid_screws": len(LID_SCREWS),
-        "pem": {"CLS-M3-1 (flanges)": len(LID_SCREWS), "FH-M4-12 (spreader, up)": len(STUD_UP), "FH-M5-15 (mounting, down)": len(STUD_DOWN)},
+        "pem": {"S-M3-0 (flanges)": len(LID_SCREWS), "FH-M4-12 (spreader, up)": len(STUD_UP), "FH-M5-12 (mounting, down)": len(STUD_DOWN)},
         "spreader_mm": [round(plate.bounds[2] - plate.bounds[0], 1), round(plate.bounds[3] - plate.bounds[1], 1)],
+        "spreader_tapped_hole_clearance_mm": dict(tap_clear),
+        "tub_feature_min_distance_to_bend_line_mm": round(min(f["dist_bend"] for f in FEATURES), 2),
+        "sendcutsend_specs": {"K": K, "bend_radius_in": 0.038, "bend_deduction_in": 0.116, "half_die_mm": round(HALF_DIE, 2)},
         "thermal_pad_areas_mm": {k: [round(v, 1) for v in a] for k, a in areas.items()},
         "checks": {"tub": tub_issues, "inside": in_issues, "spreader": sp_issues},
         "notes": in_notes,
