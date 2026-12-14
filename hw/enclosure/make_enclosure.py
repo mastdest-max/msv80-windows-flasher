@@ -127,8 +127,8 @@ WALL_FEATURES = [
     ("back", 145.0, Z_GLAND, "M20", "outputs 9-12 (4-hole insert)"),
     ("back", 178.0, Z_GLAND, "M20", "outputs 13-16 (4-hole insert)"),
     # front wall (Y = 0), along-wall coord = X
-    ("front", 60.0, 34.0, "SMA", "Wi-Fi antenna bulkhead (RP-SMA, IP67, u.FL pigtail)"),
-    ("front", 82.0, 34.0, "SMA", "GPS antenna bulkhead (SMA, IP67, u.FL pigtail)"),
+    ("front", 30.0, 34.0, "SMA", "Wi-Fi antenna bulkhead (RP-SMA, IP67, 200 mm u.FL pigtail)"),
+    ("front", 52.0, 34.0, "SMA", "GPS antenna bulkhead (SMA, IP67, 200 mm u.FL pigtail)"),
     ("front", 200.0, 30.0, "M12", "pressure-equalising vent (M12x1.5 membrane, IP67/IP68)"),
 ]
 # floor studs (PEM flush-head, press-fit): spreader hold-down M4 (pointing up), car mounting M5 (pointing down)
@@ -353,6 +353,18 @@ def check_inside():
     if right_at_lower > XIN - 0.5:
         issues.append(f"slide: board/spreader reach X {right_at_lower:.1f} at the lowering position, wall at {XIN}")
     notes.append(f"slide {SLIDE:.1f} mm: at the lowering position the right edge is {XIN - right_at_lower:.1f} mm from the right wall")
+    # antenna pigtails: u.FL position on the board -> bulkhead on the front wall
+    for ref, bulk in (("U1", 30.0), ("J17", 52.0)):
+        f = board.FindFootprintByReference(ref)
+        if ref == "U1":                                   # module u.FL sits at the antenna end (top edge) of the module
+            bb = f.GetBoundingBox(False, False)
+            ux, uy = XB0 + mm(bb.GetRight()) - 3.0, YB0 + mm(bb.GetTop()) + 2.0
+        else:
+            ux, uy = XB0 + mm(f.GetPosition().x), YB0 + mm(f.GetPosition().y)
+        run = abs(ux - bulk) + uy + abs(34.0 - Z_PCB) + 30.0
+        notes.append(f"{'Wi-Fi' if ref == 'U1' else 'GPS'} pigtail: about {run:.0f} mm needed (u.FL at X {ux:.0f}, Y {uy:.0f})")
+        if run > 200:
+            issues.append(f"{ref} pigtail needs {run:.0f} mm, more than 200 mm")
     # tallest parts under the lid
     lid_under = ZTF + GASKET_COMPRESSED
     tall = Z_HDR + TE["flange_h"] / 2

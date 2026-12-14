@@ -126,19 +126,19 @@
   },
   {
    "wall": "front",
-   "along": 60.0,
+   "along": 30.0,
    "Z": 34.0,
    "type": "SMA",
    "hole_d": 6.5,
-   "use": "Wi-Fi antenna bulkhead (RP-SMA, IP67, u.FL pigtail)"
+   "use": "Wi-Fi antenna bulkhead (RP-SMA, IP67, 200 mm u.FL pigtail)"
   },
   {
    "wall": "front",
-   "along": 82.0,
+   "along": 52.0,
    "Z": 34.0,
    "type": "SMA",
    "hole_d": 6.5,
-   "use": "GPS antenna bulkhead (SMA, IP67, u.FL pigtail)"
+   "use": "GPS antenna bulkhead (SMA, IP67, 200 mm u.FL pigtail)"
   },
   {
    "wall": "front",
@@ -201,6 +201,8 @@
   "J21: flange Y 82.0-142.8, Z 4.7-36.8; cutout Z 8.53-32.98",
   "J22: flange Y 146.5-207.3, Z 4.7-36.8; cutout Z 8.53-32.98",
   "slide 20.3 mm: at the lowering position the right edge is 1.7 mm from the right wall",
+  "Wi-Fi pigtail: about 159 mm needed (u.FL at X 44, Y 90)",
+  "GPS pigtail: about 187 mm needed (u.FL at X 49, Y 129)",
   "inside height floor to lid 48.2 mm; header flange top 36.8 mm",
   "board top at Z 8.95; M5 studs + ring terminal + nut need about 20 mm -> Z 28.9"
  ]

@@ -99,11 +99,14 @@ The **gasket isn't a SendCutSend part.** Have `lid_gasket.dxf` waterjet-cut from
 | 13 | M3×8 pan-head screws + washers | Board to spreader (through the 1 mm pad) |
 | 4 | M4 nyloc nuts + washers | Spreader to the floor studs |
 | 4 | M5 nyloc nuts + washers | Box to your bracket |
-| 6 | **M20×1.5 IP68 cable gland, nylon, with locknut** | 4 with a **4-hole seal insert** (holes for 3.5–4.5 mm wire): outputs 1–4, 5–8, 9–12, 13–16. 1 more with a 4-hole insert for the H-bridge outputs. 1 single-hole (6–12 mm) for the battery cable |
+| 6 | **M20×1.5 IP68 cable gland, nylon, with locknut** | 4 with a **4-hole seal insert**: outputs 1–4, 5–8, 9–12, 13–16. 1 more with a 4-hole insert for the H-bridge outputs. 1 single-hole (6–12 mm) for the battery cable. **Match the insert holes to your wire's outside diameter:** each hole only seals about ±0.5 mm. 12 AWG TXL is about 3.0 mm, 12 AWG GXL about 3.4 mm, so measure your wire and buy inserts with 3 mm or 3.5 mm holes to suit |
 | 1 | M20×1.5 IP68 gland, single-hole (6–12 mm) | Ground cable |
 | 2 | **M16×1.5 IP68 gland**, single (4–8 mm) | OUT17 / OUT18, 40 A, 8 AWG |
 | 1 | **M12×1.5 IP68 pressure-equalising vent** (membrane type) | Front wall |
-| 2 | **u.FL to SMA / RP-SMA bulkhead pigtail, IP67 with O-ring**, about 150 mm | Wi-Fi (RP-SMA) and GPS (SMA). Fits a 6.5 mm hole |
+| 2 | **u.FL to SMA / RP-SMA bulkhead pigtail, IP67 with O-ring, 200 mm** | Wi-Fi (RP-SMA) and GPS (SMA). Fits a 6.5 mm hole. The routes inside are about 160 mm (Wi-Fi) and 190 mm (GPS); 150 mm pigtails are too short |
+| 1 | 2.4 GHz antenna, RP-SMA | Screws onto the Wi-Fi bulkhead. Outside the metal box, or the Wi-Fi won't reach your phone |
+| 1 | Active GPS antenna (3.3 V), SMA, magnetic or stick-on, 3–5 m cable | On the dash top under the windscreen; the board powers it through the coax |
+| 3 | Nylon M5 cap nuts or 10 mm heat-shrink end caps | Over the bolt ends under the board at J1, J12 and J13 (see step 3) |
 | 1 | Closed-cell silicone sponge, 1/8" (3.2 mm) sheet, or a 6 mm self-adhesive strip | Lid gasket |
 | 1 | Insulating silicone gap pad, 1.0 mm, 3–6 W/m·K | Board to spreader (hatched areas on the map) |
 | 1 | Thermal paste | Spreader to the tub floor |
@@ -122,6 +125,7 @@ The board goes in **about 20 mm to the right** of its final position, then **sli
    - Dry it fully.
 2. **Seal the studs:** put a dab of RTV over the 8 stud heads (inside for the down-studs, underneath for the up-studs). Let it cure.
 3. **Board on spreader:**
+   - The power "studs" J1 (battery), J12 and J13 (40 A outputs) and J6 (ground) are M5 bolts through plated holes, with the cable lug and nut on top. Under the board, the bolt end of J1, J12 and J13 is at battery voltage and sits in a spreader window only about 2–3 mm from the spreader and the floor. Put the bolt head **on top** (lug under the head) and cover the short thread end underneath with a nylon cap nut or a heat-shrink end cap.
    - Cut the gap pad to the hatched areas and lay it on the spreader.
    - Put the board on top and fit the 13 M3×8 screws.
    - Tighten evenly from the middle outwards, just enough to compress the pad by about 25%.
@@ -161,6 +165,10 @@ The latest run (`enclosure_summary.json`, under `checks`) passed every one:
 - **Assembly slide:** the board has room for it (1.7 mm spare at the right wall at the lowering position).
 - **Spreader:** its studs sit outside the board.
 - **Spreader plate:** every hole keeps its bridge to the edge, and the M3 holes are clear of the windows.
+
+**Pigtail lengths:** the script measures each antenna route from its u.FL connector on the board to its bulkhead and checks it's under 200 mm (Wi-Fi about 160 mm, GPS about 190 mm).
+
+**Things that need the lid off:** the USB-C port (firmware flashing) and the microSD card (logs) are inside the sealed box. The firmware can't yet update itself or hand out its logs over Wi-Fi, so each firmware update or log download means removing the 24 lid screws. Adding Wi-Fi updates and log download to the phone page would fix that without another hole.
 
 **What it can't check:**
 - The real bend springback.
