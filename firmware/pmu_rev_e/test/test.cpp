@@ -50,6 +50,16 @@ int main(){
   // 8. hold limit: a cut never lasts more than 15 s
   S.launchArm=true; S.clutch=true; S.vehicleKmh=0; S.rpm=5200; step(16000); check(S.cutMask==0,"cut released after 15 s");
   S.launchArm=false; S.clutch=false; step(100);
+  // 8. rev F: launch armed from a CAN button (Driver_Buttons 0x305): must keep arriving, released 300 ms after the last one
+  S.clutch=true; S.vehicleKmh=0; S.rpm=3000; step(20);
+  check(!S.launchActive,"CAN button: not armed before any frame");
+  controlCanButtons(1); step(20); check(S.launchActive && S.launchArmCan,"CAN button pressed: launch armed with the clutch in");
+  for(int i=0;i<10;i++){ controlCanButtons(1); step(100); } check(S.launchActive,"CAN button held (frames every 100 ms): stays armed");
+  step(400); check(!S.launchActive && !S.launchArmCan,"CAN frames stop: disarmed within 300 ms");
+  controlCanButtons(1); step(20); controlCanButtons(0); step(20); check(!S.launchActive,"CAN button released: disarmed");
+  controlCanButtons(1); S.clutch=false; step(20); check(!S.launchActive,"CAN button without the clutch: no launch");
+  S.clutch=true; S.vehicleKmh=20; controlCanButtons(1); step(20); check(!S.launchActive,"CAN button while moving: no launch");
+  controlCanButtons(0); S.vehicleKmh=0; S.clutch=false; S.rpm=0; step(100);
   // 9. kill: everything off, start refused
   { // two-stage fan: stage 1 = output 3, stage 2 = HC1 (default 100 C on, 96 C off), never both, 200 ms gap
     bool ign=S.ignLatched; S.ignLatched=true; S.coolantC=93; step(50);

@@ -23,7 +23,11 @@ h2{font-size:15px;margin:22px 0 8px;color:#eceef1}
 .phone iframe{display:block;width:100%;height:min(780px,calc(100vh - 60px));min-height:560px;border:0;border-radius:32px;background:#111215}
 @media(max-width:600px){.phone{border-radius:0;padding:0;box-shadow:none;max-width:none}.phone iframe{border-radius:0;height:82vh}}
 small{color:#8d939d;font-size:13px}
-</style></head><body>
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid #2c3038;border-radius:10px;background:#16181c;font-size:14px;cursor:pointer}
+.chips input{width:18px;height:18px;accent-color:#c8102e}
+.slider{display:flex;align-items:center;gap:12px}.slider input{flex:1;accent-color:#c8102e;min-height:40px}.slider b{min-width:4.5em;font-size:18px}
+</style><!--BOARD--></head><body>
 <div class="wrap">
  <section>
   <h1>M50 PMU <span>phone app</span></h1>
@@ -38,9 +42,14 @@ small{color:#8d939d;font-size:13px}
    <button data-m="idle" aria-pressed="false">Idling</button><button data-m="drive" aria-pressed="false">Driving</button>
    <button data-m="launch" aria-pressed="false">Launch</button>
   </div>
+  <h2>Simulated inputs</h2>
+  <div class="chips" id="ins"></div>
+  <h2>Coolant temperature</h2>
+  <div class="slider"><input id="clt" type="range" min="20" max="115" step="1" aria-label="Coolant temperature"><b id="cltv"></b></div>
   <h2>Try</h2>
   <div class="note">
    <b>PIN 1234.</b> Settings save only with the engine stopped (<b>Parked</b> or <b>Ignition on</b>), just like on the board. The Files tab (firmware update, logs) needs <b>Parked</b>.<br>
+   The outputs follow your settings exactly as the firmware would: the preview runs a line-for-line copy of the firmware's output rules, checked against the real firmware code by an automated test.<br>
    Downloads and pop-up confirmations are switched off in this preview.
   </div>
   <p style="margin-top:14px"><small>Simulated data, not a real car. Built from firmware/pmu_rev_e (web.cpp, webconfig.inc, webfiles.inc) by preview/build_preview.py.</small></p>
@@ -49,22 +58,29 @@ small{color:#8d939d;font-size:13px}
 </div>
 <script>
 {
-const app = document.getElementById('app');
-let mode = 'parked';
-try { const s = JSON.parse(sessionStorage.getItem('pmu.st') || 'null'); if (s && s.mode) mode = s.mode; } catch (e) {}
+const B = window.PMUBoard, app = document.getElementById('app');
 const press = (id, attr, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset[attr] === v));
-const send = () => app.contentWindow && app.contentWindow.postMessage({pmuMode: mode}, '*');
-press('modes', 'm', mode);
+press('modes', 'm', B.mode);
 document.getElementById('modes').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  mode = b.dataset.m; press('modes', 'm', mode); send();
+  B.setMode(b.dataset.m); press('modes', 'm', b.dataset.m);
 });
 document.getElementById('pages').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   press('pages', 'p', b.dataset.p); app.src = b.dataset.p === 'dash' ? 'dash.html' : 'config.html';
 });
-app.addEventListener('load', send);
 window.addEventListener('message', e => { if (e.data && e.data.pmuPage) press('pages', 'p', e.data.pmuPage); });
+const ins = document.getElementById('ins');
+const drawIns = () => {
+  const names = B.inputNames(), now = B.inputs;
+  ins.innerHTML = names.map((n, i) => `<label><input type="checkbox" data-i="${i}"${now[i] ? ' checked' : ''}>IN${i + 1} ${String(n).replace(/[&<>"']/g, '')}</label>`).join('');
+};
+drawIns();
+setInterval(() => { if (!ins.contains(document.activeElement)) drawIns(); }, 3000);   // names can change in Setup
+ins.addEventListener('change', e => { const c = e.target; if (c.dataset.i) B.setInput(+c.dataset.i, c.checked); });
+const clt = document.getElementById('clt'), cltv = document.getElementById('cltv');
+clt.value = B.coolant; cltv.textContent = B.coolant + ' °C';
+clt.addEventListener('input', () => { B.setCoolant(+clt.value); cltv.textContent = clt.value + ' °C'; });
 }
 </script>
 </body></html>

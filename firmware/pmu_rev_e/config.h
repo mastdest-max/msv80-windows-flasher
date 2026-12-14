@@ -109,6 +109,7 @@ constexpr float FAN_ON_C = 92, FAN_OFF_C = 88;
 // Launch control and flat shift (per-cylinder fuel cut)
 constexpr int LAUNCH_RPM_DEFAULT = 4500;
 constexpr float LAUNCH_MAX_KMH = 5.0f;       // launch control only below this speed
+constexpr uint32_t CAN_BUTTON_TIMEOUT_MS = 300;   // rev F: a CAN button counts as released this long after its last frame
 constexpr int FLAT_SHIFT_MIN_RPM = 4000;
 constexpr float FLAT_SHIFT_MIN_KMH = 15.0f;
 constexpr float FLAT_SHIFT_MIN_TPS = 80.0f;  // %

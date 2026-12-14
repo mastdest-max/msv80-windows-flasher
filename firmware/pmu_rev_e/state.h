@@ -16,6 +16,7 @@ struct State {
   float inVolts[7] = {};    // volts at the input pins
   float vbat = 0, coolantC = NAN, tpsPct = 0;
   bool clutch = false, launchArm = false, startBtn = false, fanBtn = false;
+  bool launchArmCan = false;            // rev F: launch armed by a CAN button (Driver_Buttons 0x305), still fresh
   bool kill = false, ignLatched = false;
   // engine and chassis
   int rpm = 0;

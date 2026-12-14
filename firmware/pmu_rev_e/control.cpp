@@ -42,6 +42,20 @@ void controlRequest(int ch, bool on) {
   controlActivity();
 }
 
+// rev F: buttons on CAN. A button node must keep sending (every 50-100 ms); when its frames stop, the button
+// counts as released after CAN_BUTTON_TIMEOUT_MS, so a dead or unplugged node can't leave launch control armed.
+static uint8_t canButtons = 0;
+static uint32_t canButtonsMs = 0;
+void controlCanButtons(uint8_t bits) { canButtons = bits; canButtonsMs = millis(); }
+
+bool controlWanted(int ch) { return ch >= 0 && ch < CH_COUNT && want[ch]; }
+
+bool controlAcceptsRequest(int ch) {
+  if (ch < CH_LIGHTS || ch >= CH_COUNT) return false;
+  const OutputCfg &o = CFG.out[ch];
+  return o.source != SRC_FAN2 && (o.orRequest || o.source == SRC_REQUEST);   // same rule as configuredOutputs()
+}
+
 static bool hbWantEn[2] = {};
 static int8_t hbWantSpeed[2] = {};
 
@@ -247,7 +261,8 @@ static void fuelCut() {
   uint32_t now = millis();
   bool tachOk = micros() - tachLastEdgeUs() < 200000;
 
-  bool launch = S.launchArm && S.clutch && S.vehicleKmh < LAUNCH_MAX_KMH;
+  S.launchArmCan = (canButtons & 1) && canButtonsMs && now - canButtonsMs < CAN_BUTTON_TIMEOUT_MS;
+  bool launch = (S.launchArm || S.launchArmCan) && S.clutch && S.vehicleKmh < LAUNCH_MAX_KMH;   // switch OR CAN button
   bool flat = !launch && S.clutch && S.vehicleKmh > FLAT_SHIFT_MIN_KMH && S.tpsPct > FLAT_SHIFT_MIN_TPS;
   if (flat && !wasFlat) flatTarget = max(S.rpm, FLAT_SHIFT_MIN_RPM);   // hold the rpm at the moment of the shift
   wasFlat = flat;

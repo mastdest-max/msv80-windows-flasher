@@ -264,6 +264,9 @@ BO_ 772 Dash_Command5: 2 DASH
  SG_ PwmOutput : 0|8@1+ (1,0) [5|18] "" POWERBOX,CHASSIS
  SG_ PwmDuty : 8|8@1+ (1,0) [0|100] "%" POWERBOX,CHASSIS
 
+BO_ 773 Driver_Buttons: 1 DASH
+ SG_ LaunchArm : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+
 BO_ 784 PMU_ConfigRequest: 8 DASH
  SG_ CfgOp : 0|4@1+ (1,0) [0|15] "" POWERBOX,CHASSIS
  SG_ CfgSeq : 8|8@1+ (1,0) [0|255] "" POWERBOX,CHASSIS
@@ -521,6 +524,8 @@ CM_ SG_ 771 MaskHB2 "Apply the H-bridge 2 request";
 CM_ BO_ 772 "Rev E only: PWM duty for one output (event-driven).";
 CM_ SG_ 772 PwmOutput "Output number 5-18";
 CM_ SG_ 772 PwmDuty "0 or 100 = plain on/off, 1-99 = duty when on";
+CM_ BO_ 773 "Rev F: buttons on CAN (keypad, steering-wheel button box, dash). Send every 50-100 ms; the PMU treats a button as released 300 ms after the last frame.";
+CM_ SG_ 773 LaunchArm "Arm launch control (same as the LAUNCH switch input; either one arms it)";
 CM_ BO_ 784 "Rev E config protocol: get/set/save/unlock a setting (see firmware/pmu_rev_e/CAN_CONFIG.md).";
 CM_ SG_ 784 CfgOp "1 get, 2 set, 3 save, 4 unlock, 5 factory reset, 6 info";
 CM_ SG_ 784 CfgSeq "Sequence number";
@@ -569,5 +574,6 @@ BA_ "GenMsgCycleTime" BO_ 768 100;
 BA_ "GenMsgCycleTime" BO_ 770 100;
 BA_ "GenMsgCycleTime" BO_ 771 100;
 BA_ "GenMsgCycleTime" BO_ 772 0;
+BA_ "GenMsgCycleTime" BO_ 773 50;
 BA_ "GenMsgCycleTime" BO_ 784 0;
 BA_ "GenMsgCycleTime" BO_ 769 100;

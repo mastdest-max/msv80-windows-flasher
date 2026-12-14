@@ -367,6 +367,9 @@ CAN_MESSAGES = [
         ("PwmOutput", 0, 8, False, 1, 0, 5, 18, "", "Output number 5-18"),
         ("PwmDuty", 8, 8, False, 1, 0, 0, 100, "%", "0 or 100 = plain on/off, 1-99 = duty when on"),
     ]),
+    (0x305, "Driver_Buttons", "DASH", 1, 50, "Rev F: buttons on CAN (keypad, steering-wheel button box, dash). Send every 50-100 ms; the PMU treats a button as released 300 ms after the last frame.", [
+        ("LaunchArm", 0, 1, False, 1, 0, 0, 1, "", "Arm launch control (same as the LAUNCH switch input; either one arms it)"),
+    ]),
     (0x310, "PMU_ConfigRequest", "DASH", 8, 0, "Rev E config protocol: get/set/save/unlock a setting (see firmware/pmu_rev_e/CAN_CONFIG.md).", [
         ("CfgOp", 0, 4, False, 1, 0, 0, 15, "", "1 get, 2 set, 3 save, 4 unlock, 5 factory reset, 6 info"),
         ("CfgSeq", 8, 8, False, 1, 0, 0, 255, "", "Sequence number"),

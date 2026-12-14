@@ -203,6 +203,7 @@ static void handle(const CanFrame &f) {
     int out = f.data[0];
     if (out >= 5 && out <= 18) controlSetPwm(out - 1, f.data[1]);
   }
+  if (f.id == 0x305 && f.len >= 1) controlCanButtons(f.data[0]);   // rev F: Driver_Buttons
   if (f.id == 0x302 && f.len >= 4) {          // Dash_Command3: high-current outputs 17-18, low-side outputs 1-8
     for (int i = 0; i < 2; i++)
       if (f.data[1] & (1 << i)) controlRequest(CH_HC1 + i, f.data[0] & (1 << i));
@@ -331,7 +332,7 @@ static void transmit() {
     f = {0x101, 8, {}};                      // PMU_Inputs
     for (int i = 0; i < 7; i++) f.data[0] |= S.in[i] << i;
     f.data[0] |= S.kill << 7;
-    f.data[1] = S.launchArm | S.launchActive << 1 | S.flatShiftActive << 2 | S.ignLatched << 3 |
+    f.data[1] = (S.launchArm || S.launchArmCan) | S.launchActive << 1 | S.flatShiftActive << 2 | S.ignLatched << 3 |
                 S.shiftLight << 4 | S.sdOk << 5;
     f.data[2] = S.cutMask;
     f.data[3] = (uint8_t)lroundf(S.tpsPct);

@@ -28,15 +28,19 @@ def raw_string(path, name):
 def main():
     os.makedirs(OUT, exist_ok=True)
     defaults = json.load(open(os.path.join(HERE, "defaults.json")))
-    inject = ("<script>window.PMU_DEFAULTS=" + json.dumps(defaults, separators=(",", ":")) + "</script>"
-              '<script src="mock.js"></script>')
+    board = ("<script>window.PMU_DEFAULTS=" + json.dumps(defaults, separators=(",", ":")) + "</script>"
+             '<script src="pmu_logic.js"></script><script src="board.js"></script>')
+    inject = board + '<script src="mock.js"></script>' 
     for name, path, out in (("PAGE", "web.cpp", "dash.html"), ("CFG_PAGE", "webconfig.inc", "config.html")):
         page = raw_string(path, name)
         assert page.count("<head>") == 1
         page = page.replace("<head>", "<head>" + inject, 1)            # the simulated board loads before the page script
         open(os.path.join(OUT, out), "w").write(page)
-    shutil.copy(os.path.join(HERE, "mock.js"), os.path.join(OUT, "mock.js"))
-    shutil.copy(os.path.join(HERE, "shell.html"), os.path.join(OUT, "index.html"))
+    for f in ("mock.js", "pmu_logic.js", "board.js"):
+        shutil.copy(os.path.join(HERE, f), os.path.join(OUT, f))
+    shell = open(os.path.join(HERE, "shell.html")).read()
+    assert shell.count("<!--BOARD-->") == 1
+    open(os.path.join(OUT, "index.html"), "w").write(shell.replace("<!--BOARD-->", board))
     print("wrote", ", ".join(sorted(os.listdir(OUT))))
 
 

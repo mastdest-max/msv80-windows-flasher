@@ -54,6 +54,17 @@ After the first USB flash, the lid can stay on. The phone setup page (`/config`,
 
 **Not yet tried on a real ESP32:** the actual flash write, the reboot and rollback, and how fast SD downloads run over Wi-Fi.
 
+## Launch control from a CAN button (rev F)
+
+Launch control can be armed by the **LAUNCH** switch input (IN2) **or** by a button on CAN. The button can be on a keypad, a steering-wheel button box, or your own ESP32/Teensy node.
+
+- **Frame:** `0x305 Driver_Buttons`, 1 byte, on either CAN bus. Byte 0 bit 0 = **launch arm** (1 = armed). The other bits are reserved: send them as 0.
+- **Send it every 50-100 ms while the button is held.** The PMU treats the button as released **300 ms** after the last frame (`CAN_BUTTON_TIMEOUT_MS`), so a dead or unplugged node can't leave launch armed. Sending `0` releases it at once.
+- **Everything else is the same as with the switch:** launch only works with the clutch in, below 5 km/h, with a tach signal, and never for more than 15 s.
+- **Reporting:** `PMU_Inputs` (0x101) reports launch as armed whichever one armed it.
+- **Defined in** `out/m50-can.dbc` (message `Driver_Buttons`).
+- **Tested** in `test/run.sh`: arms with the clutch in, stays armed while frames keep coming, disarms when they stop or on 0, and does nothing without the clutch or while moving.
+
 ## Clickable preview of the phone app
 
 `preview/` builds a browser preview of the dashboard and setup pages, straight from `web.cpp` and `webconfig.inc`, with a simulated car (`mock.js`): `python3 firmware/pmu_rev_e/preview/build_preview.py`, then open `preview/dist/index.html` through any local web server. Change the look in the firmware pages, rebuild, and the preview matches the board. Published copy: https://claude.ai/artifact/WY71YYrbQcX8oaPpKD769j

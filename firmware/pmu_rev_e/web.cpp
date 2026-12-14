@@ -26,33 +26,51 @@ button{width:100%;min-height:44px;margin-top:6px;border:0;border-radius:8px;back
 button.on{background:#1f9d55}input{width:100%;min-height:40px;font-size:16px;box-sizing:border-box}
 </style></head><body><header>M50 PMU <a href="/config" style="color:#fff;float:right;font-weight:400">Setup</a></header><main id="m"></main>
 <script>
-const m=document.getElementById('m');
-const sw=['LIGHTS','AUX1','AUX2','DASH'];
-function card(t,v,s){return `<div class="c"><small>${t}</small><b>${v}</b><small>${s||''}</small></div>`}
-async function out(ch,on){await fetch(`/out?ch=${ch}&on=${on?1:0}`)}
-async function fan(on){await fetch(`/out?ch=fan&on=${on?1:0}`)}
-async function hb(b,en,sp){await fetch(`/hb?b=${b}&en=${en?1:0}&sp=${sp}`)}
-async function ls(i,on){await fetch(`/ls?i=${i}&on=${on?1:0}`)}
-async function launch(){const v=document.getElementById('lr').value;await fetch(`/set?launch=${v}`)}
-async function tick(){
- try{const d=await (await fetch('/api')).json();
- let h=card('RPM',d.rpm,d.launch?'LAUNCH '+d.cut:d.flat?'FLAT SHIFT':'')+card('Speed',d.kmh.toFixed(0)+' km/h','slip '+d.slip.toFixed(1)+'%')
- +card('Coolant',d.clt==null?'--':d.clt.toFixed(0)+' °C')+card('Battery',d.vbat.toFixed(1)+' V')+card('Throttle',d.tps.toFixed(0)+' %')
- +card('Ignition',d.ign?'ON':'OFF',d.kill?'<span class=flt>KILL ACTIVE</span>':'');
- d.ch.forEach((c,i)=>{h+=card(c.n,c.a.toFixed(1)+' A',`<span class="${c.f?'flt':c.on?'on':''}">${c.f?'FAULT':c.on?'on':'off'}</span>`+
-  (i>=4&&i!=9?`<button class="${c.on?'on':''}" onclick="out(${i},${!c.on})">${c.on?'Turn off':'Turn on'}</button>`:'')+
-  (i==2?`<button class="${d.fanov?'on':''}" onclick="fan(${!d.fanov})">Override ${d.fanov?'on':'off'}</button>`:''))});
- h+=card('G force',`${d.ax.toFixed(2)} / ${d.ay.toFixed(2)}`,'long / lat g'+(d.imu?'':' <span class=flt>IMU missing</span>'))+card('Yaw rate',d.yaw.toFixed(0)+' °/s')
- +card('GPS',d.gfix>=3?d.gkmh.toFixed(0)+' km/h':'no fix',d.gsat+' satellites');
- d.ain.forEach((v,i)=>{h+=card(d.an[i],d.au[i].toFixed(1)+' '+d.un[i],v.toFixed(2)+' V'+(i==0?', supply '+d.s5.toFixed(2)+' V':''))});
- h+=card('Board temp',d.t1==null?'--':d.t1.toFixed(0)+' °C',(d.t2==null?'':'FETs '+d.t2.toFixed(0)+' °C')+(d.tc?' <span class=flt>CUT</span>':d.tw?' <span class=flt>HOT</span>':''))
- +card('Battery in',d.vbi.toFixed(1)+' V');
- [0,1].forEach(b=>{h+=card('H-bridge '+(b+1),d.hbs[b]+' %',d.hba[b].toFixed(1)+' A'+(d.hbf[b]?' <span class=flt>FAULT</span>':'')+
-  `<button onclick="hb(${b},1,60)">Forward</button><button onclick="hb(${b},1,-60)">Reverse</button><button onclick="hb(${b},1,0)">Brake</button><button onclick="hb(${b},0,0)">Off</button>`)});
- for(let i=0;i<8;i++){const on=(d.ls>>i)&1;h+=card('Low-side '+(i+1),on?'ON':'off',`<button class="${on?'on':''}" onclick="ls(${i},${!on})">${on?'Turn off':'Turn on'}</button>`)}
- h+=`<div class="c"><small>Launch RPM</small><b>${d.lrpm}</b><input id="lr" type="number" min="2000" max="7000" step="100" value="${d.lrpm}"><button onclick="launch()">Set</button></div>`;
- if(!document.activeElement||document.activeElement.id!=='lr')m.innerHTML=h;}catch(e){}
- setTimeout(tick,250)}
+// Cards are built once and only their numbers change, so a tap always lands on the same button
+// (rebuilding everything 4 times a second used to swallow taps). Clicks are handled in one place.
+const m=document.getElementById('m'),C={};let D=null,timer=0,taps=0;   // taps: a reading requested before the last tap is stale
+function card(id,t,v,s){let c=C[id];if(!c){c=document.createElement('div');c.className='c';
+ c.innerHTML='<small></small><b></b><small></small><div class="b"></div>';m.appendChild(c);C[id]=c}
+ const q=c.children;if(q[0].textContent!==t)q[0].textContent=t;if(q[1].textContent!==v)q[1].textContent=v;if(q[2].innerHTML!==s)q[2].innerHTML=s;return c}
+function btns(c,key,html){const b=c.lastChild;if(b.dataset.k!==key){b.dataset.k=key;b.innerHTML=html}return b}
+function lab(b,i,t,on){const x=b.children[i];if(x.textContent!==t)x.textContent=t;x.classList.toggle('on',!!on)}
+const st=(f,on)=>`<span class="${f?'flt':on?'on':''}">${f?'FAULT':on?'on':'off'}</span>`;
+function render(d){D=d;
+ card('rpm','RPM',String(d.rpm),d.launch?'LAUNCH '+d.cut:d.flat?'FLAT SHIFT':'');
+ card('kmh','Speed',d.kmh.toFixed(0)+' km/h','slip '+d.slip.toFixed(1)+'%');
+ card('clt','Coolant',d.clt==null?'--':d.clt.toFixed(0)+' °C','');
+ card('vb','Battery',d.vbat.toFixed(1)+' V','');
+ card('tps','Throttle',d.tps.toFixed(0)+' %','');
+ card('ign','Ignition',d.ign?'ON':'OFF',d.kill?'<span class=flt>KILL ACTIVE</span>':'');
+ d.ch.forEach((c,i)=>{
+  const auto=i>=4&&!c.r;
+  const cd=card('o'+i,c.n,c.a.toFixed(1)+' A',st(c.f,c.on)+(auto?' · automatic (Setup)':''));
+  if(i==2)lab(btns(cd,'fan','<button data-a="fan"></button>'),0,'Override '+(d.fanov?'on':'off'),d.fanov);
+  else if(i>=4&&c.r)lab(btns(cd,'out','<button data-a="out" data-k="'+i+'"></button>'),0,c.w?'Turn off':'Turn on',c.w);
+  else btns(cd,'','')});
+ card('g','G force',`${d.ax.toFixed(2)} / ${d.ay.toFixed(2)}`,'long / lat g'+(d.imu?'':' <span class=flt>IMU missing</span>'));
+ card('yaw','Yaw rate',d.yaw.toFixed(0)+' °/s','');
+ card('gps','GPS',d.gfix>=3?d.gkmh.toFixed(0)+' km/h':'no fix',d.gsat+' satellites');
+ d.ain.forEach((v,i)=>card('a'+i,d.an[i],d.au[i].toFixed(1)+' '+d.un[i],v.toFixed(2)+' V'+(i==0?', supply '+d.s5.toFixed(2)+' V':'')));
+ card('bt','Board temp',d.t1==null?'--':d.t1.toFixed(0)+' °C',(d.t2==null?'':'FETs '+d.t2.toFixed(0)+' °C')+(d.tc?' <span class=flt>CUT</span>':d.tw?' <span class=flt>HOT</span>':''));
+ card('vbi','Battery in',d.vbi.toFixed(1)+' V','');
+ [0,1].forEach(b=>{const cd=card('hb'+b,'H-bridge '+(b+1),d.hbs[b]+' %',d.hba[b].toFixed(1)+' A'+(d.hbf[b]?' <span class=flt>FAULT</span>':''));
+  btns(cd,'hb',[['Forward',1,60],['Reverse',1,-60],['Brake',1,0],['Off',0,0]].map(([t,en,sp])=>`<button data-a="hb" data-b="${b}" data-en="${en}" data-sp="${sp}">${t}</button>`).join(''))});
+ for(let i=0;i<8;i++){const on=(d.ls>>i)&1,cd=card('ls'+i,'Low-side '+(i+1),on?'ON':'off','');
+  lab(btns(cd,'ls','<button data-a="ls" data-i="'+i+'"></button>'),0,on?'Turn off':'Turn on',on)}
+ const cd=card('lr','Launch RPM',String(d.lrpm),'');
+ const b=btns(cd,'lr','<input id="lr" type="number" min="2000" max="7000" step="100"><button data-a="lr">Set</button>');
+ if(document.activeElement!==b.firstChild&&b.firstChild.value!=String(d.lrpm))b.firstChild.value=d.lrpm}
+async function tick(){clearTimeout(timer);const at=taps;
+ try{const d=await (await fetch('/api')).json();if(at===taps)render(d)}catch(e){}
+ if(at===taps)timer=setTimeout(tick,250)}
+m.addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b||!D)return;const a=b.dataset;taps++;
+ if(a.a=='out'){const k=+a.k,on=!D.ch[k].w;D.ch[k].w=on;lab(b.parentNode,0,on?'Turn off':'Turn on',on);await fetch(`/out?ch=${k}&on=${on?1:0}`)}
+ if(a.a=='fan'){const on=!D.fanov;D.fanov=on;lab(b.parentNode,0,'Override '+(on?'on':'off'),on);await fetch(`/out?ch=fan&on=${on?1:0}`)}
+ if(a.a=='hb')await fetch(`/hb?b=${a.b}&en=${a.en}&sp=${a.sp}`);
+ if(a.a=='ls'){const i=+a.i,on=!((D.ls>>i)&1);D.ls^=1<<i;lab(b.parentNode,0,on?'Turn off':'Turn on',on);await fetch(`/ls?i=${i}&on=${on?1:0}`)}
+ if(a.a=='lr')await fetch(`/set?launch=${document.getElementById('lr').value}`);
+ tick()});
 tick();
 </script></body></html>)HTML";
 
@@ -70,8 +88,8 @@ static void api() {
   s += buf;
   for (int k = 0; k < CH_COUNT; k++) {
     bool on = (k == CH_IGN || k == CH_INJ) ? S.ignLatched : S.ch[k].on;
-    snprintf(buf, sizeof buf, "%s{\"n\":\"%s\",\"on\":%d,\"a\":%.1f,\"f\":%d}", k ? "," : "", CFG.out[k].name, on, S.ch[k].amps,
-             S.ch[k].fault);
+    snprintf(buf, sizeof buf, "%s{\"n\":\"%s\",\"on\":%d,\"a\":%.1f,\"f\":%d,\"r\":%d,\"w\":%d}", k ? "," : "", CFG.out[k].name, on,
+             S.ch[k].amps, S.ch[k].fault, controlAcceptsRequest(k), controlWanted(k));
     s += buf;
   }
   s += "]";
