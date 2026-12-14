@@ -114,6 +114,39 @@ BO_ 262 PMU_HighSide_LowSide: 4 POWERBOX
  SG_ LowSide7 : 30|1@1+ (1,0) [0|1] "" CHASSIS,DASH
  SG_ LowSide8 : 31|1@1+ (1,0) [0|1] "" CHASSIS,DASH
 
+BO_ 263 PMU_Health: 8 POWERBOX
+ SG_ TempColumn : 0|8@1+ (1,-40) [-40|215] "degC" CHASSIS,DASH
+ SG_ TempFets : 8|8@1+ (1,-40) [-40|215] "degC" CHASSIS,DASH
+ SG_ VbatIn : 16|16@1+ (0.01,0) [0|655.35] "V" CHASSIS,DASH
+ SG_ HB1Current : 32|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ HB2Current : 40|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ ThermalWarn : 48|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ ThermalCut : 49|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ HB1Fault : 50|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ HB2Fault : 51|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ HB1Enabled : 52|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ HB2Enabled : 53|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Sleeping : 54|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+
+BO_ 264 PMU_HBridge_Pullups: 4 POWERBOX
+ SG_ HB1Speed : 0|8@1- (1,0) [-100|100] "%" CHASSIS,DASH
+ SG_ HB2Speed : 8|8@1- (1,0) [-100|100] "%" CHASSIS,DASH
+ SG_ Pullup1 : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup2 : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup3 : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup4 : 19|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup5 : 20|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup6 : 21|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup7 : 22|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup8 : 23|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup9 : 24|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup10 : 25|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup11 : 26|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup12 : 27|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup13 : 28|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup14 : 29|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Pullup15 : 30|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+
 BO_ 512 Chassis_WheelSpeeds: 8 POWERBOX
  SG_ WheelFL : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
  SG_ WheelFR : 16|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
@@ -203,6 +236,18 @@ BO_ 770 Dash_Command3: 4 DASH
  SG_ MaskLowSide6 : 29|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
  SG_ MaskLowSide7 : 30|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
  SG_ MaskLowSide8 : 31|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+
+BO_ 771 Dash_Command4: 4 DASH
+ SG_ ReqHB1Speed : 0|8@1- (1,0) [-100|100] "%" POWERBOX,CHASSIS
+ SG_ ReqHB2Speed : 8|8@1- (1,0) [-100|100] "%" POWERBOX,CHASSIS
+ SG_ ReqHB1Enable : 16|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqHB2Enable : 17|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskHB1 : 24|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskHB2 : 25|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+
+BO_ 772 Dash_Command5: 2 DASH
+ SG_ PwmOutput : 0|8@1+ (1,0) [5|18] "" POWERBOX,CHASSIS
+ SG_ PwmDuty : 8|8@1+ (1,0) [0|100] "%" POWERBOX,CHASSIS
 
 BO_ 769 Dash_Command2: 2 DASH
  SG_ ReqRadio : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
@@ -322,6 +367,37 @@ CM_ SG_ 262 LowSide5 "Low-side output 5 on";
 CM_ SG_ 262 LowSide6 "Low-side output 6 on";
 CM_ SG_ 262 LowSide7 "Low-side output 7 on";
 CM_ SG_ 262 LowSide8 "Low-side output 8 on";
+CM_ BO_ 263 "Rev E only: board temperatures, battery-side voltage, H-bridge currents and status.";
+CM_ SG_ 263 TempColumn "Board temperature by the switch column";
+CM_ SG_ 263 TempFets "Board temperature by the battery FETs";
+CM_ SG_ 263 VbatIn "Battery side of the reverse-polarity FETs";
+CM_ SG_ 263 HB1Current "H-bridge 1 current";
+CM_ SG_ 263 HB2Current "H-bridge 2 current";
+CM_ SG_ 263 ThermalWarn "Board above the warning temperature";
+CM_ SG_ 263 ThermalCut "Non-essential outputs shed for heat";
+CM_ SG_ 263 HB1Fault "H-bridge 1 tripped";
+CM_ SG_ 263 HB2Fault "H-bridge 2 tripped";
+CM_ SG_ 263 HB1Enabled "H-bridge 1 enabled";
+CM_ SG_ 263 HB2Enabled "H-bridge 2 enabled";
+CM_ SG_ 263 Sleeping "Sleep requested (logic supply about to switch off)";
+CM_ BO_ 264 "Rev E only: H-bridge speeds and the pull-up mask.";
+CM_ SG_ 264 HB1Speed "H-bridge 1 (negative = reverse, 0 = brake)";
+CM_ SG_ 264 HB2Speed "H-bridge 2";
+CM_ SG_ 264 Pullup1 "5 V pull-up on input 1";
+CM_ SG_ 264 Pullup2 "5 V pull-up on input 2";
+CM_ SG_ 264 Pullup3 "5 V pull-up on input 3";
+CM_ SG_ 264 Pullup4 "5 V pull-up on input 4";
+CM_ SG_ 264 Pullup5 "5 V pull-up on input 5";
+CM_ SG_ 264 Pullup6 "5 V pull-up on input 6";
+CM_ SG_ 264 Pullup7 "5 V pull-up on input 7";
+CM_ SG_ 264 Pullup8 "5 V pull-up on sensor 1";
+CM_ SG_ 264 Pullup9 "5 V pull-up on sensor 2";
+CM_ SG_ 264 Pullup10 "5 V pull-up on sensor 3";
+CM_ SG_ 264 Pullup11 "5 V pull-up on sensor 4";
+CM_ SG_ 264 Pullup12 "5 V pull-up on sensor 5";
+CM_ SG_ 264 Pullup13 "5 V pull-up on sensor 6";
+CM_ SG_ 264 Pullup14 "5 V pull-up on sensor 7";
+CM_ SG_ 264 Pullup15 "5 V pull-up on sensor 8";
 CM_ BO_ 512 "Four wheel speeds, every 10 ms.";
 CM_ SG_ 512 WheelFL "Front left";
 CM_ SG_ 512 WheelFR "Front right";
@@ -401,6 +477,16 @@ CM_ SG_ 770 MaskLowSide5 "Apply ReqLowSide5";
 CM_ SG_ 770 MaskLowSide6 "Apply ReqLowSide6";
 CM_ SG_ 770 MaskLowSide7 "Apply ReqLowSide7";
 CM_ SG_ 770 MaskLowSide8 "Apply ReqLowSide8";
+CM_ BO_ 771 "Rev E only: H-bridge commands.";
+CM_ SG_ 771 ReqHB1Speed "H-bridge 1 speed (0 = brake)";
+CM_ SG_ 771 ReqHB2Speed "H-bridge 2 speed";
+CM_ SG_ 771 ReqHB1Enable "H-bridge 1 enabled";
+CM_ SG_ 771 ReqHB2Enable "H-bridge 2 enabled";
+CM_ SG_ 771 MaskHB1 "Apply the H-bridge 1 request";
+CM_ SG_ 771 MaskHB2 "Apply the H-bridge 2 request";
+CM_ BO_ 772 "Rev E only: PWM duty for one output (event-driven).";
+CM_ SG_ 772 PwmOutput "Output number 5-18";
+CM_ SG_ 772 PwmDuty "0 or 100 = plain on/off, 1-99 = duty when on";
 CM_ BO_ 769 "Rev C only: requests for outputs 9-16. Amp turn-on (10) always follows the radio.";
 CM_ SG_ 769 ReqRadio "Output 9 on/off";
 CM_ SG_ 769 ReqAmpRem "Output 10 on/off";
@@ -427,6 +513,8 @@ BA_ "GenMsgCycleTime" BO_ 259 100;
 BA_ "GenMsgCycleTime" BO_ 260 100;
 BA_ "GenMsgCycleTime" BO_ 261 100;
 BA_ "GenMsgCycleTime" BO_ 262 100;
+BA_ "GenMsgCycleTime" BO_ 263 100;
+BA_ "GenMsgCycleTime" BO_ 264 100;
 BA_ "GenMsgCycleTime" BO_ 512 10;
 BA_ "GenMsgCycleTime" BO_ 513 20;
 BA_ "GenMsgCycleTime" BO_ 528 10;
@@ -438,4 +526,6 @@ BA_ "GenMsgCycleTime" BO_ 561 50;
 BA_ "GenMsgCycleTime" BO_ 562 50;
 BA_ "GenMsgCycleTime" BO_ 768 100;
 BA_ "GenMsgCycleTime" BO_ 770 100;
+BA_ "GenMsgCycleTime" BO_ 771 100;
+BA_ "GenMsgCycleTime" BO_ 772 0;
 BA_ "GenMsgCycleTime" BO_ 769 100;

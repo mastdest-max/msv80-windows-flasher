@@ -250,6 +250,26 @@ CAN_MESSAGES = [
         ("Fault18", 19, 1, False, 1, 0, 0, 1, "", "Output 18 tripped"),
         *[(f"LowSide{i}", 24 + i - 1, 1, False, 1, 0, 0, 1, "", f"Low-side output {i} on") for i in range(1, 9)],
     ]),
+    (0x107, "PMU_Health", "POWERBOX", 8, 100, "Rev E only: board temperatures, battery-side voltage, H-bridge currents and status.", [
+        ("TempColumn", 0, 8, False, 1, -40, -40, 215, "degC", "Board temperature by the switch column"),
+        ("TempFets", 8, 8, False, 1, -40, -40, 215, "degC", "Board temperature by the battery FETs"),
+        ("VbatIn", 16, 16, False, 0.01, 0, 0, 655.35, "V", "Battery side of the reverse-polarity FETs"),
+        ("HB1Current", 32, 8, False, 0.2, 0, 0, 51, "A", "H-bridge 1 current"),
+        ("HB2Current", 40, 8, False, 0.2, 0, 0, 51, "A", "H-bridge 2 current"),
+        ("ThermalWarn", 48, 1, False, 1, 0, 0, 1, "", "Board above the warning temperature"),
+        ("ThermalCut", 49, 1, False, 1, 0, 0, 1, "", "Non-essential outputs shed for heat"),
+        ("HB1Fault", 50, 1, False, 1, 0, 0, 1, "", "H-bridge 1 tripped"),
+        ("HB2Fault", 51, 1, False, 1, 0, 0, 1, "", "H-bridge 2 tripped"),
+        ("HB1Enabled", 52, 1, False, 1, 0, 0, 1, "", "H-bridge 1 enabled"),
+        ("HB2Enabled", 53, 1, False, 1, 0, 0, 1, "", "H-bridge 2 enabled"),
+        ("Sleeping", 54, 1, False, 1, 0, 0, 1, "", "Sleep requested (logic supply about to switch off)"),
+    ]),
+    (0x108, "PMU_HBridge_Pullups", "POWERBOX", 4, 100, "Rev E only: H-bridge speeds and the pull-up mask.", [
+        ("HB1Speed", 0, 8, True, 1, 0, -100, 100, "%", "H-bridge 1 (negative = reverse, 0 = brake)"),
+        ("HB2Speed", 8, 8, True, 1, 0, -100, 100, "%", "H-bridge 2"),
+        *[(f"Pullup{i}", 16 + i - 1, 1, False, 1, 0, 0, 1, "", (f"5 V pull-up on input {i}" if i <= 7 else f"5 V pull-up on sensor {i - 7}"))
+          for i in range(1, 16)],
+    ]),
     (0x200, "Chassis_WheelSpeeds", "POWERBOX", 8, 10, "Four wheel speeds, every 10 ms.", [
         ("WheelFL", 0, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front left"),
         ("WheelFR", 16, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front right"),
@@ -319,6 +339,18 @@ CAN_MESSAGES = [
         ("MaskHC2", 9, 1, False, 1, 0, 0, 1, "", "Apply ReqHC2"),
         *[(f"ReqLowSide{i}", 16 + i - 1, 1, False, 1, 0, 0, 1, "", f"Low-side output {i} on/off") for i in range(1, 9)],
         *[(f"MaskLowSide{i}", 24 + i - 1, 1, False, 1, 0, 0, 1, "", f"Apply ReqLowSide{i}") for i in range(1, 9)],
+    ]),
+    (0x303, "Dash_Command4", "DASH", 4, 100, "Rev E only: H-bridge commands.", [
+        ("ReqHB1Speed", 0, 8, True, 1, 0, -100, 100, "%", "H-bridge 1 speed (0 = brake)"),
+        ("ReqHB2Speed", 8, 8, True, 1, 0, -100, 100, "%", "H-bridge 2 speed"),
+        ("ReqHB1Enable", 16, 1, False, 1, 0, 0, 1, "", "H-bridge 1 enabled"),
+        ("ReqHB2Enable", 17, 1, False, 1, 0, 0, 1, "", "H-bridge 2 enabled"),
+        ("MaskHB1", 24, 1, False, 1, 0, 0, 1, "", "Apply the H-bridge 1 request"),
+        ("MaskHB2", 25, 1, False, 1, 0, 0, 1, "", "Apply the H-bridge 2 request"),
+    ]),
+    (0x304, "Dash_Command5", "DASH", 2, 0, "Rev E only: PWM duty for one output (event-driven).", [
+        ("PwmOutput", 0, 8, False, 1, 0, 5, 18, "", "Output number 5-18"),
+        ("PwmDuty", 8, 8, False, 1, 0, 0, 100, "%", "0 or 100 = plain on/off, 1-99 = duty when on"),
     ]),
     (0x301, "Dash_Command2", "DASH", 2, 100, "Rev C only: requests for outputs 9-16. Amp turn-on (10) always follows the radio.", [
         *[(f"Req{n.title().replace('_', '')}", k - 9, 1, False, 1, 0, 0, 1, "", f"Output {k} on/off") for k, n in [(9, "RADIO"), (10, "AMP_REM"), (11, "AUX3"), (12, "AUX4"), (13, "AUX5"), (14, "AUX6"), (15, "AUX7"), (16, "AUX8")]],

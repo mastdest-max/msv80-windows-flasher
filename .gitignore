@@ -47,3 +47,11 @@ hw/pmu-rev-d/drc_*.rpt
 hw/pmu-rev-d/fix.*
 hw/pmu-rev-d/fab/gerbers/
 hw/pmu-rev-d/logs/
+# rev E build intermediates
+hw/pmu-rev-e/m50-pmu-rev-e.kicad_pcb
+hw/pmu-rev-e/m50-pmu-rev-e.kicad_pro
+hw/pmu-rev-e/*.svg
+hw/pmu-rev-e/*.log
+hw/pmu-rev-e/drc_*.rpt
+hw/pmu-rev-e/fab/gerbers/
+hw/pmu-rev-e/logs/

@@ -1,0 +1,51 @@
+1. netlist: 1835 pads compared, 0 mismatches
+2. copper width for load current (top + bottom layers, mm):
+   OUT1: narrowest 19.0 mm of copper across the output path OK
+   OUT2: narrowest 19.2 mm of copper across the output path OK
+   OUT3: narrowest 19.2 mm of copper across the output path OK
+   OUT4: narrowest 19.2 mm of copper across the output path OK
+   OUT5: narrowest 19.0 mm of copper across the output path OK
+   OUT6: narrowest 19.0 mm of copper across the output path OK
+   OUT7: narrowest 19.0 mm of copper across the output path OK
+   OUT8: narrowest 19.2 mm of copper across the output path OK
+   OUT9: narrowest 19.2 mm of copper across the output path OK
+   OUT10: narrowest 19.2 mm of copper across the output path OK
+   OUT11: narrowest 19.0 mm of copper across the output path OK
+   OUT12: narrowest 19.0 mm of copper across the output path OK
+   OUT13: narrowest 19.0 mm of copper across the output path OK
+   OUT14: narrowest 19.2 mm of copper across the output path OK
+   OUT15: narrowest 19.2 mm of copper across the output path OK
+   OUT16: narrowest 19.2 mm of copper across the output path OK
+   battery side (VBAT_IN) at x=175, beside the FET sources: 84.8 mm of copper (top + inner 2)
+   protected side at x=162, beside the FET drains: 127.0 mm of copper (top + inner 2 + bottom)
+   protected side into the column at y=180: 54.5 mm of copper
+   HB1A: narrowest 25.5 mm of copper (top + bottom)
+   HB1B: narrowest 20.6 mm of copper (top + bottom)
+   HB2A: narrowest 22.8 mm of copper (top + bottom)
+   HB2B: narrowest 24.4 mm of copper (top + bottom)
+   OUT17 (40 A): narrowest 18.7 mm of copper (top + bottom)
+   OUT18 (40 A): narrowest 18.7 mm of copper (top + bottom)
+   VBAT column at y=25.0: 43.2 mm of copper across
+   VBAT column at y=80.0: 36.9 mm of copper across
+   VBAT column at y=130.0: 40.5 mm of copper across
+   VBAT column at y=165.0: 41.6 mm of copper across
+3. channel 1: 8 thermal vias in the exposed pad
+3. channel 2: 8 thermal vias in the exposed pad
+3. channel 3: 8 thermal vias in the exposed pad
+3. channel 4: 8 thermal vias in the exposed pad
+3. channel 5: 8 thermal vias in the exposed pad
+3. channel 6: 8 thermal vias in the exposed pad
+3. channel 7: 8 thermal vias in the exposed pad
+3. channel 8: 8 thermal vias in the exposed pad
+3. channel 9: 8 thermal vias in the exposed pad
+3. channel 10: 8 thermal vias in the exposed pad
+3. channel 11: 8 thermal vias in the exposed pad
+3. channel 12: 8 thermal vias in the exposed pad
+3. channel 13: 8 thermal vias in the exposed pad
+3. channel 14: 8 thermal vias in the exposed pad
+3. channel 15: 8 thermal vias in the exposed pad
+3. channel 16: 8 thermal vias in the exposed pad
+   min track 0.25 mm (JLCPCB 4-layer min 0.09)
+   min via 0.60/0.30 mm (JLCPCB min 0.25/0.15; 0.3 drill avoids surcharges)
+   min annular ring 0.15 mm (JLCPCB min 0.13)
+   tracks 4860, vias 3488
