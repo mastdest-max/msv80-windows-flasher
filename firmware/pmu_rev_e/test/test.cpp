@@ -1,6 +1,7 @@
 #include "control.h"
 #include "io.h"
 #include "speed.h"
+#include "settings.h"
 #include <stdio.h>
 State S; uint32_t g_ms=1000; uint32_t lastTach=0;
 int setPulses=0, clrPulses=0; uint8_t lastMask=0; int maxCut=0;
@@ -18,6 +19,7 @@ uint32_t tachLastEdgeUs(){ return S.rpm>0 ? micros() : 0; }
 void step(int ms){ for(int i=0;i<ms;i+=5){ g_ms+=5; controlUpdate(); } }
 int fails=0; void check(bool c,const char*m){ printf("%s %s\n", c?"PASS":"FAIL", m); if(!c)fails++; }
 int main(){
+  configDefaults(CFG);
   controlBegin();
   // 1. press START: ignition on, no crank on the same press
   S.startBtn=true; step(100); check(S.ignLatched,"first press turns ignition on"); check(!S.cranking,"no crank on the same press");
@@ -49,6 +51,49 @@ int main(){
   S.launchArm=true; S.clutch=true; S.vehicleKmh=0; S.rpm=5200; step(16000); check(S.cutMask==0,"cut released after 15 s");
   S.launchArm=false; S.clutch=false; step(100);
   // 9. kill: everything off, start refused
+  { // two-stage fan: stage 1 = output 3, stage 2 = HC1 (default 100 C on, 96 C off), never both, 200 ms gap
+    bool ign=S.ignLatched; S.ignLatched=true; S.coolantC=93; step(50);
+    check(S.ch[CH_FAN].on && !S.ch[CH_HC1].on,"93 C: stage 1 on, stage 2 off");
+    bool both=false; S.coolantC=101; int gap=0;
+    for(int i=0;i<60;i++){ step(5); if(S.ch[CH_FAN].on&&S.ch[CH_HC1].on) both=true; if(!S.ch[CH_FAN].on&&!S.ch[CH_HC1].on) gap+=5; }
+    check(!S.ch[CH_FAN].on && S.ch[CH_HC1].on,"101 C: stage 2 on, stage 1 off");
+    check(gap>=190 && gap<=260,"break-before-make gap of about 200 ms going up");
+    S.coolantC=97; step(100); check(S.ch[CH_HC1].on && !S.ch[CH_FAN].on,"97 C: stays on stage 2 (hysteresis to 96 C)");
+    S.coolantC=95; gap=0;
+    for(int i=0;i<60;i++){ step(5); if(S.ch[CH_FAN].on&&S.ch[CH_HC1].on) both=true; if(!S.ch[CH_FAN].on&&!S.ch[CH_HC1].on) gap+=5; }
+    check(S.ch[CH_FAN].on && !S.ch[CH_HC1].on,"95 C: back to stage 1");
+    check(gap>=190 && gap<=260,"break-before-make gap going down");
+    check(!both,"the two stages were never on together");
+    S.coolantC=101; step(400); S.coolantC=NAN; step(400);
+    check(S.ch[CH_FAN].on && !S.ch[CH_HC1].on,"sensor failure: stage 1 on, stage 2 off");
+    controlRequest(CH_HC1,true); step(50); check(!S.ch[CH_HC1].on,"a manual request can't switch stage 2 on");
+    controlRequest(CH_HC1,false); S.coolantC=NAN; S.ignLatched=ign; step(400);
+  }
+  { // config: an output driven by an input (sensor 1 above 2.5 V switches AUX3), and it flashes when set to
+    bool ign=S.ignLatched; S.rpm=0; S.vehicleKmh=0;
+    PmuConfig c=CFG; check(configSet(c,0x0100+CH_AUX3*16+1,8)==CS_OK && configSet(c,0x0100+CH_AUX3*16+0,SRC_INPUT)==CS_OK,"config: AUX3 source = sensor 1 (parameter first, then source)");
+    check(configSet(c,0x0400+7*16+2,2500)==CS_OK,"config: sensor 1 threshold 2.5 V");
+    check(configApply(c)==CS_OK,"config applied with the engine stopped");
+    S.ain[0]=1.0f; step(20); check(!S.ch[CH_AUX3].on,"sensor 1 low: AUX3 off");
+    S.ain[0]=3.0f; step(20); check(S.ch[CH_AUX3].on,"sensor 1 high: AUX3 on");
+    c=CFG; configSet(c,0x0100+CH_AUX3*16+7,20); configApply(c);           // flash at 2 Hz
+    int changes=0; bool last=S.ch[CH_AUX3].on; for(int i=0;i<100;i++){ step(20); if(S.ch[CH_AUX3].on!=last){changes++; last=S.ch[CH_AUX3].on;} }
+    check(changes>=6 && changes<=10,"flashing at about 2 Hz");
+    S.ain[0]=0; configDefaults(CFG); step(20); check(!S.ch[CH_AUX3].on,"defaults again: AUX3 off");
+    // locks and limits
+    S.rpm=900; c=CFG; configSet(c,0x0001,5000); uint16_t rev=CFG.revision;
+    check(configApply(c)==CS_LOCKED && CFG.g.launchRpm==LAUNCH_RPM_DEFAULT && CFG.revision==rev,"engine running: change refused");
+    S.rpm=0; S.vehicleKmh=20; check(configApply(c)==CS_LOCKED,"car moving: change refused");
+    S.vehicleKmh=0; check(configApply(c)==CS_OK && CFG.g.launchRpm==5000 && S.launchRpm==5000,"stopped: launch rpm changed");
+    c=CFG; check(configSet(c,0x0100+CH_AUX5*16+4,300)==CS_OK && c.out[CH_AUX5].limitDa==150,"AUX5 limit 30 A clamped to its 15 A rating");
+    check(configSet(c,0x0100+CH_HC1*16+4,500)==CS_OK && c.out[CH_HC1].limitDa==400,"HC1 limit 50 A clamped to 40 A");
+    configApply(c); check(outputLimitA(CH_AUX5)==15.0f && outputLimitA(CH_HC1)==40.0f,"limits used by the protection");
+    check(configSet(c,0x0400+2*16+0,INT_ANALOG)==CS_RANGE,"IN3 start button can't be changed to analog");
+    check(configSet(c,0x0001,9000)==CS_RANGE,"launch rpm out of range refused");
+    check(configSet(c,0x0100+CH_IGN*16+0,SRC_ON)==CS_RANGE && configSet(c,0x0100+CH_START*16+0,SRC_ON)==CS_RANGE,"ignition and starter logic can't be reassigned");
+    check(configSet(c,0x0008,2)==CS_RANGE,"IMU axes must stay a permutation");
+    configDefaults(CFG); S.launchRpm=LAUNCH_RPM_DEFAULT; S.ignLatched=ign; step(20);
+  }
   { // rev E: thermal cut sheds AUX outputs and the H-bridges, keeps the fan rule and lights
     bool ign=S.ignLatched; S.ignLatched=true; controlRequest(CH_AUX1,true); controlRequest(CH_LIGHTS,true); controlHBridge(0,true,50);
     step(20); check(S.ch[CH_AUX1].on && S.hbEnabled[0] && S.hbSpeed[0]==50,"aux1 and bridge 1 on");

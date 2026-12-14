@@ -1,0 +1,204 @@
+== 1. ESP32 pins: firmware pin number -> board net
+PASS ESP32 IO1 (firmware) is net ADC_IS on the board (board: ADC_IS)
+PASS ESP32 IO2 (firmware) is net VSENSE on the board (board: VSENSE)
+PASS ESP32 IO4 (firmware) is net SEN1 on the board (board: SEN1)
+PASS ESP32 IO5 (firmware) is net SEN2 on the board (board: SEN2)
+PASS ESP32 IO6 (firmware) is net SEN3 on the board (board: SEN3)
+PASS ESP32 IO7 (firmware) is net SEN4 on the board (board: SEN4)
+PASS ESP32 IO8 (firmware) is net SEN5 on the board (board: SEN5)
+PASS ESP32 IO9 (firmware) is net SEN6 on the board (board: SEN6)
+PASS ESP32 IO10 (firmware) is net SEN7 on the board (board: SEN7)
+PASS ESP32 IO11 (firmware) is net SPI_SCK on the board (board: SPI_SCK)
+PASS ESP32 IO12 (firmware) is net SPI_MOSI on the board (board: SPI_MOSI)
+PASS ESP32 IO13 (firmware) is net SPI_MISO on the board (board: SPI_MISO)
+PASS ESP32 IO14 (firmware) is net CAN2_CS on the board (board: CAN2_CS)
+PASS ESP32 IO15 (firmware) is net CAN2_INT on the board (board: CAN2_INT)
+PASS ESP32 IO16 (firmware) is net SD_CS on the board (board: SD_CS)
+PASS ESP32 IO17 (firmware) is net CAN1_TX on the board (board: CAN1_TX)
+PASS ESP32 IO18 (firmware) is net CAN1_RX on the board (board: CAN1_RX)
+PASS ESP32 IO21 (firmware) is net TACH_D on the board (board: TACH_D)
+PASS ESP32 IO35 (firmware) is net WS1_D on the board (board: WS1_D)
+PASS ESP32 IO36 (firmware) is net WS2_D on the board (board: WS2_D)
+PASS ESP32 IO37 (firmware) is net WS3_D on the board (board: WS3_D)
+PASS ESP32 IO38 (firmware) is net WS4_D on the board (board: WS4_D)
+PASS ESP32 IO39 (firmware) is net IGN_SET_N on the board (board: IGN_SET_N)
+PASS ESP32 IO40 (firmware) is net IGN_CLR_N on the board (board: IGN_CLR_N)
+PASS ESP32 IO41 (firmware) is net I2C_SDA on the board (board: I2C_SDA)
+PASS ESP32 IO42 (firmware) is net I2C_SCL on the board (board: I2C_SCL)
+PASS ESP32 IO47 (firmware) is net GPIO_IN3 on the board (board: GPIO_IN3)
+PASS ESP32 IO48 (firmware) is net SPEED_G on the board (board: SPEED_G)
+PASS ESP32 RXD0 (firmware) is net GPIO_IN4 on the board (board: GPIO_IN4)
+PASS ESP32 IO3 (firmware) is net GPS_PPS on the board (board: GPS_PPS)
+PASS ESP32 TXD0 (firmware) is net LED_STAT on the board (board: LED_STAT)
+== 2. I2C addresses from the address-pin wiring
+PASS U3 PCA9555 address 0x20 (firmware 0x20)
+PASS U4 PCA9555 address 0x21 (firmware 0x21)
+PASS U14 PCA9555 address 0x22 (firmware 0x22)
+PASS U15 PCA9555 address 0x23 (firmware 0x23)
+PASS U61 PCA9685 address 0x40 (firmware 0x40)
+PASS U51 ADS1115 address 0x48 (firmware 0x48)
+PASS U52 ADS1115 address 0x49 (firmware 0x49)
+PASS U53 ADS1115 address 0x4a (firmware 0x4A)
+PASS U54 ADS1115 address 0x4b (firmware 0x4B)
+PASS U17 LSM6DSL SA0 low = 0x6A (firmware 0x6A)
+PASS U18 MAX-M10S fixed DDC address 0x42
+PASS all I2C addresses unique: ['0x20', '0x21', '0x22', '0x23', '0x40', '0x42', '0x48', '0x49', '0x4a', '0x4b', '0x6a']
+== 3. Outputs: control signal -> switch chip IN -> OUT -> terminal
+PASS output 1: IGN_Q (hardware latch 1Q) -> IGN_Q -> R101 -> U21.IN (IN1) -> OUT1 -> J2 pin 8
+PASS output 2: IGN_Q (hardware latch 1Q) -> IGN_Q -> R201 -> U22.IN (IN2) -> OUT2 -> J2 pin 7
+PASS output 3: ESP32 PIN_FAN -> GPIO_IN3 -> R301 -> U23.IN (IN3) -> OUT3 -> J2 pin 6
+PASS output 4: ESP32 PIN_START -> GPIO_IN4 -> R401 -> U24.IN (IN4) -> OUT4 -> J2 pin 5
+PASS output 5: PCA9685 LED0 -> GPIO_IN5 -> R501 -> U25.IN (IN5) -> OUT5 -> J2 pin 4
+PASS output 6: PCA9685 LED1 -> GPIO_IN6 -> R601 -> U26.IN (IN6) -> OUT6 -> J2 pin 3
+PASS output 7: PCA9685 LED2 -> GPIO_IN7 -> R701 -> U27.IN (IN7) -> OUT7 -> J2 pin 2
+PASS output 8: PCA9685 LED3 -> GPIO_IN8 -> R801 -> U28.IN (IN8) -> OUT8 -> J2 pin 1
+PASS output 9: PCA9685 LED4 -> GPIO_IN9 -> R901 -> U31.IN (IN9) -> OUT9 -> J10 pin 1
+PASS output 10: PCA9685 LED5 -> GPIO_IN10 -> R1001 -> U32.IN (IN10) -> OUT10 -> J10 pin 2
+PASS output 11: PCA9685 LED6 -> GPIO_IN11 -> R1101 -> U33.IN (IN11) -> OUT11 -> J10 pin 3
+PASS output 12: PCA9685 LED7 -> GPIO_IN12 -> R1201 -> U34.IN (IN12) -> OUT12 -> J10 pin 4
+PASS output 13: PCA9685 LED8 -> GPIO_IN13 -> R1301 -> U35.IN (IN13) -> OUT13 -> J10 pin 5
+PASS output 14: PCA9685 LED9 -> GPIO_IN14 -> R1401 -> U36.IN (IN14) -> OUT14 -> J10 pin 6
+PASS output 15: PCA9685 LED10 -> GPIO_IN15 -> R1501 -> U37.IN (IN15) -> OUT15 -> J10 pin 7
+PASS output 16: PCA9685 LED11 -> GPIO_IN16 -> R1601 -> U38.IN (IN16) -> OUT16 -> J10 pin 8
+PASS output 17: PCA9685 LED12 -> GPIO_IN17 -> R1701 -> U41.IN (IN17) -> OUT17 -> J12 pin 1
+PASS output 18: PCA9685 LED13 -> GPIO_IN18 -> R1801 -> U42.IN (IN18) -> OUT18 -> J13 pin 1
+PASS Q3 pulls IN1 low on KILL_ACT
+PASS Q4 pulls IN2 low on KILL_ACT
+PASS output 1 current sense: U3.IO0_0 -> DEN1, IS on IS_BUS
+PASS output 2 current sense: U3.IO0_1 -> DEN2, IS on IS_BUS
+PASS output 3 current sense: U3.IO0_2 -> DEN3, IS on IS_BUS
+PASS output 4 current sense: U3.IO0_3 -> DEN4, IS on IS_BUS
+PASS output 5 current sense: U3.IO0_4 -> DEN5, IS on IS_BUS
+PASS output 6 current sense: U3.IO0_5 -> DEN6, IS on IS_BUS
+PASS output 7 current sense: U3.IO0_6 -> DEN7, IS on IS_BUS
+PASS output 8 current sense: U3.IO0_7 -> DEN8, IS on IS_BUS
+PASS output 9 current sense: U14.IO1_0 -> DEN9, IS on IS_BUS
+PASS output 10 current sense: U14.IO1_1 -> DEN10, IS on IS_BUS
+PASS output 11 current sense: U14.IO1_2 -> DEN11, IS on IS_BUS
+PASS output 12 current sense: U14.IO1_3 -> DEN12, IS on IS_BUS
+PASS output 13 current sense: U14.IO1_4 -> DEN13, IS on IS_BUS
+PASS output 14 current sense: U14.IO1_5 -> DEN14, IS on IS_BUS
+PASS output 15 current sense: U14.IO1_6 -> DEN15, IS on IS_BUS
+PASS output 16 current sense: U14.IO1_7 -> DEN16, IS on IS_BUS
+PASS IS_BUS sense resistor R10 = 1.2k (firmware R_SENSE 1200)
+PASS IS_BUS -> R11 -> ADC_IS (ESP32 IO1)
+PASS output 17 sense: U41.IS -> R1702 1k (firmware R_SENSE_HC 1000) -> R1703 -> ADC_HC1
+PASS output 18 sense: U42.IS -> R1802 1k (firmware R_SENSE_HC 1000) -> R1803 -> ADC_HC2
+PASS HC1/HC2 sense on U53 AIN0/AIN1 (firmware ADS #2 ch 0/1)
+== 4. H-bridges, power hold, PWM enable
+PASS U71: IN=HB1_PWM INH=HB1_EN OUT=HB1A -> J14 pin 1
+PASS U72: IN=HB1_DIR INH=HB1_EN OUT=HB1B -> J14 pin 2
+PASS U73: IN=HB2_PWM INH=HB2_EN OUT=HB2A -> J14 pin 3
+PASS U74: IN=HB2_DIR INH=HB2_EN OUT=HB2B -> J14 pin 4
+PASS H-bridge PWM on PCA9685 LED14/15 (io.cpp pcaSet(14 + b))
+PASS U14 P0.0 = HB1_DIR (io.cpp)
+PASS U14 P0.1 = HB1_EN (io.cpp)
+PASS U14 P0.2 = HB2_DIR (io.cpp)
+PASS U14 P0.3 = HB2_EN (io.cpp)
+PASS U14 P0.4 = PWR_HOLD (io.cpp)
+PASS PWR_HOLD drives Q70 on BUCK_OFF (LM2596 ON/OFF)
+PASS ignition latch Q71 also holds the logic supply on
+PASS start button (INPUT3 to ground) wakes the supply through D71
+PASS BUCK_OFF is the LM2596 ON/OFF pin
+PASS U4 P0.0 = PCA9685 OE (io.cpp)
+PASS U4 P0.5 KILL_ACT, P0.6 IGN_Q (io.cpp reads)
+PASS 74HC74: ~S = IGN_SET_N, ~R = IGN_CLR_N, Q = IGN_Q
+PASS kill clears the latch (Q2)
+== 5. Injector cut and dash outputs
+PASS cylinder 1 cut: U3 P1.0 -> Q21 -> pulls Q11 gate (INJ_G1) off
+PASS cylinder 1: injector side INJ1_I -> J22 pin ['19'], DME side INJ1_D -> J22 pin ['4']
+PASS cylinder 2 cut: U3 P1.1 -> Q22 -> pulls Q12 gate (INJ_G2) off
+PASS cylinder 2: injector side INJ2_I -> J22 pin ['20'], DME side INJ2_D -> J22 pin ['5']
+PASS cylinder 3 cut: U3 P1.2 -> Q23 -> pulls Q13 gate (INJ_G3) off
+PASS cylinder 3: injector side INJ3_I -> J22 pin ['21'], DME side INJ3_D -> J22 pin ['6']
+PASS cylinder 4 cut: U3 P1.3 -> Q24 -> pulls Q14 gate (INJ_G4) off
+PASS cylinder 4: injector side INJ4_I -> J22 pin ['22'], DME side INJ4_D -> J22 pin ['7']
+PASS cylinder 5 cut: U3 P1.4 -> Q25 -> pulls Q15 gate (INJ_G5) off
+PASS cylinder 5: injector side INJ5_I -> J22 pin ['23'], DME side INJ5_D -> J22 pin ['8']
+PASS cylinder 6 cut: U3 P1.5 -> Q26 -> pulls Q16 gate (INJ_G6) off
+PASS cylinder 6: injector side INJ6_I -> J22 pin ['12'], DME side INJ6_D -> J22 pin ['11']
+PASS shift light: U3 P1.6 -> Q6 -> SHIFT_OUT -> J21 [('J21', '14')]
+PASS speedometer: ESP32 IO48 -> Q5 -> SPEED_OUT -> J21 [('J21', '13')]
+PASS low-side 1: U15 P0.0 -> U16 I1 -> O1 -> F31 -> J22 [('J22', '1')]
+PASS low-side 2: U15 P0.1 -> U16 I2 -> O2 -> F32 -> J22 [('J22', '2')]
+PASS low-side 3: U15 P0.2 -> U16 I3 -> O3 -> F33 -> J22 [('J22', '3')]
+PASS low-side 4: U15 P0.3 -> U16 I4 -> O4 -> F34 -> J22 [('J22', '9')]
+PASS low-side 5: U15 P0.4 -> U16 I5 -> O5 -> F35 -> J22 [('J22', '10')]
+PASS low-side 6: U15 P0.5 -> U16 I6 -> O6 -> F36 -> J22 [('J22', '16')]
+PASS low-side 7: U15 P0.6 -> U16 I7 -> O7 -> F37 -> J22 [('J22', '17')]
+PASS low-side 8: U15 P0.7 -> U16 I8 -> O8 -> F38 -> J22 [('J22', '18')]
+== 6. Inputs and sensors
+PASS IN1: J20 pin 1 -> 22k -> SEN1 -> ESP32 IO4
+PASS IN2: J20 pin 2 -> 22k -> SEN2 -> ESP32 IO5
+PASS IN3: J20 pin 3 -> 22k -> SEN3 -> ESP32 IO6
+PASS IN4: J20 pin 4 -> 22k -> SEN4 -> ESP32 IO7
+PASS IN5: J20 pin 5 -> 22k -> SEN5 -> ESP32 IO8
+PASS IN6: J20 pin 6 -> 22k -> SEN6 -> ESP32 IO9
+PASS IN7: J20 pin 7 -> 22k -> SEN7 -> ESP32 IO10
+PASS tach: J20 pin 8 -> 22k -> TACH_D -> ESP32 IO21
+PASS kill: J20 pin 9
+PASS wheel speed 1: J20 pin 10 -> U9 -> WS1_D -> ESP32 IO35
+PASS wheel speed 2: J20 pin 11 -> U9 -> WS2_D -> ESP32 IO36
+PASS wheel speed 3: J20 pin 12 -> U10 -> WS3_D -> ESP32 IO37
+PASS wheel speed 4: J20 pin 13 -> U10 -> WS4_D -> ESP32 IO38
+PASS sensor 1: J21 pin 1 -> 10k -> AN1 -> U51 AIN0 (firmware ADS #0 ch 0)
+PASS sensor 2: J21 pin 2 -> 10k -> AN2 -> U51 AIN1 (firmware ADS #0 ch 1)
+PASS sensor 3: J21 pin 3 -> 10k -> AN3 -> U51 AIN2 (firmware ADS #0 ch 2)
+PASS sensor 4: J21 pin 4 -> 10k -> AN4 -> U51 AIN3 (firmware ADS #0 ch 3)
+PASS sensor 5: J21 pin 5 -> 10k -> AN5 -> U52 AIN0 (firmware ADS #1 ch 0)
+PASS sensor 6: J21 pin 6 -> 10k -> AN6 -> U52 AIN1 (firmware ADS #1 ch 1)
+PASS sensor 7: J21 pin 7 -> 10k -> AN7 -> U52 AIN2 (firmware ADS #1 ch 2)
+PASS sensor 8: J21 pin 8 -> 10k -> AN8 -> U52 AIN3 (firmware ADS #1 ch 3)
+PASS pull-up 1 (INPUT1): U4.IO1_0 (io.cpp mask bit 0) -> Q901 -> RN5 4.7k -> INPUT1
+PASS pull-up 2 (INPUT2): U4.IO1_1 (io.cpp mask bit 1) -> Q902 -> RN5 4.7k -> INPUT2
+PASS pull-up 3 (INPUT3): U4.IO1_2 (io.cpp mask bit 2) -> Q903 -> RN5 4.7k -> INPUT3
+PASS pull-up 4 (INPUT4): U4.IO1_3 (io.cpp mask bit 3) -> Q904 -> RN5 4.7k -> INPUT4
+PASS pull-up 5 (INPUT5): U4.IO1_4 (io.cpp mask bit 4) -> Q905 -> RN6 4.7k -> INPUT5
+PASS pull-up 6 (INPUT6): U4.IO1_5 (io.cpp mask bit 5) -> Q906 -> RN6 4.7k -> INPUT6
+PASS pull-up 7 (INPUT7): U4.IO1_6 (io.cpp mask bit 6) -> Q907 -> RN6 4.7k -> INPUT7
+PASS pull-up 8 (AIN1): U4.IO1_7 (io.cpp mask bit 7) -> Q908 -> RN6 4.7k -> AIN1
+PASS pull-up 9 (AIN2): U15.IO1_0 (io.cpp mask bit 8) -> Q909 -> RN7 4.7k -> AIN2
+PASS pull-up 10 (AIN3): U15.IO1_1 (io.cpp mask bit 9) -> Q910 -> RN7 4.7k -> AIN3
+PASS pull-up 11 (AIN4): U15.IO1_2 (io.cpp mask bit 10) -> Q911 -> RN7 4.7k -> AIN4
+PASS pull-up 12 (AIN5): U15.IO1_3 (io.cpp mask bit 11) -> Q912 -> RN7 4.7k -> AIN5
+PASS pull-up 13 (AIN6): U15.IO1_4 (io.cpp mask bit 12) -> Q913 -> RN8 4.7k -> AIN6
+PASS pull-up 14 (AIN7): U15.IO1_5 (io.cpp mask bit 13) -> Q914 -> RN8 4.7k -> AIN7
+PASS pull-up 15 (AIN8): U15.IO1_6 (io.cpp mask bit 14) -> Q915 -> RN8 4.7k -> AIN8
+PASS U53 AIN2 = sensor 5 V, AIN3 = temp 1 (U62)
+PASS U54: AIN0/1 H-bridge sense, AIN2 battery-side volts, AIN3 temp 2 (U63)
+PASS H-bridge 1 IS -> 1k (firmware 1000) -> 10k -> ADC_HB1
+PASS H-bridge 2 IS -> 1k (firmware 1000) -> 10k -> ADC_HB2
+== 7. Scaling constants vs component values
+PASS IN divider 22k/4.7k = firmware IN_DIVIDER
+PASS sensor divider 10k/18k = firmware AIN_SCALE
+PASS battery-side divider 120k/10k = firmware VBIN_SCALE
+PASS VSENSE divider 100k/22k (io.cpp)
+PASS coolant input IN5 pull-up R3053 (2.2k to VIN_LOG, firmware CLT_PULLUP) is fitted (dnp=False)
+== 8. CAN
+PASS CAN1 H/L on J21 9/10, CAN2 H/L on J21 11/12
+== 9. docs/HARNESS.md
+PASS HARNESS.md output 1 terminal 'J2 pin 8' matches J2 pin 8
+PASS HARNESS.md output 2 terminal 'J2 pin 7' matches J2 pin 7
+PASS HARNESS.md output 3 terminal 'J2 pin 6' matches J2 pin 6
+PASS HARNESS.md output 4 terminal 'J2 pin 5' matches J2 pin 5
+PASS HARNESS.md output 5 terminal 'J2 pin 4' matches J2 pin 4
+PASS HARNESS.md output 6 terminal 'J2 pin 3' matches J2 pin 3
+PASS HARNESS.md output 7 terminal 'J2 pin 2' matches J2 pin 2
+PASS HARNESS.md output 8 terminal 'J2 pin 1' matches J2 pin 1
+PASS HARNESS.md output 9 terminal 'J10 pin 1' matches J10 pin 1
+PASS HARNESS.md output 10 terminal 'J10 pin 2' matches J10 pin 2
+PASS HARNESS.md output 11 terminal 'J10 pin 3' matches J10 pin 3
+PASS HARNESS.md output 12 terminal 'J10 pin 4' matches J10 pin 4
+PASS HARNESS.md output 13 terminal 'J10 pin 5' matches J10 pin 5
+PASS HARNESS.md output 14 terminal 'J10 pin 6' matches J10 pin 6
+PASS HARNESS.md output 15 terminal 'J10 pin 7' matches J10 pin 7
+PASS HARNESS.md output 16 terminal 'J10 pin 8' matches J10 pin 8
+PASS HARNESS.md output 17 terminal 'J12 stud (M5)' matches J12 stud
+PASS HARNESS.md output 18 terminal 'J13 stud (M5)' matches J13 stud
+PASS HARNESS.md J20: 23 pin rows match the board
+PASS HARNESS.md J21: 23 pin rows match the board
+PASS HARNESS.md J22: 23 pin rows match the board
+== 10. Routed board vs design
+PASS routed board: 1819 pads, 0 net mismatches
+
+wiring trace: 192 passed, 0 failed

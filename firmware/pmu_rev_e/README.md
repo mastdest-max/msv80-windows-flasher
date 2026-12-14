@@ -7,11 +7,12 @@ board temperature cut-back and the battery-side voltage. Rev D added two 40 A ou
 (`sensors.cpp`). Rev C added the radio feed, amp turn-on and six spare AUX outputs. Push-button start/stop, fan
 control, outputs 5–16 from a phone or CAN dash, per-cylinder fuel cut for launch
 control and flat shift, shift light, wheel speed, current monitoring, two CAN
-buses, microSD logging and a Wi-Fi dashboard.
+buses, microSD logging and a Wi-Fi dashboard. Most settings can now be changed without editing code: from the
+phone setup page, from the touchscreen (`firmware/dash_display`) or over CAN (see **Configuration** below).
 
 **Not tested on hardware yet.** It compiles cleanly for the ESP32-S3
 (Arduino-ESP32 3.3), and the start/stop, launch, flat-shift and kill logic passes
-a 34-scenario simulation (`sh test/run.sh`). Follow the bench test below before it goes near the car.
+a 60-check simulation (`sh test/run.sh`), including the configuration rules and the two-stage fan hand-over. Follow the bench test below before it goes near the car.
 
 ## Build and flash
 
@@ -35,6 +36,10 @@ No extra libraries are needed. CAN2 uses a small built-in MCP2515 driver.
 | `logger.cpp` | microSD CSV log, one file per power-up, 20 lines per second |
 | `sensors.cpp` | Rev D: ADS1115 inputs and HC current sense, LSM6DSL motion sensor, MAX-M10S GPS (UBX-NAV-PVT over I2C) |
 | `web.cpp` | Wi-Fi access point `M50-PMU` and a phone dashboard at 192.168.4.1 |
+| `settings.h`, `settings_core.cpp` | The configuration: defaults, range checks, parameter IDs (shared by the web page and CAN) |
+| `settings_store.cpp` | Saves the configuration to flash, keeps the previous good copy, factory reset |
+| `webconfig.inc` | The phone setup page at 192.168.4.1/config |
+| `CAN_CONFIG.md` | The CAN configuration protocol (0x310–0x312) used by the touchscreen |
 
 ## How it drives
 
@@ -46,7 +51,12 @@ No extra libraries are needed. CAN2 uses a small built-in MCP2515 driver.
 - **Launch control:** launch arm (IN2) on, clutch in, under 5 km/h. Holds `launchRpm` (default 4500) by cutting whole engine cycles on 1–6 cylinders, rotating in firing order. Release the clutch to go.
 - **Flat shift:** above 15 km/h with more than 80 % throttle, pressing the clutch holds the rpm from the moment of the shift until the clutch comes up.
 - **Fuel-cut safety:** no cut below 1500 rpm, without a tach signal, with the ignition off, with kill active, or for longer than 15 s at a time.
-- **Fan:** on above 92 °C, off below 88 °C, on if the sensor fails, plus an override button (IN6) and dashboard switch.
+- **Fan, two stages:** the E36 auxiliary fan has a low stage (about 11 A) and a high stage (about 30 A). Wire **stage 1 to output 3 (FAN, 21 A)** and **stage 2 to HC1 (output 17, 40 A stud)**.
+  - Stage 1: on above 92 °C, off below 88 °C, plus the override button (IN6) and dashboard switch.
+  - Stage 2: on above 100 °C, off below 96 °C (HC1's source is *Fan stage 2*; temperature and hysteresis are settings).
+  - Only one stage is ever on: going up, stage 1 switches off, both stay off for 200 ms, then stage 2 comes on; going down the same in reverse. Never feed both fan wires at once.
+  - If the coolant sensor fails, stage 2 goes off and stage 1 runs. Manual requests can't switch stage 2 on.
+  - Keep a fused stock fan temperature switch as the hardware backup for stage 1.
 - **Radio (output 9):** on with the ignition, or forced on from the dashboard or CAN.
 - **Amp turn-on (output 10):** follows the radio, turning on 1 s after it (`AMP_ON_DELAY_MS`) so the speakers don't thump. It has no switch of its own. Feed the amplifier's power straight from the battery through its own fuse, never through the PMU.
 - **PWM (outputs 5–18):** each output can run plain on/off or at a duty from 1–99 % (200 Hz) via CAN `Dash_Command5` (0x304). Useful for lamp soft-start, fan or pump speed and dimming.
@@ -54,7 +64,7 @@ No extra libraries are needed. CAN2 uses a small built-in MCP2515 driver.
 - **Pull-ups:** 4.7 kΩ to 5 V per input, on by default for the switch inputs wired to ground (clutch, launch arm, start, fan override). Change `PULLUP_DEFAULT` in `config.h`.
 - **Thermal cut-back:** above 85 °C a warning; above 100 °C the AUX outputs, radio/amp, HC2, low-side outputs and H-bridges switch off until the board cools 10 °C. Ignition, injectors, fan, starter, lights, dash and HC1 stay on.
 - **Sleep:** 10 minutes after the ignition goes off with nothing happening, the board switches its own supply off. The start button wakes it.
-- **HC1/HC2 (outputs 17–18, 40 A):** off until switched on from the dashboard or CAN (`Dash_Command3`, 0x302).
+- **HC1/HC2 (outputs 17–18, 40 A):** HC1 is fan stage 2 by default (above). HC2 is off until switched on from the dashboard or CAN (`Dash_Command3`, 0x302).
 - **Low-side outputs 1–8:** off until switched on from the dashboard or CAN (0x302). Feed their loads from a PMU output.
 - **Sensors:** inputs 1–8 in volts (0–5 V), the sensor supply, g-forces, yaw/roll/pitch rate and GPS go on CAN (0x210–0x232), the SD log and the dashboard.
 - **AUX3–AUX8 (outputs 11–16):** off until switched on from the dashboard or CAN (`Dash_Command2`, 0x301).
@@ -78,6 +88,43 @@ Use a current-limited 12 V supply and test lamps on the outputs.
 12. **Sleep:** with `SLEEP_AFTER_MS` shortened, the board should switch itself off and wake on the start button.
 13. **GPS:** with the antenna outside, the serial line should show a 3D fix within a minute or two.
 14. **CAN:** watch both buses in SavvyCAN with `m50-can.dbc`.
+
+## Configuration
+
+Outputs 5–18, the inputs and the main settings live in a configuration stored in the board's flash. Nothing in it
+needs a code change.
+
+**On a phone:** join the `M50-PMU` Wi-Fi, open 192.168.4.1 and tap **Setup** (or go straight to 192.168.4.1/config).
+- **Outputs:** name, what switches it (off, always on, with ignition, an input, request only, coolant above,
+  engine running, follow another output, fan stage 2), invert, current limit, PWM duty, soft start, flashing,
+  follow delay and temperature hysteresis. Set the input/temperature/output number before choosing the source.
+- **Inputs:** name, type (switch to ground, switch to 12 V, analog), 5 V pull-up, switch threshold, and a two-point
+  scale so a sensor reads in its own unit (for example 0.5 V = 0 bar, 4.5 V = 10 bar).
+- **Settings:** launch and shift-light rpm, fan stage 1 temperatures, sleep time, board temperature limits,
+  tyre circumference, tach pulses per rev, motion sensor mounting, new PIN.
+- **Backup:** download the configuration as a JSON file, restore one, or factory reset.
+
+**PIN:** every change needs the PIN. **The default is 1234: change it on the Settings tab before the car is used.**
+Five wrong PINs lock changes for 60 seconds.
+
+**On the touchscreen:** see `firmware/dash_display/README.md`. It edits the main settings over CAN using the
+protocol in `CAN_CONFIG.md`.
+
+**How changes are kept safe:**
+- Changes are accepted only with the **engine stopped (0 rpm) and the car still**. The page shows this and the
+  touchscreen closes its settings when the engine starts.
+- Every value is range-checked, and current limits are clamped to the output's hardware rating.
+- **Apply and save** keeps the previous good copy in flash. If the saved copy is ever damaged, the board loads the
+  previous one, and if both are bad, the built-in defaults.
+- Restoring a file that fails the checks changes nothing.
+
+**What can't be changed, and why:**
+- **Outputs 1–4 (ignition, injectors, fan stage 1, starter):** only their current limit. Ignition and injector
+  power sit on the hardware latch and kill circuit; the fan has the fail-safe above; the starter keeps its clutch
+  interlock and crank time limit. These must work the same whatever a configuration file says.
+- **IN3 (start button) stays a switch to ground, IN4 (throttle) and IN5 (coolant) stay analog,** because the
+  start/stop, launch and fan logic depend on them.
+- **The kill input always wins,** and ignition and the starter can't be switched from Wi-Fi or CAN.
 
 ## Calibrate (config.h)
 

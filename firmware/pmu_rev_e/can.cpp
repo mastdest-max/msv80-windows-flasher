@@ -1,4 +1,5 @@
 #include "can.h"
+#include "settings.h"
 #include <SPI.h>
 #include <driver/twai.h>
 #include "control.h"
@@ -122,7 +123,78 @@ static bool can2Receive(CanFrame &f) {
 static void put16(uint8_t *b, int at, uint16_t v) { b[at] = v & 0xFF; b[at + 1] = v >> 8; }
 static uint16_t kmhRaw(float k) { return (uint16_t)constrain(lroundf(k * 100), 0L, 65535L); }
 
+static void sendBoth(const CanFrame &f);
+
+// ------------------------------------------------------------------ configuration over CAN (CAN_CONFIG.md)
+enum CfgOp : uint8_t { OP_GET = 1, OP_SET = 2, OP_SAVE = 3, OP_UNLOCK = 4, OP_FACTORY = 5, OP_INFO = 6 };
+static uint32_t canUnlockedAt = 0;            // PIN accepted at this time (0 = locked)
+static uint8_t pinFails = 0;
+static uint32_t pinLockUntil = 0;
+static uint16_t lastStatusRev = 0xFFFF;
+
+static bool canUnlocked() { return canUnlockedAt && millis() - canUnlockedAt < 300000UL; }   // 5 minutes
+
+static void cfgReply(uint8_t op, uint8_t seq, CfgStatus st, uint16_t id, int32_t value) {
+  CanFrame r = {0x311, 8, {}};
+  r.data[0] = (op & 0x0F) | (st << 4);
+  r.data[1] = seq;
+  put16(r.data, 2, id);
+  for (int i = 0; i < 4; i++) r.data[4 + i] = (value >> (8 * i)) & 0xFF;
+  sendBoth(r);
+}
+
+static void cfgRequest(const CanFrame &f) {
+  if (f.len < 8) return;
+  uint8_t op = f.data[0] & 0x0F, seq = f.data[1];
+  uint16_t id = f.data[2] | f.data[3] << 8;
+  int32_t v = (int32_t)(f.data[4] | f.data[5] << 8 | f.data[6] << 16 | (uint32_t)f.data[7] << 24);
+  int32_t out = 0;
+  CfgStatus st = CS_OK;
+  switch (op) {
+    case OP_GET: st = configGet(CFG, id, out); break;
+    case OP_INFO: out = CFG.revision | (configDirty ? 1L << 16 : 0) | (configChangeAllowed() ? 1L << 17 : 0) |
+                        (canUnlocked() ? 1L << 18 : 0);
+      break;
+    case OP_UNLOCK:
+      if (millis() < pinLockUntil) { st = CS_PIN; break; }
+      if (v == CFG.g.pin) { canUnlockedAt = millis() | 1; pinFails = 0; }
+      else { st = CS_PIN; if (++pinFails >= 5) { pinLockUntil = millis() + 60000; pinFails = 0; } }
+      break;
+    case OP_SET: {
+      if (!canUnlocked()) { st = CS_PIN; break; }
+      if (!configChangeAllowed()) { st = CS_LOCKED; break; }
+      PmuConfig c = CFG;
+      st = configSet(c, id, v);
+      if (st == CS_OK) st = configApply(c);
+      if (st == CS_OK) { controlConfigChanged(); configGet(CFG, id, out); }
+      break;
+    }
+    case OP_SAVE: st = !canUnlocked() ? CS_PIN : configSave(); break;
+    case OP_FACTORY:
+      st = !canUnlocked() ? CS_PIN : configFactoryReset();
+      if (st == CS_OK) controlConfigChanged();
+      break;
+    default: st = CS_UNKNOWN;
+  }
+  if (st == CS_OK && (op == OP_SET || op == OP_SAVE || op == OP_FACTORY)) canUnlockedAt = millis() | 1;   // keep the session alive
+  cfgReply(op, seq, st, id, out);
+}
+
+static void cfgStatus() {
+  static uint32_t last = 0;
+  if (millis() - last < 1000 && CFG.revision == lastStatusRev) return;
+  last = millis();
+  lastStatusRev = CFG.revision;
+  CanFrame r = {0x312, 8, {}};
+  put16(r.data, 0, CFG.revision);
+  r.data[2] = configDirty | configChangeAllowed() << 1 | canUnlocked() << 2;
+  r.data[3] = (uint8_t)CFG_VERSION;
+  for (int i = 0; i < 4; i++) r.data[4 + i] = (CFG.crc >> (8 * i)) & 0xFF;
+  sendBoth(r);
+}
+
 static void handle(const CanFrame &f) {
+  if (f.id == 0x310) { cfgRequest(f); return; }
   if (f.id == 0x303 && f.len >= 4) {          // rev E Dash_Command4: H-bridges
     for (int b = 0; b < 2; b++)
       if (f.data[3] & (1 << b)) controlHBridge(b, f.data[2] & (1 << b), (int8_t)f.data[b]);
@@ -315,4 +387,5 @@ void canService() {
   }
   for (int i = 0; i < 4 && can2Receive(f); i++) handle(f);
   transmit();
+  cfgStatus();
 }

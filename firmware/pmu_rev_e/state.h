@@ -30,6 +30,8 @@ struct State {
   bool shiftLight = false;
   // rev D sensors
   float ain[8] = {};        // 0-5 V sensor inputs, volts at the sensor
+  float ainUnits[8] = {};   // the same, scaled by the configured two-point calibration
+  float inUnits[7] = {};    // IN1-7 scaled (analog inputs)
   float sensor5v = 0;       // sensor supply as measured
   bool adcOk[4] = {};
   float acc[3] = {};        // g, car axes: X forward, Y left, Z up

@@ -1,0 +1,39 @@
+* vr_50V_2000Hz
+
+.model BAT54 D(IS=5e-8 N=1.02 RS=2 CJO=10p BV=30 IBV=1u)
+.model ESD D(IS=1e-14 N=1 RS=10)
+.model Z15 D(IS=1e-14 N=1 RS=5 BV=15 IBV=5m)
+.model SMBJ58A D(IS=1e-12 N=1.5 RS=4.6 BV=64.4 IBV=1m)
+.model B5819 D(IS=3e-6 N=1.1 RS=0.05)
+.model IRFR120N VDMOS(nchan Rd=0.12 Rs=0.05 Vto=3.0 Kp=5 Cgdmax=250p Cgdmin=25p Cgs=380p Cjo=250p Is=1e-10 Rb=0.02 BV=100 IBV=250u)
+.model BSS138 VDMOS(nchan Rd=0.6 Rs=0.3 Vto=1.3 Kp=0.6 Cgdmax=10p Cgdmin=2p Cgs=27p Cjo=12p Is=1e-12 BV=50)
+.model SW SW(Ron=1 Roff=1G Vt=0.5 Vh=0.05)
+
+
+V33 v33 0 3.3
+V5 v5 0 5
+R37 v33 vth 100000.0
+R38 vth 0 680.0
+VS src 0 SIN(0 50.0 2000.0)
+RC src ws 1200
+R6 ws wsp 22000.0
+C6 wsp 0 1e-09
+DA 0 wsp BAT54
+DK wsp v33 BAT54
+R7 out wsp 1000000.0
+R8 v33 out 4700.0
+* LM2903: open collector, pulls OUT low when V(+) < V(-)
+BCMP x 0 V=0.5 + 0.5 * tanh((v(vth) - v(wsp)) * 2000)
+SOUT out 0 x 0 SW
+
+.control
+tran 1.25e-06 0.003 0 1.25e-06
+meas tran nfall TRIG v(out) VAL=1.65 FALL=1 TARG v(out) VAL=1.65 FALL=5
+meas tran vmin MIN v(wsp) from=0.0005
+meas tran vmax MAX v(wsp) from=0.0005
+meas tran imax MAX i(V33) from=0.0005
+echo RES nfall $&nfall
+echo RES vmin $&vmin
+echo RES vmax $&vmax
+.endc
+.end

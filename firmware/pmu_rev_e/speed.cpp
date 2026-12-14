@@ -1,4 +1,5 @@
 #include "speed.h"
+#include "settings.h"
 
 // Period timing: each ISR adds the time since the previous edge; the main loop averages.
 struct Edge { volatile uint32_t last = 0, sum = 0, cnt = 0; };
@@ -47,10 +48,10 @@ static float update(Edge &e, float &period) {
 
 void speedUpdate() {
   float p = update(tach, tachPeriod);
-  S.rpm = p > 0 ? (int)(60.0e6f / (p * TACH_PULSES_PER_REV)) : 0;
+  S.rpm = p > 0 ? (int)(60.0e6f / (p * CFG.g.tachPpr)) : 0;
   for (int i = 0; i < 4; i++) {
     float wp = update(wheel[i], wheelPeriod[i]);
-    S.wheelKmh[i] = wp > 0 ? (TIRE_CIRC_M / WHEEL_TEETH) / (wp * 1e-6f) * 3.6f : 0.0f;
+    S.wheelKmh[i] = wp > 0 ? (CFG.g.tireMm / 1000.0f / WHEEL_TEETH) / (wp * 1e-6f) * 3.6f : 0.0f;
   }
   S.vehicleKmh = (S.wheelKmh[0] + S.wheelKmh[1]) / 2;   // front wheels: not driven, true ground speed
   float rear = (S.wheelKmh[2] + S.wheelKmh[3]) / 2;

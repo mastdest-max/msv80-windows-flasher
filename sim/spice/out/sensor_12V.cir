@@ -1,0 +1,28 @@
+* sensor_12V
+
+.model BAT54 D(IS=5e-8 N=1.02 RS=2 CJO=10p BV=30 IBV=1u)
+.model ESD D(IS=1e-14 N=1 RS=10)
+.model Z15 D(IS=1e-14 N=1 RS=5 BV=15 IBV=5m)
+.model SMBJ58A D(IS=1e-12 N=1.5 RS=4.6 BV=64.4 IBV=1m)
+.model B5819 D(IS=3e-6 N=1.1 RS=0.05)
+.model IRFR120N VDMOS(nchan Rd=0.12 Rs=0.05 Vto=3.0 Kp=5 Cgdmax=250p Cgdmin=25p Cgs=380p Cjo=250p Is=1e-10 Rb=0.02 BV=100 IBV=250u)
+.model BSS138 VDMOS(nchan Rd=0.6 Rs=0.3 Vto=1.3 Kp=0.6 Cgdmax=10p Cgdmin=2p Cgs=27p Cjo=12p Is=1e-12 BV=50)
+.model SW SW(Ron=1 Roff=1G Vt=0.5 Vh=0.05)
+
+
+VDD vdd 0 3.3
+VIN ain 0 12
+R1 ain an 10000.0
+R2 an 0 18000.0
+C1 an 0 1.0000000000000001e-07
+DE1 an vdd ESD
+DE2 0 an ESD
+
+.control
+op
+let van=v(an)
+let iesd=-i(VDD)
+echo RES van $&van
+echo RES iesd $&iesd
+.endc
+.end

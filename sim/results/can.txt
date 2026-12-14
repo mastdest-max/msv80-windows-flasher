@@ -1,0 +1,12 @@
+756404 frames captured, 40 bus/id pairs
+PASS every transmitted id is in m50-can.dbc
+PASS every frame length matches the DBC
+PASS every frame decodes
+PASS CAN1 and CAN2 carry the same 20 messages
+PASS every PMU message in the DBC was sent
+PASS PMU_Status rpm: most common running value 850 rpm (engine idles at 850)
+PASS PMU_Status rpm follows the engine up to the 6500 rpm DME limit (max 6501)
+PASS Chassis_IMU Z acceleration decodes to 1.0 g
+PASS Chassis_GPS_Motion satellites decode to 14
+
+CAN decode: 9 passed, 0 failed

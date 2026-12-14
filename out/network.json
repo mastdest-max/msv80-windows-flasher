@@ -3191,6 +3191,158 @@
    ]
   },
   {
+   "id": 785,
+   "name": "PMU_ConfigResponse",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 0,
+   "desc": "Rev E config protocol: reply to PMU_ConfigRequest.",
+   "signals": [
+    {
+     "name": "CfgRespOp",
+     "start": 0,
+     "len": 4,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 15,
+     "unit": "",
+     "desc": "Operation (echo)"
+    },
+    {
+     "name": "CfgStatus",
+     "start": 4,
+     "len": 4,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 15,
+     "unit": "",
+     "desc": "0 ok, 1 unknown, 2 invalid, 3 locked, 4 PIN, 5 flash"
+    },
+    {
+     "name": "CfgRespSeq",
+     "start": 8,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Sequence number (echo)"
+    },
+    {
+     "name": "CfgRespParam",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 65535,
+     "unit": "",
+     "desc": "Parameter ID"
+    },
+    {
+     "name": "CfgRespValue",
+     "start": 32,
+     "len": 32,
+     "signed": true,
+     "factor": 1,
+     "offset": 0,
+     "min": -2147483648,
+     "max": 2147483647,
+     "unit": "",
+     "desc": "Current value"
+    }
+   ]
+  },
+  {
+   "id": 786,
+   "name": "PMU_ConfigStatus",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 1000,
+   "desc": "Rev E config protocol: revision and CRC, 1 Hz and after any change.",
+   "signals": [
+    {
+     "name": "CfgRevision",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 65535,
+     "unit": "",
+     "desc": "+1 on every applied change"
+    },
+    {
+     "name": "CfgUnsaved",
+     "start": 16,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Unsaved changes"
+    },
+    {
+     "name": "CfgAllowed",
+     "start": 17,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Changes allowed now (engine stopped, car still)"
+    },
+    {
+     "name": "CfgUnlocked",
+     "start": 18,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Unlocked by PIN"
+    },
+    {
+     "name": "CfgFormat",
+     "start": 24,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Configuration format version"
+    },
+    {
+     "name": "CfgCrc",
+     "start": 32,
+     "len": 32,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 4294967295,
+     "unit": "",
+     "desc": "CRC-32 of the configuration"
+    }
+   ]
+  },
+  {
    "id": 512,
    "name": "Chassis_WheelSpeeds",
    "sender": "POWERBOX",
@@ -4229,6 +4381,64 @@
      "max": 100,
      "unit": "%",
      "desc": "0 or 100 = plain on/off, 1-99 = duty when on"
+    }
+   ]
+  },
+  {
+   "id": 784,
+   "name": "PMU_ConfigRequest",
+   "sender": "DASH",
+   "len": 8,
+   "period": 0,
+   "desc": "Rev E config protocol: get/set/save/unlock a setting (see firmware/pmu_rev_e/CAN_CONFIG.md).",
+   "signals": [
+    {
+     "name": "CfgOp",
+     "start": 0,
+     "len": 4,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 15,
+     "unit": "",
+     "desc": "1 get, 2 set, 3 save, 4 unlock, 5 factory reset, 6 info"
+    },
+    {
+     "name": "CfgSeq",
+     "start": 8,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Sequence number"
+    },
+    {
+     "name": "CfgParam",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 65535,
+     "unit": "",
+     "desc": "Parameter ID"
+    },
+    {
+     "name": "CfgValue",
+     "start": 32,
+     "len": 32,
+     "signed": true,
+     "factor": 1,
+     "offset": 0,
+     "min": -2147483648,
+     "max": 2147483647,
+     "unit": "",
+     "desc": "Value (or PIN for unlock)"
     }
    ]
   },

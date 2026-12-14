@@ -1,0 +1,3 @@
+bench/build/
+spice/out/*.log
+__pycache__/

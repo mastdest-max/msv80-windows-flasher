@@ -1,4 +1,6 @@
+#include "driver/gpio.h"
 #include "io.h"
+#include "settings.h"
 #include <Wire.h>
 
 // PCA9555 registers
@@ -22,12 +24,15 @@ static void pcaSet(int led, uint16_t duty) {
   pcaWrite(0x06 + 4 * led, v, 4);
 }
 static void pcaBegin() {
-  uint8_t sleepMode = 0x10;
-  pcaWrite(0x00, &sleepMode, 1);              // MODE1: sleep while the prescaler is set
+  // MODE1: sleep + auto-increment FIRST. Without auto-increment the 4-byte ALL_LED write below only lands in
+  // ALL_LED_ON_L, so after a watchdog reset (the PCA9685 keeps its registers) outputs that were on stayed on.
+  uint8_t sleepMode = 0x30;
+  pcaWrite(0x00, &sleepMode, 1);              // sleep while the prescaler is set
   uint8_t pre = (uint8_t)lroundf(25000000.0f / (4096.0f * PWM_HZ)) - 1;
   pcaWrite(0xFE, &pre, 1);
   uint8_t allOff[4] = {0, 0, 0, 0x10};
   pcaWrite(0xFA, allOff, 4);                  // ALL_LED: every output off
+  for (int led = 0; led < 16; led++) pcaSet(led, 0);   // and clear each channel's own full-ON bit
   uint8_t mode2 = 0x04;                       // totem-pole outputs
   pcaWrite(0x01, &mode2, 1);
   uint8_t mode1 = 0x20;                       // auto-increment, awake
@@ -51,6 +56,11 @@ static int expRead(uint8_t addr, uint8_t reg) {
 
 void ioBegin() {
   // latch pins: open drain, released (pull-ups on the board keep them high)
+  // Set the output latch HIGH (released) before the pin becomes an output: pinMode() leaves the latch at its
+  // reset value of 0, and digitalWrite() before pinMode() is ignored, so the old order pulsed IGN_SET_N low
+  // (ignition on) at every boot. gpio_set_level() works on a pin that is not configured yet.
+  gpio_set_level((gpio_num_t)PIN_IGN_SET_N, 1);
+  gpio_set_level((gpio_num_t)PIN_IGN_CLR_N, 1);
   pinMode(PIN_IGN_SET_N, OUTPUT_OPEN_DRAIN);
   pinMode(PIN_IGN_CLR_N, OUTPUT_OPEN_DRAIN);
   digitalWrite(PIN_IGN_SET_N, HIGH);
@@ -117,10 +127,11 @@ void ioHBridge(int b, bool enable, int8_t speed) {
 }
 
 static bool readDigital(int i, float pinVolts) {
-  switch (IN_TYPE[i]) {
-    case IN_ACTIVE_HIGH: return pinVolts > IN_THRESHOLD_V;
-    case IN_ACTIVE_LOW:  return pinVolts < IN_THRESHOLD_V;
-    default:             return false;
+  float th = CFG.in[i].thresholdMv / 1000.0f;   // configured type and threshold
+  switch (CFG.in[i].type) {
+    case INT_SW_12V: return pinVolts > th;
+    case INT_SW_GND: return pinVolts < th;
+    default:         return false;
   }
 }
 
@@ -129,6 +140,8 @@ void ioReadInputs() {
   for (int i = 0; i < 7; i++) {
     S.inVolts[i] = analogReadMilliVolts(PIN_SEN[i]) / 1000.0f * IN_DIVIDER;
     S.in[i] = readDigital(i, S.inVolts[i]);
+    const InputCfg &c = CFG.in[i];
+    S.inUnits[i] = (c.u1c + (S.inVolts[i] * 1000.0f - c.v1Mv) * (c.u2c - c.u1c) / (float)(c.v2Mv - c.v1Mv)) / 100.0f;
   }
   S.clutch = S.in[USE_CLUTCH];
   S.launchArm = S.in[USE_LAUNCH_ARM];
@@ -165,6 +178,8 @@ void ioSetChannel(int ch, bool on) {
     default:
       if (ch >= CH_LIGHTS) {                 // rev E: outputs 5-18 on the PCA9685, with optional PWM
         static int8_t last[CH_COUNT];
+        static bool lastInit = false;
+        if (!lastInit) { for (auto &v : last) v = -1; lastInit = true; }   // first request is always written
         uint8_t p = S.pwmPct[ch];
         int8_t want = on ? (p && p < 100 ? p : 100) : 0;
         if (want != last[ch]) {
@@ -219,7 +234,7 @@ void ioProtect() {
   uint32_t now = millis();
   for (int k = 0; k < CH_COUNT; k++) {
     Channel_ &c = S.ch[k];
-    if (c.amps > CH_LIMIT_A[k]) {
+    if (c.amps > outputLimitA(k)) {   // configured limit, never above the hardware rating
       if (!c.overSince) c.overSince = now;
       if (now - c.overSince > OVERCURRENT_MS && !c.fault) {
         c.fault = true;

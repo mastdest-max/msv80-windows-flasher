@@ -14,12 +14,15 @@
 #include "logger.h"
 #include "web.h"
 #include "sensors.h"
+#include "settings.h"
 #include <esp_task_wdt.h>
 
 State S;
 
 void setup() {
   ioBegin();                 // first: puts every output in a known OFF state
+  configBegin();             // user configuration from flash (defaults on first boot)
+  controlConfigChanged();    // pull-ups and launch rpm from the configuration
   Serial.begin(115200);
   sensorsBegin();
   speedBegin();

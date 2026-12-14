@@ -1,3 +1,4 @@
+#include "driver/gpio.h"
 #include "io.h"
 #include <Wire.h>
 
@@ -23,6 +24,11 @@ static int expRead(uint8_t addr, uint8_t reg) {
 
 void ioBegin() {
   // latch pins: open drain, released (pull-ups on the board keep them high)
+  // Set the output latch HIGH (released) before the pin becomes an output: pinMode() leaves the latch at its
+  // reset value of 0, and digitalWrite() before pinMode() is ignored, so the old order pulsed IGN_SET_N low
+  // (ignition on) at every boot. gpio_set_level() works on a pin that is not configured yet.
+  gpio_set_level((gpio_num_t)PIN_IGN_SET_N, 1);
+  gpio_set_level((gpio_num_t)PIN_IGN_CLR_N, 1);
   pinMode(PIN_IGN_SET_N, OUTPUT_OPEN_DRAIN);
   pinMode(PIN_IGN_CLR_N, OUTPUT_OPEN_DRAIN);
   digitalWrite(PIN_IGN_SET_N, HIGH);

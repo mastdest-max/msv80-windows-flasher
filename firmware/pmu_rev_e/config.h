@@ -23,8 +23,8 @@ constexpr int PIN_LED = 43;         // TXD0: status LED (flickers during the boo
 
 // ------------------------------------------------------------------ I2C expanders
 constexpr uint8_t U3_ADDR = 0x20;   // P0.0-7 DEN1-8, P1.0-5 cylinder 1-6 fuel cut, P1.6 shift light
-constexpr uint8_t U4_ADDR = 0x21;   // P0.0-3 outputs 5-8, P0.5 KILL_ACT, P0.6 IGN_Q
-constexpr uint8_t U14_ADDR = 0x22;  // P0.0-7 outputs 9-16, P1.0-7 DEN9-16
+constexpr uint8_t U4_ADDR = 0x21;   // P0.0 PCA9685 OE, P0.5 KILL_ACT, P0.6 IGN_Q, P1.0-7 5 V pull-up enables 1-8
+constexpr uint8_t U14_ADDR = 0x22;  // P0.0-3 H-bridge DIR/EN, P0.4 PWR_HOLD, P1.0-7 DEN9-16
 constexpr uint8_t U15_ADDR = 0x23;  // P0.0-7 low-side outputs 1-8, P1.0-6 pull-up enables 9-15 (rev E)
 constexpr uint8_t PCA_ADDR = 0x40;  // rev E: PCA9685, LED0-13 = outputs 5-18, LED14/15 = H-bridge PWM
 constexpr uint8_t ADS_ADDR[4] = {0x48, 0x49, 0x4A, 0x4B};   // U51 AIN1-4, U52 AIN5-8, U53 HC1/HC2 sense + 5 V + temp 1,
@@ -83,13 +83,14 @@ constexpr float KILIS = 22700.0f;           // CALIBRATE: from the BTS7004-1EPP 
 
 // ------------------------------------------------------------------ inputs (IN1..IN7)
 enum InputType { IN_ACTIVE_HIGH, IN_ACTIVE_LOW, IN_ANALOG };
-// Default use of each input. Fit R30x3 (2.2k pull-up) on the board for ACTIVE_LOW switches.
+// Default use of each input. Switch-to-ground inputs use the switchable 5 V pull-ups; IN5 (coolant) has its own
+// 2.2k pull-up (R3053, fitted on rev F).
 enum InputUse { USE_CLUTCH = 0, USE_LAUNCH_ARM, USE_START_BTN, USE_TPS, USE_COOLANT, USE_FAN_BTN, USE_SPARE, USE_COUNT };
 constexpr InputType IN_TYPE[7] = {IN_ACTIVE_LOW, IN_ACTIVE_LOW, IN_ACTIVE_LOW, IN_ANALOG, IN_ANALOG, IN_ACTIVE_LOW, IN_ACTIVE_HIGH};
 constexpr float IN_DIVIDER = (22.0f + 4.7f) / 4.7f;  // input pin volts = ADC volts * this
 constexpr float IN_THRESHOLD_V = 2.5f;   // rev E: with the 5 V pull-ups an open switch reads about 4.3 V               // digital threshold at the input pin
 
-// Coolant: NTC to ground with the 2.2k pull-up (R3043) fitted. CALIBRATE: beta model from the sensor's table.
+// Coolant: NTC to ground with the 2.2k pull-up (R3053) fitted. CALIBRATE: beta model from the sensor's table.
 constexpr float CLT_PULLUP = 2200.0f, CLT_R25 = 2000.0f, CLT_BETA = 3500.0f;
 // Throttle position tap (DME TPS signal, volts at the pin). CALIBRATE: closed and wide-open readings.
 constexpr float TPS_CLOSED_V = 0.5f, TPS_WOT_V = 4.5f;

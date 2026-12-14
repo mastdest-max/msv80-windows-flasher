@@ -270,6 +270,21 @@ CAN_MESSAGES = [
         *[(f"Pullup{i}", 16 + i - 1, 1, False, 1, 0, 0, 1, "", (f"5 V pull-up on input {i}" if i <= 7 else f"5 V pull-up on sensor {i - 7}"))
           for i in range(1, 16)],
     ]),
+    (0x311, "PMU_ConfigResponse", "POWERBOX", 8, 0, "Rev E config protocol: reply to PMU_ConfigRequest.", [
+        ("CfgRespOp", 0, 4, False, 1, 0, 0, 15, "", "Operation (echo)"),
+        ("CfgStatus", 4, 4, False, 1, 0, 0, 15, "", "0 ok, 1 unknown, 2 invalid, 3 locked, 4 PIN, 5 flash"),
+        ("CfgRespSeq", 8, 8, False, 1, 0, 0, 255, "", "Sequence number (echo)"),
+        ("CfgRespParam", 16, 16, False, 1, 0, 0, 65535, "", "Parameter ID"),
+        ("CfgRespValue", 32, 32, True, 1, 0, -2147483648, 2147483647, "", "Current value"),
+    ]),
+    (0x312, "PMU_ConfigStatus", "POWERBOX", 8, 1000, "Rev E config protocol: revision and CRC, 1 Hz and after any change.", [
+        ("CfgRevision", 0, 16, False, 1, 0, 0, 65535, "", "+1 on every applied change"),
+        ("CfgUnsaved", 16, 1, False, 1, 0, 0, 1, "", "Unsaved changes"),
+        ("CfgAllowed", 17, 1, False, 1, 0, 0, 1, "", "Changes allowed now (engine stopped, car still)"),
+        ("CfgUnlocked", 18, 1, False, 1, 0, 0, 1, "", "Unlocked by PIN"),
+        ("CfgFormat", 24, 8, False, 1, 0, 0, 255, "", "Configuration format version"),
+        ("CfgCrc", 32, 32, False, 1, 0, 0, 4294967295, "", "CRC-32 of the configuration"),
+    ]),
     (0x200, "Chassis_WheelSpeeds", "POWERBOX", 8, 10, "Four wheel speeds, every 10 ms.", [
         ("WheelFL", 0, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front left"),
         ("WheelFR", 16, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front right"),
@@ -351,6 +366,12 @@ CAN_MESSAGES = [
     (0x304, "Dash_Command5", "DASH", 2, 0, "Rev E only: PWM duty for one output (event-driven).", [
         ("PwmOutput", 0, 8, False, 1, 0, 5, 18, "", "Output number 5-18"),
         ("PwmDuty", 8, 8, False, 1, 0, 0, 100, "%", "0 or 100 = plain on/off, 1-99 = duty when on"),
+    ]),
+    (0x310, "PMU_ConfigRequest", "DASH", 8, 0, "Rev E config protocol: get/set/save/unlock a setting (see firmware/pmu_rev_e/CAN_CONFIG.md).", [
+        ("CfgOp", 0, 4, False, 1, 0, 0, 15, "", "1 get, 2 set, 3 save, 4 unlock, 5 factory reset, 6 info"),
+        ("CfgSeq", 8, 8, False, 1, 0, 0, 255, "", "Sequence number"),
+        ("CfgParam", 16, 16, False, 1, 0, 0, 65535, "", "Parameter ID"),
+        ("CfgValue", 32, 32, True, 1, 0, -2147483648, 2147483647, "", "Value (or PIN for unlock)"),
     ]),
     (0x301, "Dash_Command2", "DASH", 2, 100, "Rev C only: requests for outputs 9-16. Amp turn-on (10) always follows the radio.", [
         *[(f"Req{n.title().replace('_', '')}", k - 9, 1, False, 1, 0, 0, 1, "", f"Output {k} on/off") for k, n in [(9, "RADIO"), (10, "AMP_REM"), (11, "AUX3"), (12, "AUX4"), (13, "AUX5"), (14, "AUX6"), (15, "AUX7"), (16, "AUX8")]],

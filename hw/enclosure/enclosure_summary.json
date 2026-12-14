@@ -1,0 +1,72 @@
+{
+ "board_file": "m50-pmu-rev-f-routed.kicad_pcb",
+ "plate_mm": [
+  240.0,
+  238.0,
+  6.35
+ ],
+ "cover_inside_mm": [
+  206.0,
+  204.0,
+  50.0
+ ],
+ "cover_flat_mm": [
+  329.2,
+  327.2
+ ],
+ "m3_holes": 13,
+ "car_holes": 4,
+ "lid_holes": 14,
+ "rect_windows": 7,
+ "stud_windows": 4,
+ "windows_merged_into_edge_notches": [
+  "J5"
+ ],
+ "bend": {
+  "K": 0.43,
+  "inside_radius_mm": 1.27,
+  "bend_allowance_mm": 3.367,
+  "bend_deduction_mm": 3.237
+ },
+ "thermal_pad_areas_mm": {
+  "outputs 1-8": [
+   193.2,
+   24.3,
+   204.8,
+   82.7
+  ],
+  "outputs 9-16": [
+   144.3,
+   187.2,
+   202.7,
+   198.8
+  ],
+  "HC switches + battery FETs": [
+   177.0,
+   85.2,
+   203.0,
+   127.3
+  ],
+  "H-bridges": [
+   90.4,
+   180.8,
+   144.6,
+   200.0
+  ],
+  "logic supply": [
+   56.8,
+   32.4,
+   77.4,
+   47.6
+  ]
+ },
+ "spacing_issues": [],
+ "cover_holes_too_close_to_edge": [],
+ "cover_holes": 23,
+ "cover_notches": [
+  "J20",
+  "J21",
+  "J22",
+  "USB-C"
+ ]
+}

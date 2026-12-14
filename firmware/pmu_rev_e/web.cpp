@@ -1,9 +1,11 @@
 #include "web.h"
 #include "control.h"
+#include "settings.h"
 #include <WiFi.h>
 #include <WebServer.h>
 
 static WebServer server(80);
+#include "webconfig.inc"
 
 static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>M50 PMU</title>
@@ -15,7 +17,7 @@ main{padding:12px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,m
 .c small{color:#a3a8b2}.on{color:#7fd8a3}.flt{color:#ff5a6e}
 button{width:100%;min-height:44px;margin-top:6px;border:0;border-radius:8px;background:#33363e;color:#fff;font:600 16px system-ui}
 button.on{background:#1f9d55}input{width:100%;min-height:40px;font-size:16px;box-sizing:border-box}
-</style></head><body><header>M50 PMU</header><main id="m"></main>
+</style></head><body><header>M50 PMU <a href="/config" style="color:#fff;float:right;font-weight:400">Setup</a></header><main id="m"></main>
 <script>
 const m=document.getElementById('m');
 const sw=['LIGHTS','AUX1','AUX2','DASH'];
@@ -35,7 +37,7 @@ async function tick(){
   (i==2?`<button class="${d.fanov?'on':''}" onclick="fan(${!d.fanov})">Override ${d.fanov?'on':'off'}</button>`:''))});
  h+=card('G force',`${d.ax.toFixed(2)} / ${d.ay.toFixed(2)}`,'long / lat g'+(d.imu?'':' <span class=flt>IMU missing</span>'))+card('Yaw rate',d.yaw.toFixed(0)+' °/s')
  +card('GPS',d.gfix>=3?d.gkmh.toFixed(0)+' km/h':'no fix',d.gsat+' satellites');
- d.ain.forEach((v,i)=>{h+=card('Sensor '+(i+1),v.toFixed(2)+' V',i==0?'supply '+d.s5.toFixed(2)+' V':'')});
+ d.ain.forEach((v,i)=>{h+=card(d.an[i],d.au[i].toFixed(1)+' '+d.un[i],v.toFixed(2)+' V'+(i==0?', supply '+d.s5.toFixed(2)+' V':''))});
  h+=card('Board temp',d.t1==null?'--':d.t1.toFixed(0)+' °C',(d.t2==null?'':'FETs '+d.t2.toFixed(0)+' °C')+(d.tc?' <span class=flt>CUT</span>':d.tw?' <span class=flt>HOT</span>':''))
  +card('Battery in',d.vbi.toFixed(1)+' V');
  [0,1].forEach(b=>{h+=card('H-bridge '+(b+1),d.hbs[b]+' %',d.hba[b].toFixed(1)+' A'+(d.hbf[b]?' <span class=flt>FAULT</span>':'')+
@@ -49,7 +51,7 @@ tick();
 
 static void api() {
   String s;
-  s.reserve(2000);
+  s.reserve(2600);
   char buf[160];
   snprintf(buf, sizeof buf, "{\"rpm\":%d,\"kmh\":%.2f,\"slip\":%.1f,\"tps\":%.0f,\"vbat\":%.2f,\"clt\":", S.rpm, S.vehicleKmh,
            S.slipPct, S.tpsPct, S.vbat);
@@ -61,7 +63,7 @@ static void api() {
   s += buf;
   for (int k = 0; k < CH_COUNT; k++) {
     bool on = (k == CH_IGN || k == CH_INJ) ? S.ignLatched : S.ch[k].on;
-    snprintf(buf, sizeof buf, "%s{\"n\":\"%s\",\"on\":%d,\"a\":%.1f,\"f\":%d}", k ? "," : "", CH_NAME[k], on, S.ch[k].amps,
+    snprintf(buf, sizeof buf, "%s{\"n\":\"%s\",\"on\":%d,\"a\":%.1f,\"f\":%d}", k ? "," : "", CFG.out[k].name, on, S.ch[k].amps,
              S.ch[k].fault);
     s += buf;
   }
@@ -73,6 +75,12 @@ static void api() {
     snprintf(buf, sizeof buf, "%s%.3f", i ? "," : "", S.ain[i]);
     s += buf;
   }
+  s += "],\"au\":[";                        // calibrated values, names and units from the configuration
+  for (int i = 0; i < 8; i++) { if (i) s += ','; s += String(S.ainUnits[i], 2); }
+  s += "],\"an\":[";
+  for (int i = 0; i < 8; i++) { if (i) s += ','; jsonStr(s, CFG.in[7 + i].name); }
+  s += "],\"un\":[";
+  for (int i = 0; i < 8; i++) { if (i) s += ','; jsonStr(s, CFG.in[7 + i].unit); }
   s += "],\"t1\":";
   s += isnan(S.tempC[0]) ? String("null") : String(S.tempC[0], 1);
   s += ",\"t2\":";
@@ -125,6 +133,10 @@ void webBegin() {
   server.on("/set", setHandler);
   server.on("/ls", lsHandler);
   server.on("/hb", hbHandler);
+  server.on("/config", [] { server.send_P(200, "text/html", CFG_PAGE); });
+  server.on("/cfg", HTTP_GET, cfgGetHandler);
+  server.on("/cfg", HTTP_POST, cfgPostHandler);
+  server.on("/cfg/reset", HTTP_POST, cfgResetHandler);
   server.begin();
 }
 

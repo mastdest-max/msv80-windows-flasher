@@ -1,4 +1,5 @@
 #include "sensors.h"
+#include "settings.h"
 #include <Wire.h>
 
 // ================================================================== I2C helpers
@@ -37,7 +38,10 @@ static bool adsStart(int a, int ch) {
 
 static void adsStore(int a, int ch, float v) {
   if (a < 2) {
-    S.ain[a * 4 + ch] = v * AIN_SCALE;
+    int i = a * 4 + ch;
+    S.ain[i] = v * AIN_SCALE;
+    const InputCfg &c = CFG.in[7 + i];        // two-point calibration from the configuration
+    S.ainUnits[i] = (c.u1c + (S.ain[i] * 1000.0f - c.v1Mv) * (c.u2c - c.u1c) / (float)(c.v2Mv - c.v1Mv)) / 100.0f;
     return;
   }
   if (a == 3) {                                // rev E: U54
@@ -104,8 +108,8 @@ void imuUpdate() {
     a[i] = s16(8 + 2 * i) * ACC_G_PER_LSB;
   }
   for (int i = 0; i < 3; i++) {
-    S.acc[i] = axis(a, IMU_AXIS[i]);
-    S.gyro[i] = axis(g, IMU_AXIS[i]);
+    S.acc[i] = axis(a, CFG.g.imuAxis[i]);    // mounting set in the configuration
+    S.gyro[i] = axis(g, CFG.g.imuAxis[i]);
   }
 }
 

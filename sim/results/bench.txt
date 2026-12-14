@@ -1,0 +1,125 @@
+== power-up
+PASS battery connected, nothing pressed: logic supply stays off (BUCK_OFF high, no drain)
+PASS ESP32 boot with the ignition off leaves the ignition latch off (io.cpp ioBegin: pinMode(OUTPUT_OPEN_DRAIN) drives IGN_SET_N low until digitalWrite(HIGH); IGN_SET_N has no filter)
+PASS after setup(): outputs 3-18, fuel cut, low-side output and the shift light is off
+PASS after setup(): both H-bridges disabled (INH low)
+PASS PCA9685 awake with auto-increment and its outputs enabled (OE low) at the end of setup()
+PASS PCA9685 prescaler 30 = round(25 MHz / (4096 x 200 Hz)) - 1 = 30
+PASS default pull-ups on: mask 0x0027 (firmware default 0x0027: IN1, IN2, IN3, IN6)
+PASS PWR_HOLD driven high: logic supply held on
+PASS no I2C NACKs (0): every chip at the firmware's address answers
+PASS ADS1115 U51/U52/U53 report OK
+PASS motion sensor: WHO_AM_I accepted, Z reads 1.000 g (1 g)
+PASS GPS: firmware's UBX-CFG-VALSET accepted (checksum and NAV-PVT key)
+PASS GPS: NAV-PVT parsed after the NMEA start-up chatter (fix 3, 14 sats, lat 50.800000)
+PASS CAN1 (TWAI) and CAN2 (MCP2515 normal mode) up
+PASS battery reading 12.20 V (logic rail 12.20 V)
+PASS open switch inputs read released with the pull-ups (IN1 pin 4.25 V)
+PASS clutch switch closed: IN1 active (pin 0.00 V)
+PASS no pull-up FET gate ever driven to 3.3 V (would half-switch a 5 V P-FET): 0
+== ignition on with the start button (board asleep)
+PASS start press wakes the logic supply through D71
+PASS ignition latch set: outputs 1 (IGN) and 2 (INJ) on
+PASS logic supply stays on after the button is released
+PASS no cranking on the first press
+PASS dash (8) and radio (9) follow the ignition
+PASS amp turn-on (10) still off 0.5 s after the radio
+PASS amp turn-on (10) on after its 1 s delay
+== cranking
+PASS start held 0.6 s without the clutch: starter never on
+PASS clutch in + start held: starter on
+PASS starter off once the engine fires (cranked 750 ms, engine needs 700 ms)
+PASS engine running, firmware reads 850 rpm (model 850)
+PASS starter never on without clutch / ignition
+PASS engine running: 0.5 s press does not switch off
+PASS engine running: 1.3 s hold switches the ignition off, engine stops
+== crank time limit
+PASS starter stops after 5005 ms (limit 5000 ms)
+PASS still held 2 s later: starter stays off (lockout until release)
+PASS release and press again: cranks again
+PASS clutch released mid-crank: starter off within 30 ms
+== ESP32 reset with the engine running
+PASS lights requested on over CAN
+PASS engine running before the reset
+PASS during the reset IGN and INJ stay on (hardware latch), starter stays off
+PASS logic supply held and engine still running through the reset
+PASS setup() after a reset leaves every PWM output off (0 PCA9685 outputs still on: io.cpp pcaBegin ALL_LED write lost)
+PASS after reboot: firmware sees the latch on and 850 rpm, no crank
+PASS after reboot: lights output agrees with the firmware (physical off, firmware off)
+PASS dash 'lights off' after the reboot switches them off (physical off)
+== ESP32 reset with the ignition off (board awake, parked)
+PASS ignition switched off, board still awake
+PASS watchdog reset with the ignition off: ignition stays off after the reboot (latch off)
+== kill switch
+PASS before: lights, low-side 1, H-bridge 1 running
+PASS kill: IGN/INJ off and latch cleared in hardware (no firmware step)
+PASS within 20 ms: every output, low-side and H-bridge off
+PASS engine stopped
+PASS start pressed while killed: IGN/INJ never come on (0 samples)
+PASS kill released: ignition stays off until the next start press
+PASS start press after the kill: ignition on again
+== launch control (per-cylinder fuel cut)
+PASS injector MOSFET pattern always equals the firmware's cut mask (0 mismatches)
+PASS cut rotates through cylinders: 10 different patterns
+PASS cut cylinders are always consecutive in the firing order (0 bad)
+PASS full throttle on the launch limiter: engine held at 4819-4819 rpm (target 4500, free-revving 6500)
+PASS never cuts below 1400 rpm
+PASS clutch released: all injectors firing within 15 ms
+PASS tach signal lost: fuel cut released within 300 ms
+PASS launch held: cut released by the 15 s limit (after 14.0 s)
+== radiator fan stages, rev F as built (R3053 2.2k coolant pull-up fitted)
+PASS coolant 80 C reads 79.9 C
+PASS 80 C: both fans off
+PASS 95 C: stage 1 on, stage 2 off
+PASS 101 C: stage 1 off, stage 2 on 200 ms later (break-before-make 200 ms)
+PASS never both stages at once
+PASS 97 C: stage 2 holds (off below 96 C)
+PASS 94 C: stage 2 off, stage 1 back 200 ms later, never both
+PASS coolant sensor unplugged: stage 1 on (fail safe), stage 2 off
+== coolant input: the 5 V switchable pull-up must stay off on IN5
+PASS configuration refuses the 5 V pull-up on IN5 coolant (validator: "IN5 coolant uses its own 2.2k pull-up")
+PASS NTC at 90 C with R3053: firmware reads 90.0 C
+== thermal cut-back
+PASS lights, AUX1, radio on at 35 C
+PASS board at 101 C: thermal cut
+PASS shed outputs (AUX1/2, radio, amp, AUX3-8, HC2) off
+PASS IGN, INJ, lights and dash stay on
+PASS 92 C: still shed (10 C hysteresis)
+PASS 89 C: shed outputs back on
+== over-current trip and retry
+PASS AUX1 at 34 A: switched on 4 times (first + 3 retries), then left off
+PASS longest time on at 34 A: 265 ms (trip after 100 ms over, sensed every 160 ms)
+PASS AUX1 reported faulted and off
+PASS AUX2 dead short (IS at the fault level): tripped after 130 ms
+PASS IGN at 23 A: reported as a fault but never switched off by software
+PASS IGN current reads 23.0 A (23 A)
+== current sense readings
+PASS lights 8 A reads 8.00 A
+PASS dash 3 A reads 3.01 A
+PASS HC2 25 A reads 25.00 A (ADS1115)
+PASS current-sense enables: never two DEN pins high together (0)
+== H-bridges
+PASS bridge 1 forward 50 %: motor 6.90 V (+6.9)
+PASS bridge 1 current reads 3.45 A (3.45)
+PASS bridge 1 reverse 50 %: motor -6.90 V (-6.9)
+PASS speed 0: brake (both halves equal, INH still high)
+PASS disabled: INH low (coast)
+PASS bridge 2 stalled (34 A): tripped after 130 ms
+PASS bridge 2 retried after 5 s
+== configuration over CAN (0x310 / 0x311)
+PASS PIN 1234 unlocks (status 0)
+PASS engine running: set launch rpm refused as LOCKED (status 3)
+PASS engine off: launch rpm set to 5000
+PASS out-of-range value refused as RANGE (status 2)
+PASS saved to flash
+PASS after a reboot the saved launch rpm is 5000
+PASS 5 wrong PINs: even the right PIN is refused for a minute (status 4)
+== sleep
+PASS ignition off with a 1.3 s hold, board still awake
+PASS logic supply off 10.00 min after the last activity (setting 10 min)
+PASS PWR_HOLD released: board draws nothing
+PASS start press wakes the board and switches the ignition on
+== loop timing
+PASS longest gap between watchdog feeds: 20.3 ms (limit 2000 ms)
+
+virtual bench: 106 passed, 0 failed

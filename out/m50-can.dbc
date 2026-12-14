@@ -147,6 +147,21 @@ BO_ 264 PMU_HBridge_Pullups: 4 POWERBOX
  SG_ Pullup14 : 29|1@1+ (1,0) [0|1] "" CHASSIS,DASH
  SG_ Pullup15 : 30|1@1+ (1,0) [0|1] "" CHASSIS,DASH
 
+BO_ 785 PMU_ConfigResponse: 8 POWERBOX
+ SG_ CfgRespOp : 0|4@1+ (1,0) [0|15] "" CHASSIS,DASH
+ SG_ CfgStatus : 4|4@1+ (1,0) [0|15] "" CHASSIS,DASH
+ SG_ CfgRespSeq : 8|8@1+ (1,0) [0|255] "" CHASSIS,DASH
+ SG_ CfgRespParam : 16|16@1+ (1,0) [0|65535] "" CHASSIS,DASH
+ SG_ CfgRespValue : 32|32@1- (1,0) [-2.14748e+09|2.14748e+09] "" CHASSIS,DASH
+
+BO_ 786 PMU_ConfigStatus: 8 POWERBOX
+ SG_ CfgRevision : 0|16@1+ (1,0) [0|65535] "" CHASSIS,DASH
+ SG_ CfgUnsaved : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ CfgAllowed : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ CfgUnlocked : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ CfgFormat : 24|8@1+ (1,0) [0|255] "" CHASSIS,DASH
+ SG_ CfgCrc : 32|32@1+ (1,0) [0|4.29497e+09] "" CHASSIS,DASH
+
 BO_ 512 Chassis_WheelSpeeds: 8 POWERBOX
  SG_ WheelFL : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
  SG_ WheelFR : 16|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
@@ -248,6 +263,12 @@ BO_ 771 Dash_Command4: 4 DASH
 BO_ 772 Dash_Command5: 2 DASH
  SG_ PwmOutput : 0|8@1+ (1,0) [5|18] "" POWERBOX,CHASSIS
  SG_ PwmDuty : 8|8@1+ (1,0) [0|100] "%" POWERBOX,CHASSIS
+
+BO_ 784 PMU_ConfigRequest: 8 DASH
+ SG_ CfgOp : 0|4@1+ (1,0) [0|15] "" POWERBOX,CHASSIS
+ SG_ CfgSeq : 8|8@1+ (1,0) [0|255] "" POWERBOX,CHASSIS
+ SG_ CfgParam : 16|16@1+ (1,0) [0|65535] "" POWERBOX,CHASSIS
+ SG_ CfgValue : 32|32@1- (1,0) [-2.14748e+09|2.14748e+09] "" POWERBOX,CHASSIS
 
 BO_ 769 Dash_Command2: 2 DASH
  SG_ ReqRadio : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
@@ -398,6 +419,19 @@ CM_ SG_ 264 Pullup12 "5 V pull-up on sensor 5";
 CM_ SG_ 264 Pullup13 "5 V pull-up on sensor 6";
 CM_ SG_ 264 Pullup14 "5 V pull-up on sensor 7";
 CM_ SG_ 264 Pullup15 "5 V pull-up on sensor 8";
+CM_ BO_ 785 "Rev E config protocol: reply to PMU_ConfigRequest.";
+CM_ SG_ 785 CfgRespOp "Operation (echo)";
+CM_ SG_ 785 CfgStatus "0 ok, 1 unknown, 2 invalid, 3 locked, 4 PIN, 5 flash";
+CM_ SG_ 785 CfgRespSeq "Sequence number (echo)";
+CM_ SG_ 785 CfgRespParam "Parameter ID";
+CM_ SG_ 785 CfgRespValue "Current value";
+CM_ BO_ 786 "Rev E config protocol: revision and CRC, 1 Hz and after any change.";
+CM_ SG_ 786 CfgRevision "+1 on every applied change";
+CM_ SG_ 786 CfgUnsaved "Unsaved changes";
+CM_ SG_ 786 CfgAllowed "Changes allowed now (engine stopped, car still)";
+CM_ SG_ 786 CfgUnlocked "Unlocked by PIN";
+CM_ SG_ 786 CfgFormat "Configuration format version";
+CM_ SG_ 786 CfgCrc "CRC-32 of the configuration";
 CM_ BO_ 512 "Four wheel speeds, every 10 ms.";
 CM_ SG_ 512 WheelFL "Front left";
 CM_ SG_ 512 WheelFR "Front right";
@@ -487,6 +521,11 @@ CM_ SG_ 771 MaskHB2 "Apply the H-bridge 2 request";
 CM_ BO_ 772 "Rev E only: PWM duty for one output (event-driven).";
 CM_ SG_ 772 PwmOutput "Output number 5-18";
 CM_ SG_ 772 PwmDuty "0 or 100 = plain on/off, 1-99 = duty when on";
+CM_ BO_ 784 "Rev E config protocol: get/set/save/unlock a setting (see firmware/pmu_rev_e/CAN_CONFIG.md).";
+CM_ SG_ 784 CfgOp "1 get, 2 set, 3 save, 4 unlock, 5 factory reset, 6 info";
+CM_ SG_ 784 CfgSeq "Sequence number";
+CM_ SG_ 784 CfgParam "Parameter ID";
+CM_ SG_ 784 CfgValue "Value (or PIN for unlock)";
 CM_ BO_ 769 "Rev C only: requests for outputs 9-16. Amp turn-on (10) always follows the radio.";
 CM_ SG_ 769 ReqRadio "Output 9 on/off";
 CM_ SG_ 769 ReqAmpRem "Output 10 on/off";
@@ -515,6 +554,8 @@ BA_ "GenMsgCycleTime" BO_ 261 100;
 BA_ "GenMsgCycleTime" BO_ 262 100;
 BA_ "GenMsgCycleTime" BO_ 263 100;
 BA_ "GenMsgCycleTime" BO_ 264 100;
+BA_ "GenMsgCycleTime" BO_ 785 0;
+BA_ "GenMsgCycleTime" BO_ 786 1000;
 BA_ "GenMsgCycleTime" BO_ 512 10;
 BA_ "GenMsgCycleTime" BO_ 513 20;
 BA_ "GenMsgCycleTime" BO_ 528 10;
@@ -528,4 +569,5 @@ BA_ "GenMsgCycleTime" BO_ 768 100;
 BA_ "GenMsgCycleTime" BO_ 770 100;
 BA_ "GenMsgCycleTime" BO_ 771 100;
 BA_ "GenMsgCycleTime" BO_ 772 0;
+BA_ "GenMsgCycleTime" BO_ 784 0;
 BA_ "GenMsgCycleTime" BO_ 769 100;
