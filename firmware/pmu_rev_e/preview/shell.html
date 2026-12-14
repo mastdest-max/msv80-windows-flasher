@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M50 PMU phone app</title>
+<meta name="claude:search" content="A clickable preview of the M50 PMU phone app: the live dashboard and the setup pages a power management board serves over its own Wi-Fi, running against a simulated car. Switch the car between parked, ignition on, idling, driving and launch, flip outputs, change settings with PIN 1234, and try the firmware update and log tabs. Dark racing-red mobile interface in a phone frame.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0b0c0e;color:#eceef1;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 32px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.wrap{grid-template-columns:minmax(0,1fr) 410px;align-items:start}}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 10px;font-weight:800;letter-spacing:-.01em}
+h1 span{color:#ff3b55}
+p{margin:0 0 14px;color:#b9bec7;max-width:62ch}
+h2{font-size:15px;margin:22px 0 8px;color:#eceef1}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:0 16px;border:1px solid #2c3038;border-radius:10px;background:#16181c;color:#eceef1;font:600 15px system-ui;cursor:pointer}
+.seg button[aria-pressed=true]{background:#c8102e;border-color:#c8102e}
+.seg button:focus-visible{outline:3px solid #ffcf5a;outline-offset:2px}
+.note{background:#16181c;border-left:4px solid #c8102e;border-radius:8px;padding:12px 14px;color:#cfd3da;font-size:15px}
+.note b{color:#fff}
+.phone{justify-self:center;width:100%;max-width:410px;background:#000;border-radius:44px;padding:14px;box-shadow:0 0 0 2px #2c3038,0 30px 80px rgba(0,0,0,.6)}
+.phone iframe{display:block;width:100%;height:min(780px,calc(100vh - 60px));min-height:560px;border:0;border-radius:32px;background:#111215}
+@media(max-width:600px){.phone{border-radius:0;padding:0;box-shadow:none;max-width:none}.phone iframe{border-radius:0;height:82vh}}
+small{color:#8d939d;font-size:13px}
+</style></head><body>
+<div class="wrap">
+ <section>
+  <h1>M50 PMU <span>phone app</span></h1>
+  <p>The dashboard and setup pages the board serves over its own Wi-Fi, running here against a simulated car. They're the same pages as in the firmware, so the look you settle on here is the look on the board.</p>
+  <h2>Page</h2>
+  <div class="seg" id="pages">
+   <button data-p="dash" aria-pressed="true">Dashboard</button><button data-p="setup" aria-pressed="false">Setup</button>
+  </div>
+  <h2>Simulated car</h2>
+  <div class="seg" id="modes">
+   <button data-m="parked" aria-pressed="true">Parked</button><button data-m="ign" aria-pressed="false">Ignition on</button>
+   <button data-m="idle" aria-pressed="false">Idling</button><button data-m="drive" aria-pressed="false">Driving</button>
+   <button data-m="launch" aria-pressed="false">Launch</button>
+  </div>
+  <h2>Try</h2>
+  <div class="note">
+   <b>PIN 1234.</b> Settings save only with the engine stopped (<b>Parked</b> or <b>Ignition on</b>), just like on the board. The Files tab (firmware update, logs) needs <b>Parked</b>.<br>
+   Downloads and pop-up confirmations are switched off in this preview.
+  </div>
+  <p style="margin-top:14px"><small>Simulated data, not a real car. Built from firmware/pmu_rev_e (web.cpp, webconfig.inc, webfiles.inc) by preview/build_preview.py.</small></p>
+ </section>
+ <div class="phone"><iframe id="app" title="M50 PMU phone app" src="dash.html"></iframe></div>
+</div>
+<script>
+{
+const app = document.getElementById('app');
+let mode = 'parked';
+try { const s = JSON.parse(sessionStorage.getItem('pmu.st') || 'null'); if (s && s.mode) mode = s.mode; } catch (e) {}
+const press = (id, attr, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset[attr] === v));
+const send = () => app.contentWindow && app.contentWindow.postMessage({pmuMode: mode}, '*');
+press('modes', 'm', mode);
+document.getElementById('modes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  mode = b.dataset.m; press('modes', 'm', mode); send();
+});
+document.getElementById('pages').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  press('pages', 'p', b.dataset.p); app.src = b.dataset.p === 'dash' ? 'dash.html' : 'config.html';
+});
+app.addEventListener('load', send);
+window.addEventListener('message', e => { if (e.data && e.data.pmuPage) press('pages', 'p', e.data.pmuPage); });
+}
+</script>
+</body></html>

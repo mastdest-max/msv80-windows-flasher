@@ -54,6 +54,10 @@ After the first USB flash, the lid can stay on. The phone setup page (`/config`,
 
 **Not yet tried on a real ESP32:** the actual flash write, the reboot and rollback, and how fast SD downloads run over Wi-Fi.
 
+## Clickable preview of the phone app
+
+`preview/` builds a browser preview of the dashboard and setup pages, straight from `web.cpp` and `webconfig.inc`, with a simulated car (`mock.js`): `python3 firmware/pmu_rev_e/preview/build_preview.py`, then open `preview/dist/index.html` through any local web server. Change the look in the firmware pages, rebuild, and the preview matches the board. Published copy: https://claude.ai/artifact/WY71YYrbQcX8oaPpKD769j
+
 ## Modules
 
 | File | What it does |
