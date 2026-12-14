@@ -241,6 +241,15 @@ CAN_MESSAGES = [
         *[(f"On{k}", k - 9, 1, False, 1, 0, 0, 1, "", f"Output {k} on") for k in range(9, 17)],
         *[(f"Fault{k}", 8 + k - 9, 1, False, 1, 0, 0, 1, "", f"Output {k} tripped") for k in range(9, 17)],
     ]),
+    (0x106, "PMU_HighSide_LowSide", "POWERBOX", 4, 100, "Rev D only: high-current outputs 17-18 and low-side outputs 1-8.", [
+        ("Current17_HC1", 0, 8, False, 0.2, 0, 0, 51, "A", "Output 17 (HC1) current"),
+        ("Current18_HC2", 8, 8, False, 0.2, 0, 0, 51, "A", "Output 18 (HC2) current"),
+        ("On17", 16, 1, False, 1, 0, 0, 1, "", "Output 17 on"),
+        ("On18", 17, 1, False, 1, 0, 0, 1, "", "Output 18 on"),
+        ("Fault17", 18, 1, False, 1, 0, 0, 1, "", "Output 17 tripped"),
+        ("Fault18", 19, 1, False, 1, 0, 0, 1, "", "Output 18 tripped"),
+        *[(f"LowSide{i}", 24 + i - 1, 1, False, 1, 0, 0, 1, "", f"Low-side output {i} on") for i in range(1, 9)],
+    ]),
     (0x200, "Chassis_WheelSpeeds", "POWERBOX", 8, 10, "Four wheel speeds, every 10 ms.", [
         ("WheelFL", 0, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front left"),
         ("WheelFR", 16, 16, False, 0.01, 0, 0, 655.35, "km/h", "Front right"),
@@ -254,6 +263,42 @@ CAN_MESSAGES = [
         ("RearOk", 34, 1, False, 1, 0, 0, 1, "", "Rear wheel sensors fitted"),
         ("Counter", 56, 8, False, 1, 0, 0, 255, "", "Rolling counter"),
     ]),
+    (0x210, "Chassis_IMU", "POWERBOX", 8, 10, "Rev D only: acceleration (car axes: X forward, Y left, Z up) and yaw rate.", [
+        ("AccX", 0, 16, True, 0.001, 0, -16, 16, "g", "Longitudinal"),
+        ("AccY", 16, 16, True, 0.001, 0, -16, 16, "g", "Lateral"),
+        ("AccZ", 32, 16, True, 0.001, 0, -16, 16, "g", "Vertical"),
+        ("YawRate", 48, 16, True, 0.1, 0, -2000, 2000, "deg/s", "Rotation about Z"),
+    ]),
+    (0x211, "Chassis_IMU2", "POWERBOX", 8, 10, "Rev D only: roll and pitch rates, sensor temperature.", [
+        ("RollRate", 0, 16, True, 0.1, 0, -2000, 2000, "deg/s", "Rotation about X"),
+        ("PitchRate", 16, 16, True, 0.1, 0, -2000, 2000, "deg/s", "Rotation about Y"),
+        ("ImuTemp", 32, 16, True, 0.01, 0, -40, 125, "degC", "Motion sensor temperature"),
+        ("ImuOk", 48, 1, False, 1, 0, 0, 1, "", "Motion sensor responding"),
+    ]),
+    (0x220, "Chassis_GPS_Position", "POWERBOX", 8, 100, "Rev D only: GPS position.", [
+        ("Latitude", 0, 32, True, 1e-7, 0, -90, 90, "deg", "WGS84"),
+        ("Longitude", 32, 32, True, 1e-7, 0, -180, 180, "deg", "WGS84"),
+    ]),
+    (0x221, "Chassis_GPS_Motion", "POWERBOX", 8, 100, "Rev D only: GPS speed, heading and fix.", [
+        ("GpsSpeed", 0, 16, False, 0.01, 0, 0, 655.35, "km/h", "Ground speed"),
+        ("Heading", 16, 16, False, 0.01, 0, 0, 360, "deg", "Direction of motion"),
+        ("Satellites", 32, 8, False, 1, 0, 0, 255, "", "Satellites used"),
+        ("FixType", 40, 3, False, 1, 0, 0, 5, "", "0 none, 2 2D, 3 3D"),
+        ("GpsOk", 47, 1, False, 1, 0, 0, 1, "", "Receiving data"),
+        ("Altitude", 48, 16, True, 1, 0, -1000, 9000, "m", "Above mean sea level"),
+    ]),
+    (0x230, "PMU_Analog1", "POWERBOX", 8, 50, "Rev D only: sensor inputs 1-4.", [
+        (f"Sensor{i}", (i - 1) * 16, 16, False, 0.001, 0, 0, 65.535, "V", f"Sensor input {i}") for i in range(1, 5)
+    ]),
+    (0x231, "PMU_Analog2", "POWERBOX", 8, 50, "Rev D only: sensor inputs 5-8.", [
+        (f"Sensor{i}", (i - 5) * 16, 16, False, 0.001, 0, 0, 65.535, "V", f"Sensor input {i}") for i in range(5, 9)
+    ]),
+    (0x232, "PMU_Analog3", "POWERBOX", 4, 50, "Rev D only: sensor supply and ADC status.", [
+        ("Sensor5V", 0, 16, False, 0.001, 0, 0, 65.535, "V", "Measured sensor supply"),
+        ("Adc1Ok", 16, 1, False, 1, 0, 0, 1, "", "U51 responding"),
+        ("Adc2Ok", 17, 1, False, 1, 0, 0, 1, "", "U52 responding"),
+        ("Adc3Ok", 18, 1, False, 1, 0, 0, 1, "", "U53 responding"),
+    ]),
     (0x300, "Dash_Command", "DASH", 4, 100, "Requests from a dash or keypad: outputs 5-8, fan override, launch rpm.", [
         ("ReqLights", 0, 1, False, 1, 0, 0, 1, "", "Output 5 on/off"),
         ("ReqAux1", 1, 1, False, 1, 0, 0, 1, "", "Output 6 on/off"),
@@ -266,6 +311,14 @@ CAN_MESSAGES = [
         ("MaskDash", 11, 1, False, 1, 0, 0, 1, "", "Apply ReqDash"),
         ("MaskFan", 12, 1, False, 1, 0, 0, 1, "", "Apply ReqFanOverride"),
         ("LaunchRpm", 16, 16, False, 1, 0, 0, 10000, "rpm", "New launch rpm (0 = no change)"),
+    ]),
+    (0x302, "Dash_Command3", "DASH", 4, 100, "Rev D only: requests for high-current outputs 17-18 and low-side outputs 1-8.", [
+        ("ReqHC1", 0, 1, False, 1, 0, 0, 1, "", "Output 17 on/off"),
+        ("ReqHC2", 1, 1, False, 1, 0, 0, 1, "", "Output 18 on/off"),
+        ("MaskHC1", 8, 1, False, 1, 0, 0, 1, "", "Apply ReqHC1"),
+        ("MaskHC2", 9, 1, False, 1, 0, 0, 1, "", "Apply ReqHC2"),
+        *[(f"ReqLowSide{i}", 16 + i - 1, 1, False, 1, 0, 0, 1, "", f"Low-side output {i} on/off") for i in range(1, 9)],
+        *[(f"MaskLowSide{i}", 24 + i - 1, 1, False, 1, 0, 0, 1, "", f"Apply ReqLowSide{i}") for i in range(1, 9)],
     ]),
     (0x301, "Dash_Command2", "DASH", 2, 100, "Rev C only: requests for outputs 9-16. Amp turn-on (10) always follows the radio.", [
         *[(f"Req{n.title().replace('_', '')}", k - 9, 1, False, 1, 0, 0, 1, "", f"Output {k} on/off") for k, n in [(9, "RADIO"), (10, "AMP_REM"), (11, "AUX3"), (12, "AUX4"), (13, "AUX5"), (14, "AUX6"), (15, "AUX7"), (16, "AUX8")]],

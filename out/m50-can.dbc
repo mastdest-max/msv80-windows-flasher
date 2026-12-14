@@ -98,6 +98,22 @@ BO_ 261 PMU_Outputs2: 2 POWERBOX
  SG_ Fault15 : 14|1@1+ (1,0) [0|1] "" CHASSIS,DASH
  SG_ Fault16 : 15|1@1+ (1,0) [0|1] "" CHASSIS,DASH
 
+BO_ 262 PMU_HighSide_LowSide: 4 POWERBOX
+ SG_ Current17_HC1 : 0|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current18_HC2 : 8|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ On17 : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On18 : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault17 : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Fault18 : 19|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ LowSide1 : 24|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ LowSide2 : 25|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ LowSide3 : 26|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ LowSide4 : 27|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ LowSide5 : 28|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ LowSide6 : 29|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ LowSide7 : 30|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ LowSide8 : 31|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+
 BO_ 512 Chassis_WheelSpeeds: 8 POWERBOX
  SG_ WheelFL : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
  SG_ WheelFR : 16|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
@@ -111,6 +127,48 @@ BO_ 513 Chassis_Vehicle: 8 POWERBOX
  SG_ RearOk : 34|1@1+ (1,0) [0|1] "" CHASSIS,DASH
  SG_ Counter : 56|8@1+ (1,0) [0|255] "" CHASSIS,DASH
 
+BO_ 528 Chassis_IMU: 8 POWERBOX
+ SG_ AccX : 0|16@1- (0.001,0) [-16|16] "g" CHASSIS,DASH
+ SG_ AccY : 16|16@1- (0.001,0) [-16|16] "g" CHASSIS,DASH
+ SG_ AccZ : 32|16@1- (0.001,0) [-16|16] "g" CHASSIS,DASH
+ SG_ YawRate : 48|16@1- (0.1,0) [-2000|2000] "deg/s" CHASSIS,DASH
+
+BO_ 529 Chassis_IMU2: 8 POWERBOX
+ SG_ RollRate : 0|16@1- (0.1,0) [-2000|2000] "deg/s" CHASSIS,DASH
+ SG_ PitchRate : 16|16@1- (0.1,0) [-2000|2000] "deg/s" CHASSIS,DASH
+ SG_ ImuTemp : 32|16@1- (0.01,0) [-40|125] "degC" CHASSIS,DASH
+ SG_ ImuOk : 48|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+
+BO_ 544 Chassis_GPS_Position: 8 POWERBOX
+ SG_ Latitude : 0|32@1- (1e-07,0) [-90|90] "deg" CHASSIS,DASH
+ SG_ Longitude : 32|32@1- (1e-07,0) [-180|180] "deg" CHASSIS,DASH
+
+BO_ 545 Chassis_GPS_Motion: 8 POWERBOX
+ SG_ GpsSpeed : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
+ SG_ Heading : 16|16@1+ (0.01,0) [0|360] "deg" CHASSIS,DASH
+ SG_ Satellites : 32|8@1+ (1,0) [0|255] "" CHASSIS,DASH
+ SG_ FixType : 40|3@1+ (1,0) [0|5] "" CHASSIS,DASH
+ SG_ GpsOk : 47|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Altitude : 48|16@1- (1,0) [-1000|9000] "m" CHASSIS,DASH
+
+BO_ 560 PMU_Analog1: 8 POWERBOX
+ SG_ Sensor1 : 0|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+ SG_ Sensor2 : 16|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+ SG_ Sensor3 : 32|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+ SG_ Sensor4 : 48|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+
+BO_ 561 PMU_Analog2: 8 POWERBOX
+ SG_ Sensor5 : 0|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+ SG_ Sensor6 : 16|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+ SG_ Sensor7 : 32|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+ SG_ Sensor8 : 48|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+
+BO_ 562 PMU_Analog3: 4 POWERBOX
+ SG_ Sensor5V : 0|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+ SG_ Adc1Ok : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Adc2Ok : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Adc3Ok : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+
 BO_ 768 Dash_Command: 4 DASH
  SG_ ReqLights : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
  SG_ ReqAux1 : 1|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
@@ -123,6 +181,28 @@ BO_ 768 Dash_Command: 4 DASH
  SG_ MaskDash : 11|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
  SG_ MaskFan : 12|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
  SG_ LaunchRpm : 16|16@1+ (1,0) [0|10000] "rpm" POWERBOX,CHASSIS
+
+BO_ 770 Dash_Command3: 4 DASH
+ SG_ ReqHC1 : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqHC2 : 1|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskHC1 : 8|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskHC2 : 9|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqLowSide1 : 16|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqLowSide2 : 17|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqLowSide3 : 18|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqLowSide4 : 19|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqLowSide5 : 20|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqLowSide6 : 21|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqLowSide7 : 22|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqLowSide8 : 23|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskLowSide1 : 24|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskLowSide2 : 25|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskLowSide3 : 26|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskLowSide4 : 27|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskLowSide5 : 28|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskLowSide6 : 29|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskLowSide7 : 30|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ MaskLowSide8 : 31|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
 
 BO_ 769 Dash_Command2: 2 DASH
  SG_ ReqRadio : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
@@ -227,6 +307,21 @@ CM_ SG_ 261 Fault13 "Output 13 tripped";
 CM_ SG_ 261 Fault14 "Output 14 tripped";
 CM_ SG_ 261 Fault15 "Output 15 tripped";
 CM_ SG_ 261 Fault16 "Output 16 tripped";
+CM_ BO_ 262 "Rev D only: high-current outputs 17-18 and low-side outputs 1-8.";
+CM_ SG_ 262 Current17_HC1 "Output 17 (HC1) current";
+CM_ SG_ 262 Current18_HC2 "Output 18 (HC2) current";
+CM_ SG_ 262 On17 "Output 17 on";
+CM_ SG_ 262 On18 "Output 18 on";
+CM_ SG_ 262 Fault17 "Output 17 tripped";
+CM_ SG_ 262 Fault18 "Output 18 tripped";
+CM_ SG_ 262 LowSide1 "Low-side output 1 on";
+CM_ SG_ 262 LowSide2 "Low-side output 2 on";
+CM_ SG_ 262 LowSide3 "Low-side output 3 on";
+CM_ SG_ 262 LowSide4 "Low-side output 4 on";
+CM_ SG_ 262 LowSide5 "Low-side output 5 on";
+CM_ SG_ 262 LowSide6 "Low-side output 6 on";
+CM_ SG_ 262 LowSide7 "Low-side output 7 on";
+CM_ SG_ 262 LowSide8 "Low-side output 8 on";
 CM_ BO_ 512 "Four wheel speeds, every 10 ms.";
 CM_ SG_ 512 WheelFL "Front left";
 CM_ SG_ 512 WheelFR "Front right";
@@ -238,6 +333,41 @@ CM_ SG_ 513 Slip "Rear vs front speed";
 CM_ SG_ 513 SdOk "microSD found";
 CM_ SG_ 513 RearOk "Rear wheel sensors fitted";
 CM_ SG_ 513 Counter "Rolling counter";
+CM_ BO_ 528 "Rev D only: acceleration (car axes: X forward, Y left, Z up) and yaw rate.";
+CM_ SG_ 528 AccX "Longitudinal";
+CM_ SG_ 528 AccY "Lateral";
+CM_ SG_ 528 AccZ "Vertical";
+CM_ SG_ 528 YawRate "Rotation about Z";
+CM_ BO_ 529 "Rev D only: roll and pitch rates, sensor temperature.";
+CM_ SG_ 529 RollRate "Rotation about X";
+CM_ SG_ 529 PitchRate "Rotation about Y";
+CM_ SG_ 529 ImuTemp "Motion sensor temperature";
+CM_ SG_ 529 ImuOk "Motion sensor responding";
+CM_ BO_ 544 "Rev D only: GPS position.";
+CM_ SG_ 544 Latitude "WGS84";
+CM_ SG_ 544 Longitude "WGS84";
+CM_ BO_ 545 "Rev D only: GPS speed, heading and fix.";
+CM_ SG_ 545 GpsSpeed "Ground speed";
+CM_ SG_ 545 Heading "Direction of motion";
+CM_ SG_ 545 Satellites "Satellites used";
+CM_ SG_ 545 FixType "0 none, 2 2D, 3 3D";
+CM_ SG_ 545 GpsOk "Receiving data";
+CM_ SG_ 545 Altitude "Above mean sea level";
+CM_ BO_ 560 "Rev D only: sensor inputs 1-4.";
+CM_ SG_ 560 Sensor1 "Sensor input 1";
+CM_ SG_ 560 Sensor2 "Sensor input 2";
+CM_ SG_ 560 Sensor3 "Sensor input 3";
+CM_ SG_ 560 Sensor4 "Sensor input 4";
+CM_ BO_ 561 "Rev D only: sensor inputs 5-8.";
+CM_ SG_ 561 Sensor5 "Sensor input 5";
+CM_ SG_ 561 Sensor6 "Sensor input 6";
+CM_ SG_ 561 Sensor7 "Sensor input 7";
+CM_ SG_ 561 Sensor8 "Sensor input 8";
+CM_ BO_ 562 "Rev D only: sensor supply and ADC status.";
+CM_ SG_ 562 Sensor5V "Measured sensor supply";
+CM_ SG_ 562 Adc1Ok "U51 responding";
+CM_ SG_ 562 Adc2Ok "U52 responding";
+CM_ SG_ 562 Adc3Ok "U53 responding";
 CM_ BO_ 768 "Requests from a dash or keypad: outputs 5-8, fan override, launch rpm.";
 CM_ SG_ 768 ReqLights "Output 5 on/off";
 CM_ SG_ 768 ReqAux1 "Output 6 on/off";
@@ -250,6 +380,27 @@ CM_ SG_ 768 MaskAux2 "Apply ReqAux2";
 CM_ SG_ 768 MaskDash "Apply ReqDash";
 CM_ SG_ 768 MaskFan "Apply ReqFanOverride";
 CM_ SG_ 768 LaunchRpm "New launch rpm (0 = no change)";
+CM_ BO_ 770 "Rev D only: requests for high-current outputs 17-18 and low-side outputs 1-8.";
+CM_ SG_ 770 ReqHC1 "Output 17 on/off";
+CM_ SG_ 770 ReqHC2 "Output 18 on/off";
+CM_ SG_ 770 MaskHC1 "Apply ReqHC1";
+CM_ SG_ 770 MaskHC2 "Apply ReqHC2";
+CM_ SG_ 770 ReqLowSide1 "Low-side output 1 on/off";
+CM_ SG_ 770 ReqLowSide2 "Low-side output 2 on/off";
+CM_ SG_ 770 ReqLowSide3 "Low-side output 3 on/off";
+CM_ SG_ 770 ReqLowSide4 "Low-side output 4 on/off";
+CM_ SG_ 770 ReqLowSide5 "Low-side output 5 on/off";
+CM_ SG_ 770 ReqLowSide6 "Low-side output 6 on/off";
+CM_ SG_ 770 ReqLowSide7 "Low-side output 7 on/off";
+CM_ SG_ 770 ReqLowSide8 "Low-side output 8 on/off";
+CM_ SG_ 770 MaskLowSide1 "Apply ReqLowSide1";
+CM_ SG_ 770 MaskLowSide2 "Apply ReqLowSide2";
+CM_ SG_ 770 MaskLowSide3 "Apply ReqLowSide3";
+CM_ SG_ 770 MaskLowSide4 "Apply ReqLowSide4";
+CM_ SG_ 770 MaskLowSide5 "Apply ReqLowSide5";
+CM_ SG_ 770 MaskLowSide6 "Apply ReqLowSide6";
+CM_ SG_ 770 MaskLowSide7 "Apply ReqLowSide7";
+CM_ SG_ 770 MaskLowSide8 "Apply ReqLowSide8";
 CM_ BO_ 769 "Rev C only: requests for outputs 9-16. Amp turn-on (10) always follows the radio.";
 CM_ SG_ 769 ReqRadio "Output 9 on/off";
 CM_ SG_ 769 ReqAmpRem "Output 10 on/off";
@@ -275,7 +426,16 @@ BA_ "GenMsgCycleTime" BO_ 258 100;
 BA_ "GenMsgCycleTime" BO_ 259 100;
 BA_ "GenMsgCycleTime" BO_ 260 100;
 BA_ "GenMsgCycleTime" BO_ 261 100;
+BA_ "GenMsgCycleTime" BO_ 262 100;
 BA_ "GenMsgCycleTime" BO_ 512 10;
 BA_ "GenMsgCycleTime" BO_ 513 20;
+BA_ "GenMsgCycleTime" BO_ 528 10;
+BA_ "GenMsgCycleTime" BO_ 529 10;
+BA_ "GenMsgCycleTime" BO_ 544 100;
+BA_ "GenMsgCycleTime" BO_ 545 100;
+BA_ "GenMsgCycleTime" BO_ 560 50;
+BA_ "GenMsgCycleTime" BO_ 561 50;
+BA_ "GenMsgCycleTime" BO_ 562 50;
 BA_ "GenMsgCycleTime" BO_ 768 100;
+BA_ "GenMsgCycleTime" BO_ 770 100;
 BA_ "GenMsgCycleTime" BO_ 769 100;

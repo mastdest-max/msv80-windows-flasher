@@ -2838,6 +2838,184 @@ ol{padding-left:1.3em}ol li{margin-bottom:6px}
    ]
   },
   {
+   "id": 262,
+   "name": "PMU_HighSide_LowSide",
+   "sender": "POWERBOX",
+   "len": 4,
+   "period": 100,
+   "desc": "Rev D only: high-current outputs 17-18 and low-side outputs 1-8.",
+   "signals": [
+    {
+     "name": "Current17_HC1",
+     "start": 0,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 17 (HC1) current"
+    },
+    {
+     "name": "Current18_HC2",
+     "start": 8,
+     "len": 8,
+     "signed": false,
+     "factor": 0.2,
+     "offset": 0,
+     "min": 0,
+     "max": 51,
+     "unit": "A",
+     "desc": "Output 18 (HC2) current"
+    },
+    {
+     "name": "On17",
+     "start": 16,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 17 on"
+    },
+    {
+     "name": "On18",
+     "start": 17,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 18 on"
+    },
+    {
+     "name": "Fault17",
+     "start": 18,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 17 tripped"
+    },
+    {
+     "name": "Fault18",
+     "start": 19,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 18 tripped"
+    },
+    {
+     "name": "LowSide1",
+     "start": 24,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 1 on"
+    },
+    {
+     "name": "LowSide2",
+     "start": 25,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 2 on"
+    },
+    {
+     "name": "LowSide3",
+     "start": 26,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 3 on"
+    },
+    {
+     "name": "LowSide4",
+     "start": 27,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 4 on"
+    },
+    {
+     "name": "LowSide5",
+     "start": 28,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 5 on"
+    },
+    {
+     "name": "LowSide6",
+     "start": 29,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 6 on"
+    },
+    {
+     "name": "LowSide7",
+     "start": 30,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 7 on"
+    },
+    {
+     "name": "LowSide8",
+     "start": 31,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 8 on"
+    }
+   ]
+  },
+  {
    "id": 512,
    "name": "Chassis_WheelSpeeds",
    "sender": "POWERBOX",
@@ -2962,6 +3140,412 @@ ol{padding-left:1.3em}ol li{margin-bottom:6px}
      "max": 255,
      "unit": "",
      "desc": "Rolling counter"
+    }
+   ]
+  },
+  {
+   "id": 528,
+   "name": "Chassis_IMU",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 10,
+   "desc": "Rev D only: acceleration (car axes: X forward, Y left, Z up) and yaw rate.",
+   "signals": [
+    {
+     "name": "AccX",
+     "start": 0,
+     "len": 16,
+     "signed": true,
+     "factor": 0.001,
+     "offset": 0,
+     "min": -16,
+     "max": 16,
+     "unit": "g",
+     "desc": "Longitudinal"
+    },
+    {
+     "name": "AccY",
+     "start": 16,
+     "len": 16,
+     "signed": true,
+     "factor": 0.001,
+     "offset": 0,
+     "min": -16,
+     "max": 16,
+     "unit": "g",
+     "desc": "Lateral"
+    },
+    {
+     "name": "AccZ",
+     "start": 32,
+     "len": 16,
+     "signed": true,
+     "factor": 0.001,
+     "offset": 0,
+     "min": -16,
+     "max": 16,
+     "unit": "g",
+     "desc": "Vertical"
+    },
+    {
+     "name": "YawRate",
+     "start": 48,
+     "len": 16,
+     "signed": true,
+     "factor": 0.1,
+     "offset": 0,
+     "min": -2000,
+     "max": 2000,
+     "unit": "deg/s",
+     "desc": "Rotation about Z"
+    }
+   ]
+  },
+  {
+   "id": 529,
+   "name": "Chassis_IMU2",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 10,
+   "desc": "Rev D only: roll and pitch rates, sensor temperature.",
+   "signals": [
+    {
+     "name": "RollRate",
+     "start": 0,
+     "len": 16,
+     "signed": true,
+     "factor": 0.1,
+     "offset": 0,
+     "min": -2000,
+     "max": 2000,
+     "unit": "deg/s",
+     "desc": "Rotation about X"
+    },
+    {
+     "name": "PitchRate",
+     "start": 16,
+     "len": 16,
+     "signed": true,
+     "factor": 0.1,
+     "offset": 0,
+     "min": -2000,
+     "max": 2000,
+     "unit": "deg/s",
+     "desc": "Rotation about Y"
+    },
+    {
+     "name": "ImuTemp",
+     "start": 32,
+     "len": 16,
+     "signed": true,
+     "factor": 0.01,
+     "offset": 0,
+     "min": -40,
+     "max": 125,
+     "unit": "degC",
+     "desc": "Motion sensor temperature"
+    },
+    {
+     "name": "ImuOk",
+     "start": 48,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Motion sensor responding"
+    }
+   ]
+  },
+  {
+   "id": 544,
+   "name": "Chassis_GPS_Position",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 100,
+   "desc": "Rev D only: GPS position.",
+   "signals": [
+    {
+     "name": "Latitude",
+     "start": 0,
+     "len": 32,
+     "signed": true,
+     "factor": 1e-07,
+     "offset": 0,
+     "min": -90,
+     "max": 90,
+     "unit": "deg",
+     "desc": "WGS84"
+    },
+    {
+     "name": "Longitude",
+     "start": 32,
+     "len": 32,
+     "signed": true,
+     "factor": 1e-07,
+     "offset": 0,
+     "min": -180,
+     "max": 180,
+     "unit": "deg",
+     "desc": "WGS84"
+    }
+   ]
+  },
+  {
+   "id": 545,
+   "name": "Chassis_GPS_Motion",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 100,
+   "desc": "Rev D only: GPS speed, heading and fix.",
+   "signals": [
+    {
+     "name": "GpsSpeed",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.01,
+     "offset": 0,
+     "min": 0,
+     "max": 655.35,
+     "unit": "km/h",
+     "desc": "Ground speed"
+    },
+    {
+     "name": "Heading",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 0.01,
+     "offset": 0,
+     "min": 0,
+     "max": 360,
+     "unit": "deg",
+     "desc": "Direction of motion"
+    },
+    {
+     "name": "Satellites",
+     "start": 32,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Satellites used"
+    },
+    {
+     "name": "FixType",
+     "start": 40,
+     "len": 3,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 5,
+     "unit": "",
+     "desc": "0 none, 2 2D, 3 3D"
+    },
+    {
+     "name": "GpsOk",
+     "start": 47,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Receiving data"
+    },
+    {
+     "name": "Altitude",
+     "start": 48,
+     "len": 16,
+     "signed": true,
+     "factor": 1,
+     "offset": 0,
+     "min": -1000,
+     "max": 9000,
+     "unit": "m",
+     "desc": "Above mean sea level"
+    }
+   ]
+  },
+  {
+   "id": 560,
+   "name": "PMU_Analog1",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 50,
+   "desc": "Rev D only: sensor inputs 1-4.",
+   "signals": [
+    {
+     "name": "Sensor1",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Sensor input 1"
+    },
+    {
+     "name": "Sensor2",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Sensor input 2"
+    },
+    {
+     "name": "Sensor3",
+     "start": 32,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Sensor input 3"
+    },
+    {
+     "name": "Sensor4",
+     "start": 48,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Sensor input 4"
+    }
+   ]
+  },
+  {
+   "id": 561,
+   "name": "PMU_Analog2",
+   "sender": "POWERBOX",
+   "len": 8,
+   "period": 50,
+   "desc": "Rev D only: sensor inputs 5-8.",
+   "signals": [
+    {
+     "name": "Sensor5",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Sensor input 5"
+    },
+    {
+     "name": "Sensor6",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Sensor input 6"
+    },
+    {
+     "name": "Sensor7",
+     "start": 32,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Sensor input 7"
+    },
+    {
+     "name": "Sensor8",
+     "start": 48,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Sensor input 8"
+    }
+   ]
+  },
+  {
+   "id": 562,
+   "name": "PMU_Analog3",
+   "sender": "POWERBOX",
+   "len": 4,
+   "period": 50,
+   "desc": "Rev D only: sensor supply and ADC status.",
+   "signals": [
+    {
+     "name": "Sensor5V",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Measured sensor supply"
+    },
+    {
+     "name": "Adc1Ok",
+     "start": 16,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "U51 responding"
+    },
+    {
+     "name": "Adc2Ok",
+     "start": 17,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "U52 responding"
+    },
+    {
+     "name": "Adc3Ok",
+     "start": 18,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "U53 responding"
     }
    ]
   },
@@ -3104,6 +3688,256 @@ ol{padding-left:1.3em}ol li{margin-bottom:6px}
      "max": 10000,
      "unit": "rpm",
      "desc": "New launch rpm (0 = no change)"
+    }
+   ]
+  },
+  {
+   "id": 770,
+   "name": "Dash_Command3",
+   "sender": "DASH",
+   "len": 4,
+   "period": 100,
+   "desc": "Rev D only: requests for high-current outputs 17-18 and low-side outputs 1-8.",
+   "signals": [
+    {
+     "name": "ReqHC1",
+     "start": 0,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 17 on/off"
+    },
+    {
+     "name": "ReqHC2",
+     "start": 1,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Output 18 on/off"
+    },
+    {
+     "name": "MaskHC1",
+     "start": 8,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqHC1"
+    },
+    {
+     "name": "MaskHC2",
+     "start": 9,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqHC2"
+    },
+    {
+     "name": "ReqLowSide1",
+     "start": 16,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 1 on/off"
+    },
+    {
+     "name": "ReqLowSide2",
+     "start": 17,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 2 on/off"
+    },
+    {
+     "name": "ReqLowSide3",
+     "start": 18,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 3 on/off"
+    },
+    {
+     "name": "ReqLowSide4",
+     "start": 19,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 4 on/off"
+    },
+    {
+     "name": "ReqLowSide5",
+     "start": 20,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 5 on/off"
+    },
+    {
+     "name": "ReqLowSide6",
+     "start": 21,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 6 on/off"
+    },
+    {
+     "name": "ReqLowSide7",
+     "start": 22,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 7 on/off"
+    },
+    {
+     "name": "ReqLowSide8",
+     "start": 23,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Low-side output 8 on/off"
+    },
+    {
+     "name": "MaskLowSide1",
+     "start": 24,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqLowSide1"
+    },
+    {
+     "name": "MaskLowSide2",
+     "start": 25,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqLowSide2"
+    },
+    {
+     "name": "MaskLowSide3",
+     "start": 26,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqLowSide3"
+    },
+    {
+     "name": "MaskLowSide4",
+     "start": 27,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqLowSide4"
+    },
+    {
+     "name": "MaskLowSide5",
+     "start": 28,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqLowSide5"
+    },
+    {
+     "name": "MaskLowSide6",
+     "start": 29,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqLowSide6"
+    },
+    {
+     "name": "MaskLowSide7",
+     "start": 30,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqLowSide7"
+    },
+    {
+     "name": "MaskLowSide8",
+     "start": 31,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "Apply ReqLowSide8"
     }
    ]
   },
