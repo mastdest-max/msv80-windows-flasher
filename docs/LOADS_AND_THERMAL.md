@@ -75,17 +75,17 @@ breaks the 60 A board guideline.
 ## Heat path out of the case
 
 ```
-switch chip -> thermal vias -> bottom copper -> insulating gap pad -> 6 mm aluminium base plate -> car / cabin air
+switch chip -> thermal vias -> bottom copper -> insulating gap pad -> 6.35 mm aluminium spreader -> paste -> 2 mm sealed tub floor -> bracket / cabin air
 ```
 
 - **Gap pad:** silicone, electrically insulating, 3-6 W/m·K, about 1 mm thick, under the areas marked
   "THERMAL PAD AREA" on the bottom of the board. A 1 W switch through a 1 cm² patch of 3 W/m·K pad, 1 mm thick,
   rises about 3 °C across the pad. The bottom copper under the switches is at battery voltage: **never bare
   metal to the case**.
-- **Base plate:** 6 mm 6061 aluminium, about 230 × 230 mm, spreads the heat. On its own in still cabin air it
-  sheds roughly 0.9-1.1 W per °C (both faces, natural convection). So 15 W raises the plate about 14-17 °C
-  above the cabin.
-- **Bolted to the car:** bolting the plate flat to a metal bracket tied into the dash bar or bulkhead
+- **Spreader and tub:** a 6.35 mm 6061 plate (about 200 × 224 mm) spreads the heat into the floor of the
+  sealed aluminium tub. The whole box sheds roughly 1.2-1.5 W per °C in still cabin air (its outside is about
+  0.2 m²), so 15 W raises it about 10-13 °C above the cabin. This is an estimate: measure it.
+- **Bolted to the car:** bolting the box flat to a metal bracket tied into the dash bar or bulkhead
   roughly doubles that, and is the best upgrade.
 - **Glove box:** in a hot parked car the cabin can reach 60-70 °C, but the PMU sleeps when parked, so it
   isn't making heat then. While driving, the cabin is usually far cooler.
@@ -95,8 +95,8 @@ switch chip -> thermal vias -> bottom copper -> insulating gap pad -> 6 mm alumi
 1. **Test first:** run your real loads for 30 minutes with the board closed in its case. Watch both board
    temperatures on the phone dashboard (`Board temp`).
 2. **Under about 70 °C and levelling off:** nothing more is needed.
-3. **Climbing past 70 °C:** bolt the base plate to the chassis bracket if you haven't.
-4. **Still climbing:** add bolt-on fins to the outside of the plate. A small 40 mm 12 V fan blowing across
+3. **Climbing past 70 °C:** bolt the box flat to a metal bracket on its four M5 studs if you haven't.
+4. **Still climbing:** add a finned heatsink between the box floor and the bracket (thermal paste both sides). A small 40 mm 12 V fan blowing across
    those fins can run from a spare output.
 5. **The firmware protects the board anyway:** warning at 85 °C, and above 100 °C the non-essential outputs
    (AUX, radio/amp, HC2, low-side, H-bridges) switch off until it cools by 10 °C. Ignition, injectors, fan,

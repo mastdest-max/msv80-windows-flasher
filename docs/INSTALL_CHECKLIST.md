@@ -35,13 +35,13 @@ the engine never depends on the PMU's firmware.
   - Fan override switch
   - Kill switch (dash-mounted, in the driver's reach)
 - [ ] **Antennas:** 2.4 GHz antenna with u.FL-to-SMA bulkhead pigtail (Wi-Fi); active GPS antenna with u.FL-to-SMA pigtail
-- [ ] **Case:**
-  - Base plate and cover from SendCutSend (files in `hw/enclosure/`)
-  - Insulating silicone gap pad (3-6 W/m·K, about 1 mm)
-  - M3 countersunk screws and nyloc nuts
-  - Sealed cable glands (M20/M25)
-  - Lid gasket
-  - Breather vent
+- [ ] **Case** (full list and order steps in [../hw/enclosure/README.md](../hw/enclosure/README.md)):
+  - Welded tub, lid and heat-spreader plate from SendCutSend (files in `hw/enclosure/`)
+  - 12 × EJOT DELTA PT 25×10 screws for the AMPSEAL headers
+  - Insulating silicone gap pad (3-6 W/m·K, 1 mm) and thermal paste
+  - IP68 cable glands: 7 × M20×1.5 (5 with 4-hole seal inserts), 2 × M16×1.5
+  - M12×1.5 membrane vent, 2 × IP67 u.FL antenna bulkhead pigtails
+  - 1/8" closed-cell silicone sponge for the lid gasket, neutral-cure RTV
 - [ ] **Bench test kit:** current-limited 12 V bench supply, test lamps (one per output), multimeter, clamp meter
 - [ ] **Coolant sensor:** a separate coolant temperature sensor for the PMU (don't share the DME's)
 
@@ -62,11 +62,13 @@ the engine never depends on the PMU's firmware.
 
 ## 3. Case and mounting
 
-- [ ] Fit the insulating gap pad to the base plate under the THERMAL PAD AREA marks. Make sure no through-hole pin touches the plate (the plate has clearance cut-outs)
-- [ ] Bolt the board to the base plate through every M3 hole, tightening evenly from the middle outwards
-- [ ] Fit the cable glands, the lid gasket and the breather vent to the cover
+- [ ] Leak-test the bare tub (30 mm of water for 30 minutes) and seal the 8 floor stud heads with RTV
+- [ ] Fit the insulating gap pad to the spreader plate under the hatched areas on `hw/enclosure/mounting_map.png`, then screw the board to the spreader through all 13 M3 holes, evenly from the middle outwards
+- [ ] Lower the board and spreader into the tub about 20 mm right of their final place, then slide them left so the three AMPSEAL shrouds pass through the left wall. Fit the 12 header screws (0.6-0.8 N·m, cross pattern) and the 4 spreader nuts
+- [ ] Fit the cable glands, the antenna bulkheads and the vent, then the lid with its gasket (steps in `hw/enclosure/README.md`)
+- [ ] Hose-test the closed box with the plugs mated, then check it's dry inside
 - [ ] Choose the mounting spot in the glove box area. It must be **hard-mounted to metal** (a bracket tied to the dash bar or bulkhead): rubber mounts blur the motion sensor
-- [ ] Mount the case flat. Note which way the board's "IMU X+ ->" arrow points; you'll set it in the config later
+- [ ] Mount the case flat on its four M5 studs. Note which way the board's "IMU X+ ->" arrow points; you'll set it in the config later
 - [ ] Mount the GPS antenna where it sees the sky (top of the dash under the windscreen) and the Wi-Fi antenna outside the metal case
 
 ## 4. Power cabling

@@ -1,13 +1,28 @@
-"""Enclosure for the M50 PMU rev F: SendCutSend cut files + a mounting map.
+"""Sealed (IP67-style) enclosure for the M50 PMU rev F: SendCutSend cut files, drawings and a check report.
 
-Outputs (all in this folder):
-  base_plate.dxf            6061-T6, 0.250" (6.35 mm)  - cut file, layer CUT only
-  cover_flat.dxf            5052-H32, 0.080" (2.03 mm) - flat pattern of the bent lid, layer CUT only
-  cover_bends_reference.dxf the cover's bend lines (reference only; enter bends in SendCutSend's uploader)
-  mounting_map.svg / .png   top view: where the board, thermal pads, screws and windows go
-  enclosure_summary.json    the numbers the README quotes
+Design: one welded aluminium tub (floor + 4 walls + an outward lid flange all round), a flat lid on a silicone
+sponge gasket, and a flat heat-spreader plate inside that carries the board.
+  - The three AMPSEAL 23 headers seal straight onto the tub's LEFT wall with their own silicone flange gaskets,
+    through TE's recommended panel cutouts, held by TE's 4 thread-forming screws each.
+  - Power wires leave through IP68 cable glands, the antennas through IP67 bulkheads; a membrane vent stops the
+    box breathing water in through its seals as it heats and cools.
+  - Nothing goes through the floor except 8 PEM flush-head studs (press-fit, sealed with a drop of sealant).
+  - Assembly: the board + spreader are lowered in SLIDE mm to the right of their final place, then slid left so
+    the header shrouds pass through the left wall (slotted spreader holes allow it).
 
-Reads, at run time: ../pmu-rev-f/mount_holes.json and the routed board if it exists (else the placed board).
+Sources for the connector numbers (all in mm):
+  TE customer drawing C-776087 rev E12 (header 776087 / 1-776087, 23 pos, right angle), sheets 1-2
+  TE application specification 114-16016 rev S3, figures 13a, 14 and 15
+
+Outputs (this folder):
+  tub_flat.dxf               5052-H32 0.080" flat pattern, layer CUT only (upload this)
+  tub_bends_reference.dxf    same + BEND lines, bend directions, hardware and weld notes (reference only)
+  lid.dxf                    5052-H32 0.080", flat
+  spreader_plate.dxf         6061-T6 0.250", flat, M3 holes to be tapped
+  lid_gasket.dxf             closed-cell silicone sponge 1/8" (3.2 mm), cut by a gasket shop or by hand
+  *.png                      previews and drawings
+  enclosure_summary.json     every position and check result
+
 Re-run after any board change:  python3 hw/enclosure/make_enclosure.py
 """
 import json
@@ -19,8 +34,10 @@ import ezdxf
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.patches import Circle, Polygon, Rectangle
+import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.patches import Circle as MCircle, Polygon as MPoly, Rectangle  # noqa: E402
+from shapely.geometry import Point, box as SB  # noqa: E402
+from shapely.ops import unary_union  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD_DIR = os.path.join(HERE, "..", "pmu-rev-f")
@@ -29,414 +46,491 @@ import pcbnew  # noqa: E402
 
 _cwd = os.getcwd()
 os.chdir(BOARD_DIR)
-import design as D  # noqa: E402
+import design as D  # noqa: E402,F401
 os.chdir(_cwd)
 
-# ------------------------------------------------------------------ inputs
-routed = os.path.join(BOARD_DIR, "m50-pmu-rev-f-routed.kicad_pcb")
-placed = os.path.join(BOARD_DIR, "m50-pmu-rev-f.kicad_pcb")
-BOARD_FILE = routed if os.path.exists(routed) else placed
-board = pcbnew.LoadBoard(BOARD_FILE)
+board = pcbnew.LoadBoard(os.path.join(BOARD_DIR, "m50-pmu-rev-f-routed.kicad_pcb"))
 mh = json.load(open(os.path.join(BOARD_DIR, "mount_holes.json")))
 BW, BH = mh["board_mm"]
 M3_HOLES = [(r, x, y) for r, x, y in mh["m3_holes"]]
 mm = pcbnew.ToMM
 
-# ------------------------------------------------------------------ geometry constants
-T_PLATE = 6.35          # 0.250" 6061-T6
-T_COVER = 2.032         # 0.080" 5052-H32
-MARGIN = 21.0           # plate margin around the board: room for the M6 corner bolts and the lid flange screws
-PW, PH = BW + 2 * MARGIN, BH + 2 * MARGIN
-OX, OY = MARGIN, MARGIN  # board origin on the plate (plate coords: origin top-left, y down)
-GAP = 4.0               # board edge to cover inner wall
-INNER_H = 50.0          # cover inside height (plate top to lid underside)
-FLANGE = 14.0           # cover flange width (outward, screws to the plate margin)
-MIN_BRIDGE = 3.5        # SendCutSend fiber-laser guide: min hole / bridge about 50 % of thickness -> 3.2 mm at 0.250"
-CLEAR = 2.0             # window clearance around through-hole pads
-STUD_WIN = 14.0         # round window under each M5 stud (nut + ring terminal)
-STUDS = ("J1", "J6", "J12", "J13")
-# SendCutSend 0.080" 5052 bend data: their blog example uses K = 0.43 and an inside radius of 0.050" (1.27 mm).
-# Their published tables disagree slightly (K 0.43-0.48); check the live bending calculator before ordering.
-K = 0.43
-R_IN = 1.27
-BA = math.pi / 2 * (R_IN + K * T_COVER)          # bend allowance, 90 deg
-OSSB = R_IN + T_COVER
-BD = 2 * OSSB - BA                                # bend deduction per 90 deg bend
+# ================================================================== sheet metal (SendCutSend 5052-H32 0.080")
+T = 2.032                      # 0.080"
+R_IN = 1.27                    # inside bend radius 0.050" (SendCutSend's published example for 0.080" 5052)
+K = 0.43                       # K-factor from the same example; their bending tool re-checks the flat
+BA = math.pi / 2 * (R_IN + K * T)       # bend allowance, 90 deg
+OSSB = R_IN + T                         # outside set-back
+WELD_GAP = 0.15                         # butt gap left at each corner seam for the weld
+
+# ================================================================== AMPSEAL 23 header, TE C-776087 E12 / 114-16016 S3
+TE = {
+    "cut_w": 44.25,       # panel cutout width 44.0-44.5 (C-776087 sheet 2)
+    "cut_h": 24.45,       # panel cutout height 24.2-24.7 (sheet 2; 114-16016 fig. 14 says 24.8-25.2: the drawing wins, sec. 2.3)
+    "cut_r": 6.70,        # corner radius 6.60-6.80
+    "hole_d": 3.05,       # 4 x 3.00-3.30 (low end: widens TE's 1.6 mm web to the cutout a little)
+    "top_pitch": 47.4,    # top screw pair (latch side, away from the PCB)
+    "bot_pitch": 50.4,    # bottom screw pair (PCB side)
+    "bot_above_cut": 5.0,  # bottom holes above the cutout's lower edge
+    "row_pitch": 18.1,    # bottom to top screw rows
+    "shroud_h": 23.6,     # shroud sits ON the PCB top surface and is 23.6 tall (sheet 1 front view + section A-A)
+    "flange_w": 60.8, "flange_h": 32.1,
+    "panel_to_tip": 19.3,  # panel inner face to shroud tip (section A-A)
+    "flange_gap": 0.75,   # panel inner face to the flange's sealing face, silicone bead compressed (section A-A)
+    "seal_to_row": 7.8,   # sealing face to the nearest pin row: 2.0 flange + 5.8 (section A-A)
+    "row_to_edge": 5.5,   # nearest pin row to the PCB edge: 2.85 hole 0.5 behind row 2, 9.0 to the edge (fig. 13a)
+    "panel_t": (2.0, 5.0),  # panel thickness; >2.0 needs a latch relief we can't machine, so 0.080" (2.03)
+    "screw": "2.5 mm thread-forming (EJOT DELTA PT 25x10 or WN 5451 2.5x10), 0.6-0.8 N-m, cross pattern",
+}
+HDR_ZC = TE["shroud_h"] / 2                                    # cutout centre above the PCB top: 11.8
+PANEL_TO_EDGE = TE["seal_to_row"] - TE["row_to_edge"] + TE["flange_gap"]   # wall inner face to PCB edge: 3.05
+
+# ================================================================== stack-up and placement (box coords, mm)
+# X: from the left wall's inner face to the right; Y: from the front wall's inner face toward the back;
+# Z: up from the floor's top surface. Board coords map as X = XB0 + x, Y = YB0 + y.
+T_SPREAD = 6.35                # 6061-T6 0.250"
+PAD = 1.0                      # insulating thermal gap pad between spreader and board (as in rev F docs)
+T_PCB = 1.6
+Z_PCB = T_SPREAD + PAD + T_PCB  # board top surface
+XB0 = PANEL_TO_EDGE
+YB0 = 15.0                     # front strip: room for two spreader studs and nuts, clear of the floor bend
+G_RIGHT = 25.0                 # wire bending room at the right (outputs 1-8, battery, 40 A studs)
+G_BACK = 25.0                  # and at the back (outputs 9-16, H-bridges, ground)
+XIN = round(XB0 + BW + G_RIGHT, 2)
+YIN = round(YB0 + BH + G_BACK, 2)
+ZTF = 46.0                     # top of the lid flange above the floor top
+FLW = 19.0                     # flange: wall inner face to flange edge
+GASKET = (4.5, 10.5)           # lid gasket band, measured out from the wall inner faces (flat land starts at OSSB)
+SCREW_D = 14.2                 # lid screws: wall inner face to hole centre (4.8 mm to the flange edge for PEM CLS-M3)
+GASKET_COMPRESSED = 2.2        # 3.2 mm sponge at about 30 %
+SLIDE = TE["panel_to_tip"] + 1.0   # sideways travel during assembly so the shroud tips clear the wall
+SPREAD_X = (3.5, round(XB0 + BW + 3.0, 2))
+SPREAD_Y = (1.5, round(YB0 + BH + 14.0, 2))
+LW = (ZTF - OSSB) - R_IN       # flat wall length between the two bends
+FL = FLW - OSSB                # flat flange length after its bend
+U_L0, U_R0, V_F0, V_B0 = R_IN, XIN - R_IN, R_IN, YIN - R_IN   # floor's flat region in the flat pattern
+
+# ================================================================== wall features (wall, along-wall coord, Z, kind, size)
+# Gland holes: metric ISO thread + 0.5 (M12 12.5, M16 16.5, M20 20.5). Keep-out = locknut / gland body across corners.
+GLAND = {"M12": (12.5, 18.0), "M16": (16.5, 24.0), "M20": (20.5, 30.0), "SMA": (6.5, 12.0)}
+Z_GLAND = 24.0
+WALL_FEATURES = [
+    # right wall (X = XIN), along-wall coord = Y
+    ("right", 36.0, Z_GLAND, "M20", "outputs 1-4 (4-hole seal insert, 12 AWG)"),
+    ("right", 70.0, Z_GLAND, "M20", "outputs 5-8 (4-hole seal insert, 12 AWG)"),
+    ("right", 104.0, Z_GLAND, "M20", "battery + (single, 6-12 mm cable)"),
+    ("right", 134.0, Z_GLAND, "M16", "OUT17 / HC1 40 A (single, 8 AWG)"),
+    ("right", 160.0, Z_GLAND, "M16", "OUT18 / HC2 40 A (single, 8 AWG)"),
+    # back wall (Y = YIN), along-wall coord = X
+    ("back", 60.0, Z_GLAND, "M20", "ground (single, 6-12 mm cable)"),
+    ("back", 100.0, Z_GLAND, "M20", "H-bridge 1A/1B/2A/2B (4-hole insert)"),
+    ("back", 145.0, Z_GLAND, "M20", "outputs 9-12 (4-hole insert)"),
+    ("back", 178.0, Z_GLAND, "M20", "outputs 13-16 (4-hole insert)"),
+    # front wall (Y = 0), along-wall coord = X
+    ("front", 60.0, 34.0, "SMA", "Wi-Fi antenna bulkhead (RP-SMA, IP67, u.FL pigtail)"),
+    ("front", 82.0, 34.0, "SMA", "GPS antenna bulkhead (SMA, IP67, u.FL pigtail)"),
+    ("front", 200.0, 30.0, "M12", "pressure-equalising vent (M12x1.5 membrane, IP67/IP68)"),
+]
+# floor studs (PEM flush-head, press-fit): spreader hold-down M4 (pointing up), car mounting M5 (pointing down)
+STUD_UP = [(50.0, 9.0), (150.0, 9.0), (50.0, round(YB0 + BH + 7.0, 2)), (150.0, round(YB0 + BH + 7.0, 2))]
+STUD_DOWN = [(15.0, 15.0), (XIN - 15.0, 15.0), (15.0, YIN - 15.0), (XIN - 15.0, YIN - 15.0)]
+PEM = {"CLS-M3-1": 4.22, "FH-M4": 4.0, "FH-M5": 5.0}   # PEM standard sheet hole sizes (+0.08)
 
 
-def P(x, y):
-    """Board coords -> plate coords."""
-    return x + OX, y + OY
+# ================================================================== geometry helpers
+def headers():
+    out = []
+    for ref in ("J20", "J21", "J22"):
+        f = board.FindFootprintByReference(ref)
+        ys = [mm(p.GetPosition().y) for p in f.Pads() if p.GetNumber() in ("1", "8")]
+        out.append((ref, f.GetValue(), YB0 + sum(ys) / 2))
+    return out
 
 
-# ------------------------------------------------------------------ through-hole windows in the base plate
+HEADERS = headers()
+Z_HDR = Z_PCB + HDR_ZC
+
+
+def wall_uv(wall, a, z):
+    s = z - R_IN
+    return {"left": (U_L0 - BA - s, a), "right": (U_R0 + BA + s, a),
+            "front": (a, V_F0 - BA - s), "back": (a, V_B0 + BA + s)}[wall]
+
+
+def flange_uv(wall, a, d):
+    t = d - OSSB
+    return {"left": (U_L0 - 2 * BA - LW - t, a), "right": (U_R0 + 2 * BA + LW + t, a),
+            "front": (a, V_F0 - 2 * BA - LW - t), "back": (a, V_B0 + 2 * BA + LW + t)}[wall]
+
+
+def rrect_pts(cx, cy, w, h, r, n=10):
+    """Rounded rectangle as a point list (for shapely and plots)."""
+    pts = []
+    for (qx, qy, a0) in ((cx + w / 2 - r, cy + h / 2 - r, 0), (cx - w / 2 + r, cy + h / 2 - r, 90),
+                         (cx - w / 2 + r, cy - h / 2 + r, 180), (cx + w / 2 - r, cy - h / 2 + r, 270)):
+        for i in range(n + 1):
+            t = math.radians(a0 + 90 * i / n)
+            pts.append((qx + r * math.cos(t), qy + r * math.sin(t)))
+    return pts
+
+
+# ================================================================== tub flat pattern
+def tub_panels():
+    g = WELD_GAP
+    P = {
+        "floor": SB(U_L0, V_F0, U_R0, V_B0),
+        "bend floor-left": SB(U_L0 - BA, V_F0, U_L0, V_B0), "bend floor-right": SB(U_R0, V_F0, U_R0 + BA, V_B0),
+        "bend floor-front": SB(U_L0, V_F0 - BA, U_R0, V_F0), "bend floor-back": SB(U_L0, V_B0, U_R0, V_B0 + BA),
+        # left/right walls run the full outside depth; front/back walls butt between them (weld gap g)
+        "wall left": SB(U_L0 - BA - LW, -T, U_L0 - BA, YIN + T),
+        "wall right": SB(U_R0 + BA, -T, U_R0 + BA + LW, YIN + T),
+        "wall front": SB(g, V_F0 - BA - LW, XIN - g, V_F0 - BA),
+        "wall back": SB(g, V_B0 + BA, XIN - g, V_B0 + BA + LW),
+        "bend left-flange": SB(U_L0 - 2 * BA - LW, -T, U_L0 - BA - LW, YIN + T),
+        "bend right-flange": SB(U_R0 + BA + LW, -T, U_R0 + 2 * BA + LW, YIN + T),
+        "bend front-flange": SB(g, V_F0 - 2 * BA - LW, XIN - g, V_F0 - BA - LW),
+        "bend back-flange": SB(g, V_B0 + BA + LW, XIN - g, V_B0 + 2 * BA + LW),
+        # flange ring: left/right flanges own the corner squares; front/back flanges reach into the bend corners
+        "flange left": SB(U_L0 - 2 * BA - LW - FL, -FLW, U_L0 - 2 * BA - LW, YIN + FLW),
+        "flange right": SB(U_R0 + 2 * BA + LW, -FLW, U_R0 + 2 * BA + LW + FL, YIN + FLW),
+        "flange front": SB(-OSSB + g, V_F0 - 2 * BA - LW - FL, XIN + OSSB - g, V_F0 - 2 * BA - LW),
+        "flange back": SB(-OSSB + g, V_B0 + 2 * BA + LW, XIN + OSSB - g, V_B0 + 2 * BA + LW + FL),
+    }
+    return P
+
+
+PANELS = tub_panels()
+BEND_LINES = [  # (label, (u0, v0, u1, v1), direction seen from the inside face)
+    ("floor-left 90 UP", (U_L0 - BA / 2, V_F0, U_L0 - BA / 2, V_B0)),
+    ("floor-right 90 UP", (U_R0 + BA / 2, V_F0, U_R0 + BA / 2, V_B0)),
+    ("floor-front 90 UP", (U_L0, V_F0 - BA / 2, U_R0, V_F0 - BA / 2)),
+    ("floor-back 90 UP", (U_L0, V_B0 + BA / 2, U_R0, V_B0 + BA / 2)),
+    ("left flange 90 DOWN", (U_L0 - 1.5 * BA - LW, -T, U_L0 - 1.5 * BA - LW, YIN + T)),
+    ("right flange 90 DOWN", (U_R0 + 1.5 * BA + LW, -T, U_R0 + 1.5 * BA + LW, YIN + T)),
+    ("front flange 90 DOWN", (WELD_GAP, V_F0 - 1.5 * BA - LW, XIN - WELD_GAP, V_F0 - 1.5 * BA - LW)),
+    ("back flange 90 DOWN", (WELD_GAP, V_B0 + 1.5 * BA + LW, XIN - WELD_GAP, V_B0 + 1.5 * BA + LW)),
+]
+
+# ---------------------------------------------------------------- features (flat coords) for the tub
+FEATURES = []   # dicts: name, shape ('circle'|'rrect'), u, v, d | (w, h, r), panel, kind, note
+
+
+def add_circle(name, uv, d, panel, kind, note=""):
+    FEATURES.append({"name": name, "shape": "circle", "u": uv[0], "v": uv[1], "d": d, "panel": panel,
+                     "kind": kind, "note": note})
+
+
+# TE header cutouts + screw holes on the left wall
+for ref, val, yc in HEADERS:
+    u, v = wall_uv("left", yc, Z_HDR)
+    FEATURES.append({"name": f"{ref} cutout", "shape": "rrect", "u": u, "v": v,
+                     "w": TE["cut_h"], "h": TE["cut_w"], "r": TE["cut_r"], "panel": "wall left", "kind": "TE cutout",
+                     "note": f"{ref} {val}: 44.25 x 24.45 R6.7, centre Y {yc:.2f} Z {Z_HDR:.2f}"})
+    z_bot = Z_HDR - TE["cut_h"] / 2 + TE["bot_above_cut"]
+    z_top = z_bot + TE["row_pitch"]
+    for s in (-1, 1):
+        add_circle(f"{ref} screw top", wall_uv("left", yc + s * TE["top_pitch"] / 2, z_top), TE["hole_d"], "wall left", "TE screw")
+        add_circle(f"{ref} screw bottom", wall_uv("left", yc + s * TE["bot_pitch"] / 2, z_bot), TE["hole_d"], "wall left", "TE screw")
+
+for wall, a, z, kind, note in WALL_FEATURES:
+    add_circle(f"{wall} {kind} @{a:g}", wall_uv(wall, a, z), GLAND[kind][0], f"wall {wall}", kind, note)
+
+
+def lid_screws():
+    """Lid screw positions (box X, Y) around the flange ring, at most 50 mm apart, corners included."""
+    pts = []
+    x0, x1, y0, y1 = -SCREW_D, XIN + SCREW_D, -SCREW_D, YIN + SCREW_D
+    nx = math.ceil((x1 - x0) / 50.0)
+    ny = math.ceil((y1 - y0) / 50.0)
+    for i in range(nx + 1):
+        x = x0 + (x1 - x0) * i / nx
+        pts += [(x, y0), (x, y1)]
+    for j in range(1, ny):
+        y = y0 + (y1 - y0) * j / ny
+        pts += [(x0, y), (x1, y)]
+    return pts
+
+
+LID_SCREWS = lid_screws()
+
+
+def screw_flange(x, y):
+    """Which flange a lid screw sits on, and its flange coords."""
+    if x < 0:
+        return "left", y, -x
+    if x > XIN:
+        return "right", y, x - XIN
+    if y < 0:
+        return "front", x, -y
+    return "back", x, y - YIN
+
+
+for (x, y) in LID_SCREWS:
+    w, a, d = screw_flange(x, y)
+    add_circle("lid screw PEM CLS-M3-1", flange_uv(w, a, d), PEM["CLS-M3-1"], f"flange {w}", "PEM nut")
+
+for (x, y) in STUD_UP:
+    add_circle("spreader stud PEM FH-M4-12 (up)", (x, y), PEM["FH-M4"], "floor", "PEM stud up")
+for (x, y) in STUD_DOWN:
+    add_circle("mounting stud PEM FH-M5-15 (down)", (x, y), PEM["FH-M5"], "floor", "PEM stud down")
+
+
+def feature_geom(f):
+    if f["shape"] == "circle":
+        return Point(f["u"], f["v"]).buffer(f["d"] / 2, 32)
+    from shapely.geometry import Polygon
+    return Polygon(rrect_pts(f["u"], f["v"], f["w"], f["h"], f["r"]))
+
+
+# ================================================================== checks
+def check_tub():
+    issues = []
+    panels = list(PANELS.items())
+    for i, (na, a) in enumerate(panels):          # panels must not overlap in the flat (only touch)
+        for nb, b in panels[i + 1:]:
+            ov = a.intersection(b).area
+            if ov > 1e-6:
+                issues.append(f"flat overlap {na} / {nb}: {ov:.3f} mm2")
+    bends = unary_union([p for n, p in PANELS.items() if n.startswith("bend")])
+    for f in FEATURES:
+        g = feature_geom(f)
+        pan = PANELS[f["panel"]]
+        if not pan.buffer(-T).contains(g):        # at least one material thickness to the panel edge
+            issues.append(f"{f['name']}: closer than {T:.2f} mm to the edge of {f['panel']}")
+        dist_bend = g.distance(bends)
+        if dist_bend < 2.5 * T:                   # keep holes 2.5 x thickness from a bend zone (no distortion)
+            issues.append(f"{f['name']}: {dist_bend:.1f} mm from a bend (want {2.5 * T:.1f})")
+        f["dist_bend"] = round(dist_bend, 2)
+    for i, fa in enumerate(FEATURES):             # web between holes >= thickness
+        ga = feature_geom(fa)
+        for fb in FEATURES[i + 1:]:
+            d = ga.distance(feature_geom(fb))
+            if d < T and {fa["kind"], fb["kind"]} != {"TE screw", "TE cutout"}:
+                issues.append(f"{fa['name']} / {fb['name']}: web {d:.2f} mm")
+    # TE screw to cutout webs are TE's own layout (about 1.7-2.1 mm); report them separately
+    te_webs = []
+    for fa in FEATURES:
+        if fa["kind"] == "TE screw":
+            te_webs.append(min(feature_geom(fa).distance(feature_geom(fb)) for fb in FEATURES if fb["kind"] == "TE cutout"))
+    return issues, (round(min(te_webs), 2) if te_webs else None)
+
+
+def check_inside():
+    """3-D clearance checks inside the box (box coords)."""
+    issues, notes = [], []
+    # gland / bulkhead keep-outs: inside the wall's flat part, apart from each other
+    for wall, a, z, kind, note in WALL_FEATURES:
+        r = GLAND[kind][1] / 2
+        span = YIN if wall in ("left", "right") else XIN
+        if z - r < OSSB or z + r > ZTF - OSSB:
+            issues.append(f"{wall} {kind} @{a}: nut keep-out Z {z - r:.1f}-{z + r:.1f} outside the flat wall ({OSSB:.1f}-{ZTF - OSSB:.1f})")
+        if a - r < OSSB or a + r > span - OSSB:
+            issues.append(f"{wall} {kind} @{a}: too close to a corner")
+    same = {}
+    for wall, a, z, kind, note in WALL_FEATURES:
+        same.setdefault(wall, []).append((a, z, GLAND[kind][1] / 2))
+    for wall, lst in same.items():
+        for i, (a1, z1, r1) in enumerate(lst):
+            for a2, z2, r2 in lst[i + 1:]:
+                if math.hypot(a1 - a2, z1 - z2) < r1 + r2 + 1.0:
+                    issues.append(f"{wall}: glands at {a1} and {a2} overlap (keep-outs)")
+    # header flanges inside the wall, clear of the corners and the floor bend
+    for ref, val, yc in HEADERS:
+        y0, y1 = yc - TE["flange_w"] / 2, yc + TE["flange_w"] / 2
+        z0, z1 = Z_HDR - TE["flange_h"] / 2, Z_HDR + TE["flange_h"] / 2
+        if y0 < OSSB + 1 or y1 > YIN - OSSB - 1:
+            issues.append(f"{ref}: flange Y {y0:.1f}-{y1:.1f} runs into a corner")
+        if z0 < OSSB:
+            issues.append(f"{ref}: flange bottom Z {z0:.1f} in the floor bend")
+        if z1 > ZTF - OSSB:
+            issues.append(f"{ref}: flange top Z {z1:.1f} in the flange bend")
+        notes.append(f"{ref}: flange Y {y0:.1f}-{y1:.1f}, Z {z0:.1f}-{z1:.1f}; cutout Z {Z_HDR - TE['cut_h'] / 2:.2f}-{Z_HDR + TE['cut_h'] / 2:.2f}")
+        # spreader stays clear of the flange (flange is 0.75-2.75 mm from the wall, spreader starts SPREAD_X[0])
+        if z0 < T_SPREAD and SPREAD_X[0] < TE["flange_gap"] + 2.0:
+            issues.append(f"{ref}: flange hits the spreader")
+    # assembly slide: at the lowering position the board + spreader must fit, and the shroud tips clear the wall
+    right_at_lower = max(XB0 + BW, SPREAD_X[1]) + SLIDE
+    if right_at_lower > XIN - 0.5:
+        issues.append(f"slide: board/spreader reach X {right_at_lower:.1f} at the lowering position, wall at {XIN}")
+    notes.append(f"slide {SLIDE:.1f} mm: at the lowering position the right edge is {XIN - right_at_lower:.1f} mm from the right wall")
+    # tallest parts under the lid
+    lid_under = ZTF + GASKET_COMPRESSED
+    tall = Z_HDR + TE["flange_h"] / 2
+    notes.append(f"inside height floor to lid {lid_under:.1f} mm; header flange top {tall:.1f} mm")
+    if tall > ZTF - OSSB:
+        issues.append("header flange reaches the lid flange bend")
+    # board components: tallest courtyard height is not in the board file; check the known tall parts instead
+    notes.append(f"board top at Z {Z_PCB:.2f}; M5 studs + ring terminal + nut need about 20 mm -> Z {Z_PCB + 20:.1f}")
+    # spreader studs sit outside the board
+    for (x, y) in STUD_UP:
+        inside = XB0 <= x <= XB0 + BW and YB0 <= y <= YB0 + BH
+        if inside:
+            issues.append(f"spreader stud at {x},{y} is under the board")
+    return issues, notes
+
+
+# ================================================================== DXF writers
+def new_doc():
+    doc = ezdxf.new("R2010", setup=True)
+    doc.units = ezdxf.units.MM
+    doc.header["$INSUNITS"] = 4
+    for name, color in (("CUT", 7), ("BEND", 1), ("NOTES", 3), ("HARDWARE", 5)):
+        if name not in doc.layers:
+            doc.layers.add(name, color=color)
+    return doc
+
+
+def add_shapely(msp, geom, layer):
+    polys = [geom] if geom.geom_type == "Polygon" else list(geom.geoms)
+    for p in polys:
+        msp.add_lwpolyline(list(p.exterior.coords), close=True, dxfattribs={"layer": layer})
+        for ring in p.interiors:
+            msp.add_lwpolyline(list(ring.coords), close=True, dxfattribs={"layer": layer})
+
+
+def add_rrect(msp, cx, cy, w, h, r, layer):
+    """Rounded rectangle with true arcs (bulges)."""
+    b = math.tan(math.radians(90) / 4)
+    x0, x1, y0, y1 = cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2
+    pts = [(x0 + r, y0, 0), (x1 - r, y0, b), (x1, y0 + r, 0), (x1, y1 - r, b), (x1 - r, y1, 0), (x0 + r, y1, b),
+           (x0, y1 - r, 0), (x0, y0 + r, b)]
+    msp.add_lwpolyline([(x, y, 0, 0, bb) for x, y, bb in pts], format="xyseb", close=True, dxfattribs={"layer": layer})
+
+
+def write_tub():
+    outline = unary_union(list(PANELS.values()))
+    assert outline.geom_type == "Polygon" and not outline.interiors, "tub flat is not one piece"
+    for ref_layers, path in ((False, "tub_flat.dxf"), (True, "tub_bends_reference.dxf")):
+        doc = new_doc()
+        msp = doc.modelspace()
+        add_shapely(msp, outline, "CUT")
+        for f in FEATURES:
+            if f["shape"] == "circle":
+                msp.add_circle((f["u"], f["v"]), f["d"] / 2, dxfattribs={"layer": "CUT"})
+            else:
+                add_rrect(msp, f["u"], f["v"], f["w"], f["h"], f["r"], "CUT")
+        if ref_layers:
+            for label, (u0, v0, u1, v1) in BEND_LINES:
+                msp.add_line((u0, v0), (u1, v1), dxfattribs={"layer": "BEND", "linetype": "DASHED"})
+                msp.add_text(label, height=3.0, dxfattribs={"layer": "BEND"}).set_placement(
+                    ((u0 + u1) / 2 + 2, (v0 + v1) / 2 + 2))
+            for f in FEATURES:
+                if f["kind"].startswith("PEM"):
+                    msp.add_text(f["name"].split(" (")[0].replace("lid screw ", ""), height=1.6,
+                                 dxfattribs={"layer": "HARDWARE"}).set_placement((f["u"] + 3, f["v"]))
+            y = outline.bounds[1] - 8
+            for line in NOTES_TUB:
+                msp.add_text(line, height=3.0, dxfattribs={"layer": "NOTES"}).set_placement((outline.bounds[0], y))
+                y -= 5
+        doc.saveas(os.path.join(HERE, path))
+    return outline
+
+
+NOTES_TUB = [
+    "TUB: 5052-H32 aluminium 0.080 in (2.03 mm). View = INSIDE face toward you.",
+    "BENDS: 4 x floor-to-wall 90 UP (toward you), then 4 x wall-to-flange 90 DOWN (away). Inside radius 0.050 in.",
+    "WELD (SendCutSend welding): all 4 vertical corner seams and all 4 flange corner seams, continuous, watertight;",
+    "  close the corner relief gaps; grind the flange-top welds flush (the lid gasket sits there).",
+    "HARDWARE: PEM CLS-M3-1 nuts in all flange holes, flush on the flange TOP (inside face, toward you);",
+    "  PEM FH-M4-12 studs x4 pointing UP into the box; PEM FH-M5-15 studs x4 pointing DOWN (heads flush inside).",
+    "Left wall: 3 x TE AMPSEAL 23 panel cutouts per TE C-776087 sheet 2 - do not powder coat the inside of that wall.",
+]
+
+
+def write_lid():
+    doc = new_doc()
+    msp = doc.modelspace()
+    add_rrect(msp, XIN / 2, YIN / 2, XIN + 2 * FLW, YIN + 2 * FLW, 4.0, "CUT")
+    for (x, y) in LID_SCREWS:
+        msp.add_circle((x, y), 1.7, dxfattribs={"layer": "CUT"})          # M3 clearance 3.4
+    doc.saveas(os.path.join(HERE, "lid.dxf"))
+
+
+def write_gasket():
+    doc = new_doc()
+    msp = doc.modelspace()
+    g0, g1 = GASKET
+    add_rrect(msp, XIN / 2, YIN / 2, XIN + 2 * g1, YIN + 2 * g1, g1, "CUT")
+    add_rrect(msp, XIN / 2, YIN / 2, XIN + 2 * g0, YIN + 2 * g0, g0, "CUT")
+    doc.saveas(os.path.join(HERE, "lid_gasket.dxf"))
+
+
+# ---------------------------------------------------------------- spreader plate (6061-T6 0.250")
+STUD_WIN = 14.0
+STUDS_BOARD = ("J1", "J6", "J12", "J13")
+CLEAR = 2.0
+MIN_BRIDGE = 3.5
+
+
 def tht_windows():
-    """One rectangle per footprint around its through-hole pads (studs get a round window)."""
+    """Pin windows under every through-hole part (box coords): the pins stick out ~2.4 mm below the board."""
     rects, circles = [], []
     for f in board.GetFootprints():
         ref = f.GetReference()
         if ref[:1] == "H" and ref[1:].isdigit():
-            continue                                   # mounting holes are clamp screws, not pins
+            continue
         pads = [p for p in f.Pads() if p.GetAttribute() in (pcbnew.PAD_ATTRIB_PTH, pcbnew.PAD_ATTRIB_NPTH)]
         if not pads:
             continue
-        if ref in STUDS:
+        if ref in STUDS_BOARD:
             c = f.GetPosition()
-            circles.append((ref, *P(mm(c.x), mm(c.y)), STUD_WIN / 2))
+            circles.append((ref, XB0 + mm(c.x), YB0 + mm(c.y), STUD_WIN / 2))
             continue
         x0 = min(mm(p.GetPosition().x) - mm(max(p.GetSize().x, p.GetDrillSize().x)) / 2 for p in pads) - CLEAR
         x1 = max(mm(p.GetPosition().x) + mm(max(p.GetSize().x, p.GetDrillSize().x)) / 2 for p in pads) + CLEAR
         y0 = min(mm(p.GetPosition().y) - mm(max(p.GetSize().y, p.GetDrillSize().x)) / 2 for p in pads) - CLEAR
         y1 = max(mm(p.GetPosition().y) + mm(max(p.GetSize().y, p.GetDrillSize().x)) / 2 for p in pads) + CLEAR
-        rects.append([ref, *P(x0, y0), *P(x1, y1), (*P(x0 + CLEAR, y0 + CLEAR), *P(x1 - CLEAR, y1 - CLEAR))])
-    # merge windows that come closer than the minimum bridge
-    merged = True
-    while merged:
-        merged = False
-        for i in range(len(rects)):
-            for j in range(i + 1, len(rects)):
-                a, b = rects[i], rects[j]
-                if a[1] - MIN_BRIDGE < b[3] and b[1] - MIN_BRIDGE < a[3] and a[2] - MIN_BRIDGE < b[4] and b[2] - MIN_BRIDGE < a[4]:
-                    pa, pb = a[5], b[5]
-                    rects[i] = [a[0] + "+" + b[0], min(a[1], b[1]), min(a[2], b[2]), max(a[3], b[3]), max(a[4], b[4]),
-                                (min(pa[0], pb[0]), min(pa[1], pb[1]), max(pa[2], pb[2]), max(pa[3], pb[3]))]
-                    rects.pop(j)
-                    merged = True
-                    break
-            if merged:
-                break
-    return rects, circles
+        rects.append(SB(XB0 + x0, YB0 + y0, XB0 + x1, YB0 + y1))
+    # merge windows closer than the minimum bridge
+    merged = unary_union([r.buffer(MIN_BRIDGE / 2, join_style=2) for r in rects]).buffer(-MIN_BRIDGE / 2, join_style=2)
+    wins = [merged] if merged.geom_type == "Polygon" else list(merged.geoms)
+    return [w.envelope for w in wins], circles
 
 
-WIN_RECTS, WIN_CIRCLES = tht_windows()
-
-
-def pull_in_windows(holes, r_hole):
-    """Where a clamp hole sits closer than MIN_BRIDGE to a window, move that window edge in (keeping at least
-    0.8 mm clearance to the pins)."""
-    for w in WIN_RECTS:
-        px0, py0, px1, py1 = w[5]
-        for (hx, hy) in holes:
-            for _ in range(2):
-                dx = max(w[1] - hx, 0, hx - w[3])
-                dy = max(w[2] - hy, 0, hy - w[4])
-                if math.hypot(dx, dy) - r_hole >= MIN_BRIDGE:
-                    break
-                need = MIN_BRIDGE + r_hole
-                if hx < w[1] and dy == 0:
-                    w[1] = min(hx + need, px0 - 0.8)
-                elif hx > w[3] and dy == 0:
-                    w[3] = max(hx - need, px1 + 0.8)
-                elif hy < w[2]:
-                    w[2] = min(hy + need, py0 - 0.8)
-                elif hy > w[4]:
-                    w[4] = max(hy - need, py1 + 0.8)
-                else:
-                    break
-
-# ------------------------------------------------------------------ plate holes
-CAR_HOLES = [(7.5, 7.5), (PW - 7.5, 7.5), (7.5, PH - 7.5), (PW - 7.5, PH - 7.5)]   # M6 to the car: 6.5 mm
-WALL_OUT = MARGIN - GAP - T_COVER                       # cover wall outer face, from the plate edge
-FL_MID = WALL_OUT - (R_IN + T_COVER + FLANGE) / 2       # centre of the flange's flat part (after its bend), from the plate edge
-# the left wall has notches for the three sealed connectors; keep lid screws in the gaps between them
-SC_NOTCH = {r: (y0 - 8.7, y0 + 36.7) for r, y0 in D.SC_Y0.items()}   # shroud span along the edge, board y, +1 mm
-lid_left = [(SC_NOTCH["J20"][1] + SC_NOTCH["J21"][0]) / 2, (SC_NOTCH["J21"][1] + SC_NOTCH["J22"][0]) / 2]
-LID_HOLES = []
-for xb in (55.0, 95.0, 135.0, 175.0):                   # top and bottom flanges (clear of the USB-C notch)
-    LID_HOLES += [(OX + xb, FL_MID), (OX + xb, PH - FL_MID)]
-for yb in (28.0, 76.0, 124.0, 172.0):                   # right flange
-    LID_HOLES.append((PW - FL_MID, OY + yb))
-for yb in lid_left:                                     # left flange: only between the connector notches
-    LID_HOLES.append((FL_MID, OY + yb))
-LID_TAP = 4.2                                           # M5 tap drill in the plate (SendCutSend tapping: M5x0.8)
-LID_CLR = 5.5                                           # M5 clearance in the cover flange
-M3_CLR = 3.4
-
-
-def check_spacing():
-    global OUTLINE
-    from shapely.geometry import Point, Polygon as SP, box as SB
-    OUTLINE = SP(plate_outline_cached)
-    """Report any two plate cuts closer than MIN_BRIDGE (and cuts too close to the plate edge)."""
-    feats = [("M3 " + r, *P(x, y), M3_CLR / 2) for r, x, y in M3_HOLES]
-    feats += [("car", x, y, 3.25) for x, y in CAR_HOLES] + [("lid", x, y, LID_TAP / 2) for x, y in LID_HOLES]
-    feats += [(f"stud {r}", x, y, rr) for r, x, y, rr in WIN_CIRCLES]
+def spreader():
+    plate = SB(SPREAD_X[0], SPREAD_Y[0], SPREAD_X[1], SPREAD_Y[1])
+    taps = [(r, XB0 + x, YB0 + y) for r, x, y in M3_HOLES]
+    slots = [SB(x - SLIDE, y - 2.3, x, y + 2.3).buffer(2.3, 16) for (x, y) in STUD_UP]   # assembly-slide slots, 4.6 wide
+    rects, circles = tht_windows()
+    wins = list(rects) + [Point(x, y).buffer(r, 32) for _, x, y, r in circles]
+    # a window closer than MIN_BRIDGE to the plate edge is opened out to the edge (a notch: the spreader isn't a seal)
+    px0, py0, px1, py1 = plate.bounds
+    cut = []
+    for w in wins:
+        x0, y0, x1, y1 = w.bounds
+        if x0 - px0 < MIN_BRIDGE:
+            w = w.union(SB(px0 - 1, y0, x1, y1))
+        if px1 - x1 < MIN_BRIDGE:
+            w = w.union(SB(x0, y0, px1 + 1, y1))
+        if y0 - py0 < MIN_BRIDGE:
+            w = w.union(SB(x0, py0 - 1, x1, y1))
+        if py1 - y1 < MIN_BRIDGE:
+            w = w.union(SB(x0, y0, x1, py1 + 1))
+        cut.append(w)
+    body = plate.difference(unary_union(cut + slots))
     issues = []
-
-    def rect_dist(r, x, y):
-        dx = max(r[1] - x, 0, x - r[3])
-        dy = max(r[2] - y, 0, y - r[4])
-        return math.hypot(dx, dy)
-    for i, a in enumerate(feats):
-        for b in feats[i + 1:]:
-            d = math.hypot(a[1] - b[1], a[2] - b[2]) - a[3] - b[3]
-            if d < MIN_BRIDGE:
-                issues.append(f"{a[0]} / {b[0]}: {d:.1f} mm")
-        for r in WIN_RECTS:
-            d = rect_dist(r, a[1], a[2]) - a[3]
-            if d < MIN_BRIDGE:
-                issues.append(f"{a[0]} / window {r[0]}: {d:.1f} mm")
-        edge = OUTLINE.exterior.distance(Point(a[1], a[2])) - a[3]
-        if edge < MIN_BRIDGE:
-            issues.append(f"{a[0]} / plate edge: {edge:.1f} mm")
-    for i, a in enumerate(WIN_RECTS):
-        for b in WIN_RECTS[i + 1:]:
-            dx = max(a[1] - b[3], b[1] - a[3], 0)
-            dy = max(a[2] - b[4], b[2] - a[4], 0)
-            if max(dx, dy) < MIN_BRIDGE and math.hypot(dx, dy) < MIN_BRIDGE:
-                issues.append(f"window {a[0]} / window {b[0]}")
-        edge = OUTLINE.exterior.distance(SB(a[1], a[2], a[3], a[4]))
-        if edge < MIN_BRIDGE:
-            issues.append(f"window {a[0]} / plate edge: {edge:.1f} mm")
-    return issues
-
-
-def plate_outline():
-    """Plate outline (plate coords): rounded rectangle with relief notches in the left margin under the three
-    sealed connectors (room for the mating plug's skirt) and in the top margin under the USB-C plug."""
-    from shapely.geometry import box as SB
-    g = SB(3, 3, PW - 3, PH - 3).buffer(3, 16)
-    for (y0, y1) in SC_NOTCH.values():
-        g = g.difference(SB(-1, OY + y0, OX - 1.5, OY + y1))
-    g = g.difference(SB(OX + 36.0 - 7.0, -1, OX + 36.0 + 7.0, OY - 1.5))
-    # a pin window that would leave less than MIN_BRIDGE to the outline becomes part of the notch instead
-    for w in list(WIN_RECTS):
-        wb = SB(w[1], w[2], w[3], w[4])
-        if g.exterior.distance(wb) < MIN_BRIDGE:
-            g = g.difference(wb.union(SB(w[1], -1, w[3], w[2] + 0.1)) if w[2] < OY else wb)
-            WIN_RECTS.remove(w)
-            MERGED.append(w[0])
-    return list(g.exterior.coords)[:-1]
-
-
-MERGED = []
-
-
-# ------------------------------------------------------------------ DXF helpers (DXF is y-up: flip)
-def new_doc():
-    doc = ezdxf.new("R2010", setup=True)
-    doc.units = ezdxf.units.MM
-    doc.header["$INSUNITS"] = 4
-    return doc
-
-
-def rounded_rect(msp, x0, y0, x1, y1, r, layer, H):
-    """Closed polyline with corner radius r (plate coords, y down -> DXF y up)."""
-    b = math.tan(math.radians(90) / 4)          # bulge for a 90 deg arc
-    pts = [(x0 + r, y0, 0), (x1 - r, y0, b), (x1, y0 + r, 0), (x1, y1 - r, b), (x1 - r, y1, 0), (x0 + r, y1, b),
-           (x0, y1 - r, 0), (x0, y0 + r, b)]
-    msp.add_lwpolyline([(x, H - y, 0, 0, -bb) for x, y, bb in pts], format="xyseb", close=True, dxfattribs={"layer": layer})
-
-
-def rect(msp, x0, y0, x1, y1, layer, H, r=0.8):
-    if r > 0:
-        rounded_rect(msp, x0, y0, x1, y1, min(r, (x1 - x0) / 2.01, (y1 - y0) / 2.01), layer, H)
-    else:
-        msp.add_lwpolyline([(x0, H - y0), (x1, H - y0), (x1, H - y1), (x0, H - y1)], close=True, dxfattribs={"layer": layer})
-
-
-def circle(msp, x, y, r, layer, H):
-    msp.add_circle((x, H - y), r, dxfattribs={"layer": layer})
-
-
-# ------------------------------------------------------------------ 1. base plate
-def make_plate():
+    if body.geom_type != "Polygon":
+        issues.append("spreader: windows split the plate into pieces")
+        body = max(body.geoms, key=lambda g: g.area)
+    for r, x, y in taps:
+        hole = Point(x, y).buffer(1.25, 32)
+        if body.exterior.distance(hole) < MIN_BRIDGE or any(hole.distance(Point(*ri.coords[0]).buffer(0)) < 0 for ri in body.interiors):
+            pass
+        clear = min([body.exterior.distance(hole)] + [hole.distance(SB(*ri.bounds)) for ri in body.interiors])
+        if clear < 2.5:
+            issues.append(f"spreader: M3 hole {r} only {clear:.1f} mm from a window/edge")
     doc = new_doc()
-    doc.layers.add("CUT", color=7)
     msp = doc.modelspace()
-    global plate_outline_cached
-    plate_outline_cached = plate_outline()
-    msp.add_lwpolyline([(x, PH - y) for x, y in plate_outline_cached], close=True, dxfattribs={"layer": "CUT"})
-    for _, x, y in M3_HOLES:
-        circle(msp, *P(x, y), M3_CLR / 2, "CUT", PH)
-    for x, y in CAR_HOLES:
-        circle(msp, x, y, 6.5 / 2, "CUT", PH)
-    for x, y in LID_HOLES:
-        circle(msp, x, y, LID_TAP / 2, "CUT", PH)
-    for _, x0, y0, x1, y1, _ in WIN_RECTS:
-        rect(msp, x0, y0, x1, y1, "CUT", PH, r=1.0)
-    for _, x, y, r in WIN_CIRCLES:
-        circle(msp, x, y, r, "CUT", PH)
-    doc.saveas(os.path.join(HERE, "base_plate.dxf"))
-
-
-# ------------------------------------------------------------------ 2. cover flat pattern
-# Cover inside = board + GAP on every side. Sides: N (top edge of the board, y=0), S (bottom), W (left), E (right).
-CI_X, CI_Y = BW + 2 * GAP, BH + 2 * GAP                 # inside length / width
-CO_X, CO_Y = CI_X + 2 * T_COVER, CI_Y + 2 * T_COVER     # outside
-CO_H = INNER_H + T_COVER                                 # wall outside height (plate to lid top)
-# flat lengths (outside mold line minus bend deductions)
-# Bend-line layout along one axis (flat pattern, outward from the centre):
-#   top panel flat length  = CO - 2*OSSB          (between the two top bends' tangent lines)
-#   each top bend          = BA
-#   wall flat length       = CO_H - OSSB - OSSB_f (top bend and flange bend)
-#   flange bend            = BA
-#   flange flat length     = FLANGE + T_COVER - OSSB
-TOP_FLAT_X = CO_X - 2 * OSSB
-TOP_FLAT_Y = CO_Y - 2 * OSSB
-WALL_FLAT = CO_H - 2 * OSSB
-FL_FLAT = FLANGE - OSSB            # flange tip is FLANGE from the wall's outer face
-
-
-def cover_axis(top_flat):
-    """Positions (from the flat pattern's centre) of: top-panel edge, wall start, wall end, flange start, flange tip."""
-    a = top_flat / 2
-    b = a + BA                      # end of the top bend = start of the wall's flat
-    c = b + WALL_FLAT               # end of the wall's flat
-    d = c + BA                      # end of the flange bend = start of the flange's flat
-    e = d + FL_FLAT                 # flange tip
-    return a, b, c, d, e
-
-
-def make_cover():
-    """Hat-shaped lid as a flat pattern: top panel, 4 walls (up bends), 4 outward flanges (down bends)."""
-    from shapely.geometry import Point, box as SB
-    from shapely.ops import unary_union
-    ax = cover_axis(TOP_FLAT_X)      # along x (W/E walls)
-    ay = cover_axis(TOP_FLAT_Y)      # along y (N/S walls)
-    hx, hy = ax[0], ay[0]            # half sizes of the top panel's flat
-    fl_inset = FLANGE + 2.0          # flanges stop short of each wall end -> open corners for the M6 car bolts
-    rel = T_COVER + R_IN             # corner relief radius at the bend intersections
-
-    def z_to_flat(z, axis):
-        """Height above the plate (0 = plate, CO_H = lid top) -> distance from the pattern centre along that axis."""
-        a, b, c, d, e = axis
-        frac = (z - OSSB) / (CO_H - 2 * OSSB)
-        return c - frac * (c - b)
-
-    shape = unary_union([
-        SB(-hx, -ay[2], hx, ay[2]),                       # top + N/S bends + N/S walls
-        SB(-ax[2], -hy, ax[2], hy),                       # W/E bends + W/E walls
-        SB(-hx + fl_inset, ay[2], hx - fl_inset, ay[4]),  # S flange (incl. its bend)
-        SB(-hx + fl_inset, -ay[4], hx - fl_inset, -ay[2]),
-        SB(ax[2], -hy + fl_inset, ax[4], hy - fl_inset),  # E flange
-        SB(-ax[4], -hy + fl_inset, -ax[2], hy - fl_inset),
-    ])
-    for sx in (-1, 1):                                    # bend relief at the 4 inside corners
-        for sy in (-1, 1):
-            shape = shape.difference(Point(sx * hx, sy * hy).buffer(rel, 32))
-
-    def notch(side, a0, a1, ztop):
-        """Slot open at the wall's bottom edge (through the flange) so the cover lowers over a connector."""
-        axis = ay if side in ("N", "S") else ax
-        near, far = z_to_flat(ztop, axis), axis[4] + 1.0
-        if side in ("N", "S"):
-            s = -1 if side == "N" else 1
-            u0, u1 = a0 - BW / 2, a1 - BW / 2
-            return SB(u0, min(s * near, s * far), u1, max(s * near, s * far))
-        s = -1 if side == "W" else 1
-        u0, u1 = a0 - BH / 2, a1 - BH / 2
-        return SB(min(s * near, s * far), u0, max(s * near, s * far), u1)
-
-    def on_wall(side, along_board, z):
-        if side in ("N", "S"):
-            return along_board - BW / 2, z_to_flat(z, ay) * (-1 if side == "N" else 1)
-        return z_to_flat(z, ax) * (-1 if side == "W" else 1), along_board - BH / 2
-
-    board_top = 1.0 + 1.6            # thermal pad + board thickness above the plate
-    notches = []
-    # left wall: the three AMPSEAL shrouds (header body assumed to rise 20 mm above the board, +1 mm clearance)
-    for r, (y0, y1) in SC_NOTCH.items():
-        notches.append(("W", y0, y1, board_top + 21.0, r))
-    # top wall: USB-C (J5 at board x = 36): 14 mm wide, 10 mm high
-    notches.append(("N", 36.0 - 7.0, 36.0 + 7.0, 10.0, "USB-C"))
-    for side, a0, a1, zt, _ in notches:
-        shape = shape.difference(notch(side, a0, a1, zt))
-    if shape.geom_type != "Polygon":
-        shape = max(shape.geoms, key=lambda q: q.area)
-
-    holes = []   # (x, y, r, label) in flat coords
-    holes += [(*on_wall("N", 62.0, 30.0), 6.5 / 2, "SMA GPS"), (*on_wall("N", 76.0, 30.0), 6.5 / 2, "SMA Wi-Fi")]
-    for yb, d, lab in ((32.0, 25.5, "M25 outputs 1-8"), (70.0, 25.5, "M25 HC1+HC2 (2-hole insert)"),
-                       (105.0, 20.5, "M20 battery")):
-        holes.append((*on_wall("E", yb, 27.0), d / 2, lab))
-    for xb, d, lab in ((68.5, 20.5, "M20 GND"), (96.5, 20.5, "M20 H-bridges"), (152.5, 25.5, "M25 outputs 9-16"),
-                       (30.0, 12.3, "M12 breather")):
-        holes.append((*on_wall("S", xb, 30.0 if "breather" in lab else 27.0), d / 2, lab))
-    flange_mid_x, flange_mid_y = (ax[3] + ax[4]) / 2, (ay[3] + ay[4]) / 2
-    for x, y in LID_HOLES:
-        bx, by = x - OX, y - OY
-        if by < -GAP:
-            holes.append((bx - BW / 2, -flange_mid_y, LID_CLR / 2, "M5"))
-        elif by > BH + GAP:
-            holes.append((bx - BW / 2, flange_mid_y, LID_CLR / 2, "M5"))
-        elif bx < -GAP:
-            holes.append((-flange_mid_x, by - BH / 2, LID_CLR / 2, "M5"))
-        else:
-            holes.append((flange_mid_x, by - BH / 2, LID_CLR / 2, "M5"))
-    # every hole must sit inside the outline with a bridge to the edge
-    inner = shape.buffer(-MIN_BRIDGE)
-    bad = [lab for x, y, r, lab in holes if not inner.buffer(0).contains(Point(x, y).buffer(r - MIN_BRIDGE / 2))]
-
-    minx, miny, maxx, maxy = shape.bounds
-
-    def to_dxf(x, y):                # flat coords (y down, centred) -> DXF (y up, origin at the pattern's corner)
-        return (x - minx, maxy - y)
-    doc = new_doc()
-    doc.layers.add("CUT", color=7)
-    msp = doc.modelspace()
-    msp.add_lwpolyline([to_dxf(x, y) for x, y in list(shape.exterior.coords)[:-1]], close=True, dxfattribs={"layer": "CUT"})
-    for x, y, r, _ in holes:
-        msp.add_circle(to_dxf(x, y), r, dxfattribs={"layer": "CUT"})
-    doc.saveas(os.path.join(HERE, "cover_flat.dxf"))
-
-    # bend lines (reference only): centre of each bend zone
-    ref = new_doc()
-    ref.layers.add("BEND", color=1)
-    ref.layers.add("OUTLINE", color=8)
-    ref.layers.add("TEXT", color=3)
-    rm = ref.modelspace()
-    rm.add_lwpolyline([to_dxf(x, y) for x, y in list(shape.exterior.coords)[:-1]], close=True, dxfattribs={"layer": "OUTLINE"})
-    bends = []
-    for s in (-1, 1):
-        bends.append(((-hx, s * (ay[0] + BA / 2)), (hx, s * (ay[0] + BA / 2)), "90 UP (wall)"))
-        bends.append(((-hx + fl_inset, s * (ay[2] + BA / 2)), (hx - fl_inset, s * (ay[2] + BA / 2)), "90 DOWN (flange)"))
-        bends.append(((s * (ax[0] + BA / 2), -hy), (s * (ax[0] + BA / 2), hy), "90 UP (wall)"))
-        bends.append(((s * (ax[2] + BA / 2), -hy + fl_inset), (s * (ax[2] + BA / 2), hy - fl_inset), "90 DOWN (flange)"))
-    for a, b, lab in bends:
-        rm.add_line(to_dxf(*a), to_dxf(*b), dxfattribs={"layer": "BEND"})
-        t = rm.add_text(lab, dxfattribs={"layer": "TEXT", "height": 3.5})
-        t.set_placement(to_dxf((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-    ref.saveas(os.path.join(HERE, "cover_bends_reference.dxf"))
-
-    # preview of the flat pattern for the README
-    fig, axc = plt.subplots(figsize=(10, 10 * (maxy - miny) / (maxx - minx)))
-    xs, ys = shape.exterior.xy
-    axc.fill(xs, ys, fc="#cfd5dc", ec="#222", lw=1)
-    for x, y, r, lab in holes:
-        axc.add_patch(Circle((x, y), r, fc="white", ec="#c00"))
-        if lab != "M5":
-            axc.text(x, y + r + 2, lab, ha="center", va="top", fontsize=6.5)
-    for a, b, lab in bends:
-        axc.plot([a[0], b[0]], [a[1], b[1]], color="#06c", ls="--", lw=0.9)
-    for side, a0, a1, zt, lab in notches:
-        xw, yw = on_wall(side, (a0 + a1) / 2, zt / 2)
-        axc.text(xw, yw, lab + "\nnotch", ha="center", va="center", fontsize=6.5, rotation=90 if side in ("W", "E") else 0)
-    axc.text(0, 0, "TOP (outside face up)", ha="center", va="center", fontsize=10)
-    axc.set_aspect("equal")
-    axc.invert_yaxis()
-    axc.axis("off")
-    axc.set_title(f"Cover flat pattern {maxx - minx:.0f} x {maxy - miny:.0f} mm, 0.080\" 5052-H32 - dashed = bend lines", fontsize=9)
-    fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "cover_flat_preview.png"), dpi=130)
-    return (maxx - minx, maxy - miny), holes, notches, bends, bad
-
-
-# ------------------------------------------------------------------ 3. mounting map
-def courtyards():
-    out = []
-    for f in board.GetFootprints():
-        c = f.GetCourtyard(pcbnew.F_CrtYd)
-        if c.OutlineCount():
-            o = c.Outline(0)
-            pts = [P(mm(o.CPoint(i).x), mm(o.CPoint(i).y)) for i in range(o.PointCount())]
-            out.append((f.GetReference(), pts))
-    return out
+    add_shapely(msp, body, "CUT")
+    for r, x, y in taps:
+        msp.add_circle((x, y), 1.25, dxfattribs={"layer": "CUT"})       # 2.5 mm tap drill: SendCutSend taps M3x0.5
+    doc.saveas(os.path.join(HERE, "spreader_plate.dxf"))
+    holes = [("body", body)] + [("M3 " + r, Point(x, y).buffer(1.25, 16)) for r, x, y in taps]
+    return plate, body, holes, issues
 
 
 def pad_areas():
-    """Thermal pad rectangles (plate coords) under the hot parts, trimmed clear of the pin windows."""
-    def box(refs, grow=2.0):
+    def bx(refs, grow=2.0):
         xs, ys = [], []
         for r in refs:
             f = board.FindFootprintByReference(r)
@@ -446,108 +540,213 @@ def pad_areas():
             bb = c.BBox() if c.OutlineCount() else f.GetBoundingBox(False, False)
             xs += [mm(bb.GetLeft()), mm(bb.GetRight())]
             ys += [mm(bb.GetTop()), mm(bb.GetBottom())]
-        return [*P(min(xs) - grow, min(ys) - grow), *P(max(xs) + grow, max(ys) + grow)]
-    areas = {
-        "outputs 1-8": box([f"U2{k}" for k in range(1, 9)]),
-        "outputs 9-16": box([f"U3{k}" for k in range(1, 9)]),
-        "HC switches + battery FETs": box(["U41", "U42"] + [f"Q6{i}" for i in range(1, 7)]),
-        "H-bridges": box([f"U7{i}" for i in range(1, 5)]),
-        "logic supply": box(["U5"]),
+        return [XB0 + min(xs) - grow, YB0 + min(ys) - grow, XB0 + max(xs) + grow, YB0 + max(ys) + grow]
+    return {
+        "outputs 1-8": bx([f"U2{k}" for k in range(1, 9)]),
+        "outputs 9-16": bx([f"U3{k}" for k in range(1, 9)]),
+        "HC switches + battery FETs": bx(["U41", "U42"] + [f"Q6{i}" for i in range(1, 7)]),
+        "H-bridges": bx([f"U7{i}" for i in range(1, 5)]),
+        "logic supply": bx(["U5"]),
     }
-    # trim: shrink each pad area away from any window it overlaps (keep 2 mm off the windows)
-    obst = [(x0 - 2, y0 - 2, x1 + 2, y1 + 2) for _, x0, y0, x1, y1, _ in WIN_RECTS]
-    obst += [(x - r - 2, y - r - 2, x + r + 2, y + r + 2) for _, x, y, r in WIN_CIRCLES]
-    for name, a in areas.items():
-        for (ox0, oy0, ox1, oy1) in obst:
-            if a[0] < ox1 and ox0 < a[2] and a[1] < oy1 and oy0 < a[3]:
-                # cut off the side with the smallest loss
-                cands = [(ox0 - a[0], (a[0], a[1], ox0, a[3])), (a[2] - ox1, (ox1, a[1], a[2], a[3])),
-                         (oy0 - a[1], (a[0], a[1], a[2], oy0)), (a[3] - oy1, (a[0], oy1, a[2], a[3]))]
-                cands = [c for c in cands if c[1][2] - c[1][0] > 3 and c[1][3] - c[1][1] > 3]
-                if cands:
-                    a = list(max(cands, key=lambda c: (c[1][2] - c[1][0]) * (c[1][3] - c[1][1]))[1])
-        areas[name] = a
-    return areas
 
 
-def make_map(cover):
-    areas = pad_areas()
-    fig, axp = plt.subplots(figsize=(12, 12 * PH / PW + 0.6))
-    axp.add_patch(Polygon(plate_outline_cached, closed=True, fc="#d9dde3", ec="#333", lw=1.5))
-    # cover footprint (inner wall) and flange
-    wo = WALL_OUT
-    axp.add_patch(Rectangle((wo, wo), PW - 2 * wo, PH - 2 * wo, fill=False, ec="#2a6", lw=1.2, ls="--"))
-    axp.add_patch(Rectangle((OX, OY), BW, BH, fc="#2f6b3a", ec="#174d22", lw=1.2, alpha=0.85))
-    for ref, pts in courtyards():
-        axp.add_patch(Polygon(pts, closed=True, fill=False, ec="#c9d6c9", lw=0.4))
-    for name, (x0, y0, x1, y1) in areas.items():
-        axp.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc="#e0a030", ec="#b06a00", alpha=0.55, hatch="///", lw=1))
-        axp.text((x0 + x1) / 2, (y0 + y1) / 2, "PAD\n" + name, ha="center", va="center", fontsize=6.5, color="#4a2a00",
-                 weight="bold")
-    for name, x0, y0, x1, y1, _ in WIN_RECTS:
-        axp.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc="white", ec="#c00", lw=0.9))
-        axp.text((x0 + x1) / 2, (y0 + y1) / 2, name, ha="center", va="center", fontsize=5.5, color="#a00", rotation=90 if y1 - y0 > x1 - x0 else 0)
-    for name, x, y, r in WIN_CIRCLES:
-        axp.add_patch(Circle((x, y), r, fc="white", ec="#c00", lw=0.9))
-        axp.text(x, y, name, ha="center", va="center", fontsize=6, color="#a00")
-    for ref, x, y in M3_HOLES:
-        px, py = P(x, y)
-        axp.add_patch(Circle((px, py), M3_CLR / 2, fc="#111", ec="#111"))
-        axp.text(px + 2.4, py - 2.0, ref, fontsize=5.5, color="#111")
-    for x, y in CAR_HOLES:
-        axp.add_patch(Circle((x, y), 3.25, fc="#00f", ec="#00f"))
-        axp.text(x, y + 6, "M6\ncar", ha="center", va="top", fontsize=6, color="#00a")
-    for x, y in LID_HOLES:
-        axp.add_patch(Circle((x, y), LID_TAP / 2, fc="#666", ec="#666"))
-    # connector labels on the edges
-    for name, (x, y), rot in (("J20 INPUTS (sealed)", (OX - 1.5, OY + D.SC_Y0["J20"] + 14), 90),
-                              ("J21 SENSORS / CAN (sealed)", (OX - 1.5, OY + D.SC_Y0["J21"] + 14), 90),
-                              ("J22 INJECTORS / LOW-SIDE (sealed)", (OX - 1.5, OY + D.SC_Y0["J22"] + 14), 90),
-                              ("J2 outputs 1-8", (OX + BW + 1.5, OY + 33), 90), ("USB-C", (OX + 36, OY - 1.5), 0),
-                              ("J14 H-bridges", (OX + 96.5, OY + BH + 2.5), 0), ("J10 outputs 9-16", (OX + 152.5, OY + BH + 2.5), 0)):
-        axp.text(x, y, name, ha="center", va="center", fontsize=7.5, rotation=rot, color="#000", weight="bold")
-    # scale bar
-    axp.plot([10, 60], [PH + 6, PH + 6], color="k", lw=2)
-    axp.text(35, PH + 9, "50 mm", ha="center", va="top", fontsize=8)
-    axp.set_xlim(-6, PW + 6)
-    axp.set_ylim(PH + 12, -8)
-    axp.set_aspect("equal")
-    axp.axis("off")
-    axp.set_title(f"M50 PMU rev F - base plate {PW:.0f} x {PH:.0f} mm (6.35 mm 6061): board, thermal pads, screws, pin windows",
-                  fontsize=10)
-    legend = [Rectangle((0, 0), 1, 1, fc="#2f6b3a"), Rectangle((0, 0), 1, 1, fc="#e0a030", hatch="///"),
-              Rectangle((0, 0), 1, 1, fc="white", ec="#c00"), Circle((0, 0), 1, fc="#111"), Circle((0, 0), 1, fc="#00f"),
-              Circle((0, 0), 1, fc="#666"), Rectangle((0, 0), 1, 1, fill=False, ec="#2a6", ls="--")]
-    axp.legend(legend, ["board (top view)", "insulating thermal pad", "pin window (cut through)", "M3 clamp screw",
-                        "M6 car mount", "M5 lid screw (tapped)", "cover wall"], loc="upper center",
-               bbox_to_anchor=(0.5, -0.01), ncol=4, fontsize=8, frameon=False)
+# ================================================================== drawings
+def draw_flat(outline):
+    fig, ax = plt.subplots(figsize=(13, 13))
+    ax.add_patch(MPoly(list(outline.exterior.coords), closed=True, fc="#dfe6ee", ec="k", lw=1))
+    for label, (u0, v0, u1, v1) in BEND_LINES:
+        ax.plot([u0, u1], [v0, v1], "r--", lw=0.8)
+    colors = {"TE cutout": "#c0392b", "TE screw": "#c0392b", "PEM nut": "#2c3e50", "PEM stud up": "#16a085",
+              "PEM stud down": "#8e44ad"}
+    for f in FEATURES:
+        g = feature_geom(f)
+        ax.add_patch(MPoly(list(g.exterior.coords), closed=True, fc="white", ec=colors.get(f["kind"], "#1f4e9a"), lw=1))
+    for wall, a, z, kind, note in WALL_FEATURES:
+        u, v = wall_uv(wall, a, z)
+        ax.annotate(kind, (u, v), fontsize=6, ha="center", va="center")
+    for ref, val, yc in HEADERS:
+        u, v = wall_uv("left", yc, Z_HDR)
+        ax.annotate(f"{ref}\n{val}", (u, v), fontsize=7, ha="center", va="center", rotation=90, color="#c0392b")
+    for name, (cx, cy) in {"FLOOR (inside face up)": ((U_L0 + U_R0) / 2, (V_F0 + V_B0) / 2),
+                           "LEFT wall (connectors)": wall_uv("left", YIN / 2, ZTF - 8),
+                           "RIGHT wall": wall_uv("right", YIN / 2, ZTF - 8),
+                           "FRONT wall": wall_uv("front", XIN / 2, ZTF - 6),
+                           "BACK wall": wall_uv("back", XIN / 2, ZTF - 6)}.items():
+        ax.annotate(name, (cx, cy), fontsize=9, ha="center", va="center", color="#555",
+                    rotation=90 if "LEFT" in name or "RIGHT" in name else 0)
+    ax.set_aspect("equal")
+    b = outline.bounds
+    ax.set_xlim(b[0] - 5, b[2] + 5)
+    ax.set_ylim(b[1] - 5, b[3] + 5)
+    ax.set_title(f"Tub flat pattern, 5052 0.080\" - {b[2] - b[0]:.0f} x {b[3] - b[1]:.0f} mm flat "
+                 f"(red dashed = bend lines; view = inside face)", fontsize=10)
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "mounting_map.svg"))
-    fig.savefig(os.path.join(HERE, "mounting_map.png"), dpi=140)
-    return areas
+    fig.savefig(os.path.join(HERE, "tub_flat_preview.png"), dpi=110)
+    plt.close(fig)
 
 
+def draw_left_wall():
+    """Left wall seen from OUTSIDE, with the TE cutouts dimensioned (box Y runs right-to-left from outside)."""
+    fig, ax = plt.subplots(figsize=(14, 5.2))
+    # outside view: looking along +X, the front wall (Y=0) is on the RIGHT
+    def P(y, z):
+        return (YIN - y, z)
+    ax.add_patch(Rectangle(P(YIN + T, -T), YIN + 2 * T, ZTF + T, fc="#e8edf2", ec="k"))
+    ax.plot([P(YIN + T, ZTF)[0], P(-T, ZTF)[0]], [ZTF, ZTF], "r--", lw=0.8)
+    ax.plot([P(YIN + T, 0)[0], P(-T, 0)[0]], [0, 0], "k:", lw=0.6)
+    ax.plot([P(YIN, Z_PCB)[0], P(0, Z_PCB)[0]], [Z_PCB, Z_PCB], color="#2e7d32", lw=0.8, ls="--")
+    ax.annotate(f"board top surface Z {Z_PCB:.2f}", P(YIN - 2, Z_PCB + 0.6), fontsize=7, color="#2e7d32")
+    for ref, val, yc in HEADERS:
+        cx, cy = P(yc, Z_HDR)
+        ax.add_patch(MPoly(rrect_pts(cx, cy, TE["cut_w"], TE["cut_h"], TE["cut_r"]), closed=True, fc="white", ec="#c0392b"))
+        ax.add_patch(MPoly(rrect_pts(cx, cy, TE["flange_w"], TE["flange_h"], 5.0), closed=True, fill=False,
+                           ec="#999", ls=":", lw=0.8))
+        zb = Z_HDR - TE["cut_h"] / 2 + TE["bot_above_cut"]
+        for s in (-1, 1):
+            ax.add_patch(MCircle(P(yc + s * TE["top_pitch"] / 2, zb + TE["row_pitch"]), TE["hole_d"] / 2, fc="white", ec="#c0392b"))
+            ax.add_patch(MCircle(P(yc + s * TE["bot_pitch"] / 2, zb), TE["hole_d"] / 2, fc="white", ec="#c0392b"))
+        ax.annotate(f"{ref} {val}\ncentre Y {yc:.2f}, Z {Z_HDR:.2f}\n44.25 x 24.45 R6.7\nholes 4x{TE['hole_d']:.2f}: top 47.4 apart,\nbottom 50.4 apart, 18.1 rows",
+                    (cx, ZTF - 1), fontsize=6.5, ha="center", va="top")
+    ax.set_aspect("equal")
+    ax.set_xlim(-8, YIN + 8)
+    ax.set_ylim(-6, ZTF + 4)
+    ax.set_title("LEFT wall from OUTSIDE (Y measured from the front wall's inside face, Z from the floor's top). "
+                 "Dotted = header flange (inside). Cutouts per TE C-776087 sheet 2.", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(os.path.join(HERE, "left_wall_connectors.png"), dpi=130)
+    plt.close(fig)
+
+
+def draw_map(plate, holes, areas):
+    fig, ax = plt.subplots(figsize=(11, 11))
+    ax.add_patch(Rectangle((-FLW, -FLW), XIN + 2 * FLW, YIN + 2 * FLW, fc="#f3f3f3", ec="#999"))
+    ax.add_patch(Rectangle((-T, -T), XIN + 2 * T, YIN + 2 * T, fc="#dfe6ee", ec="k"))
+    ax.add_patch(Rectangle((0, 0), XIN, YIN, fc="white", ec="k"))
+    g0, g1 = GASKET
+    ax.add_patch(Rectangle((-g1, -g1), XIN + 2 * g1, YIN + 2 * g1, fill=False, ec="#e67e22", lw=2))
+    ax.add_patch(Rectangle((-g0, -g0), XIN + 2 * g0, YIN + 2 * g0, fill=False, ec="#e67e22", lw=2))
+    ax.add_patch(MPoly(list(plate.exterior.coords), closed=True, fc="#cfd8dc", ec="#455a64", lw=1))
+    for ring in plate.interiors:
+        ax.add_patch(MPoly(list(ring.coords), closed=True, fc="white", ec="#455a64", lw=0.6))
+    for n, g in holes[1:]:
+        ax.add_patch(MPoly(list(g.exterior.coords), closed=True, fc="white", ec="#455a64", lw=0.6))
+    ax.add_patch(Rectangle((XB0, YB0), BW, BH, fill=False, ec="#2e7d32", lw=2))
+    ax.add_patch(Rectangle((XB0 + SLIDE, YB0), BW, BH, fill=False, ec="#2e7d32", lw=1, ls="--"))
+    for name, a in areas.items():
+        ax.add_patch(Rectangle((a[0], a[1]), a[2] - a[0], a[3] - a[1], fill=False, hatch="///", ec="#c0392b", lw=0.8))
+    for (x, y) in LID_SCREWS:
+        ax.add_patch(MCircle((x, y), 1.7, fc="#2c3e50"))
+    for (x, y) in STUD_UP:
+        ax.add_patch(MCircle((x, y), 2.0, fc="#16a085"))
+    for (x, y) in STUD_DOWN:
+        ax.add_patch(MCircle((x, y), 2.5, fc="#8e44ad"))
+    for ref, val, yc in HEADERS:
+        ax.add_patch(Rectangle((-T - (TE["panel_to_tip"] - T), yc - 43.4 / 2), TE["panel_to_tip"] - T, 43.4, fc="#c0392b", alpha=0.5))
+        ax.annotate(ref, (-12, yc), fontsize=8, rotation=90, va="center", ha="center")
+    for wall, a, z, kind, note in WALL_FEATURES:
+        d = GLAND[kind][0]
+        if wall == "right":
+            xy = (XIN + T, a)
+            ax.add_patch(Rectangle((XIN, a - d / 2), T + 8, d, fc="#1f4e9a"))
+        elif wall == "back":
+            ax.add_patch(Rectangle((a - d / 2, YIN), d, T + 8, fc="#1f4e9a"))
+            xy = (a, YIN + T)
+        else:
+            ax.add_patch(Rectangle((a - d / 2, -T - 8), d, T + 8, fc="#1f4e9a"))
+            xy = (a, -T)
+        ax.annotate(kind, xy, fontsize=6, color="#1f4e9a", ha="center", va="center")
+    ax.set_aspect("equal")
+    ax.set_xlim(-45, XIN + 30)
+    ax.set_ylim(YIN + 30, -30)
+    ax.set_title("Top view, lid off (front wall at top). Green = board (dashed: where it is lowered in, then slid left).\n"
+                 "Grey = heat-spreader plate, hatched = thermal pads, orange = lid gasket band, dots = lid screws,\n"
+                 "teal = spreader studs (up), purple = mounting studs (down), red = AMPSEAL shrouds through the left wall",
+                 fontsize=8.5)
+    fig.tight_layout()
+    fig.savefig(os.path.join(HERE, "mounting_map.png"), dpi=110)
+    plt.close(fig)
+
+
+def draw_iso():
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    fig = plt.figure(figsize=(11, 8))
+    ax = fig.add_subplot(111, projection="3d", computed_zorder=False)
+
+    def quad(pts, fc, alpha=1.0, ec="k"):
+        ax.add_collection3d(Poly3DCollection([pts], facecolors=fc, edgecolors=ec, linewidths=0.4, alpha=alpha))
+    zt = ZTF
+
+    def block(x0, y0, z0, x1, y1, z1, fc, alpha=1.0):
+        for pts in ([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
+                    [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)],
+                    [(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)]):
+            quad(pts, fc, alpha)
+    # drawn back to front (camera looks from the front-left)
+    quad([(0, YIN, 0), (XIN, YIN, 0), (XIN, YIN, zt), (0, YIN, zt)], "#dfe6ee")            # back wall
+    quad([(XIN, 0, 0), (XIN, YIN, 0), (XIN, YIN, zt), (XIN, 0, zt)], "#d5dde5")            # right wall
+    quad([(0, 0, 0), (XIN, 0, 0), (XIN, YIN, 0), (0, YIN, 0)], "#cfd8dc")                  # floor
+    quad([(-FLW, YIN, zt), (XIN + FLW, YIN, zt), (XIN + FLW, YIN + FLW, zt), (-FLW, YIN + FLW, zt)], "#b0bec5")
+    quad([(XIN, 0, zt), (XIN + FLW, 0, zt), (XIN + FLW, YIN, zt), (XIN, YIN, zt)], "#b0bec5")
+    block(SPREAD_X[0], SPREAD_Y[0], 0, SPREAD_X[1], SPREAD_Y[1], T_SPREAD, "#90a4ae")
+    block(XB0, YB0, Z_PCB - T_PCB, XB0 + BW, YB0 + BH, Z_PCB, "#2e7d32")
+    for wall, a, z, kind, note in WALL_FEATURES:                                         # glands (stubs outside)
+        r = GLAND[kind][0] / 2
+        if wall == "right":
+            block(XIN + T, a - r, z - r, XIN + T + 14, a + r, z + r, "#1f4e9a")
+        elif wall == "back":
+            block(a - r, YIN + T, z - r, a + r, YIN + T + 14, z + r, "#1f4e9a")
+    for ref, val, yc in HEADERS:
+        block(-TE["panel_to_tip"], yc - 43.4 / 2, Z_PCB, 0, yc + 43.4 / 2, Z_PCB + TE["shroud_h"], "#c0392b")
+    quad([(0, 0, 0), (0, YIN, 0), (0, YIN, zt), (0, 0, zt)], "#dfe6ee", 0.45)              # left wall (see-through)
+    quad([(0, 0, 0), (XIN, 0, 0), (XIN, 0, zt), (0, 0, zt)], "#dfe6ee", 0.3)               # front wall (see-through)
+    quad([(-FLW, -FLW, zt), (XIN + FLW, -FLW, zt), (XIN + FLW, 0, zt), (-FLW, 0, zt)], "#b0bec5", 0.8)
+    quad([(-FLW, 0, zt), (0, 0, zt), (0, YIN, zt), (-FLW, YIN, zt)], "#b0bec5", 0.8)
+    ax.set_xlim(-30, XIN + 30)
+    ax.set_ylim(-30, YIN + 30)
+    ax.set_zlim(-60, 120)
+    ax.view_init(elev=32, azim=-125)
+    ax.set_box_aspect((XIN + 60, YIN + 60, 180))
+    ax.set_axis_off()
+    ax.set_title("Sealed tub, lid off: red = AMPSEAL shrouds through the left wall, green = board on the grey heat spreader,\nblue = cable glands", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(os.path.join(HERE, "assembly_view.png"), dpi=110)
+    plt.close(fig)
+
+
+# ================================================================== main
 def main():
-    pull_in_windows([P(x, y) for _, x, y in M3_HOLES], M3_CLR / 2)
-    make_plate()
-    cover = make_cover()
-    areas = make_map(cover)
-    issues = check_spacing()
+    outline = write_tub()
+    write_lid()
+    write_gasket()
+    plate, sbody, sholes, sp_issues = spreader()
+    tub_issues, te_web = check_tub()
+    in_issues, in_notes = check_inside()
+    areas = pad_areas()
+    draw_flat(outline)
+    draw_left_wall()
+    draw_map(sbody, sholes, areas)
+    draw_iso()
+    b = outline.bounds
     summary = {
-        "board_file": os.path.basename(BOARD_FILE),
-        "plate_mm": [round(PW, 2), round(PH, 2), T_PLATE],
-        "cover_inside_mm": [round(CI_X, 2), round(CI_Y, 2), INNER_H],
-        "cover_flat_mm": [round(cover[0][0], 1), round(cover[0][1], 1)],
-        "m3_holes": len(M3_HOLES), "car_holes": len(CAR_HOLES), "lid_holes": len(LID_HOLES),
-        "rect_windows": len(WIN_RECTS), "stud_windows": len(WIN_CIRCLES), "windows_merged_into_edge_notches": MERGED,
-        "bend": {"K": K, "inside_radius_mm": R_IN, "bend_allowance_mm": round(BA, 3), "bend_deduction_mm": round(BD, 3)},
+        "box_inside_mm": [XIN, YIN, round(ZTF + GASKET_COMPRESSED, 2)],
+        "box_outside_mm": {"with_flanges": [round(XIN + 2 * FLW, 1), round(YIN + 2 * FLW, 1)],
+                           "height_floor_bottom_to_lid_top": round(T + ZTF + GASKET_COMPRESSED + T, 1),
+                           "connector_side_clearance_needed": "about 100 mm left of the box for the AMPSEAL plugs and wire bends"},
+        "tub_flat_mm": [round(b[2] - b[0], 1), round(b[3] - b[1], 1)],
+        "bend": {"K": K, "inside_radius": R_IN, "bend_allowance": round(BA, 3), "flat_wall": round(LW, 3), "flat_flange": round(FL, 3)},
+        "board_in_box": {"x0": XB0, "y0": YB0, "z_top": Z_PCB, "panel_to_pcb_edge": round(PANEL_TO_EDGE, 2), "slide": SLIDE},
+        "headers": [{"ref": r, "use": v, "cutout_centre_Y": round(y, 2), "cutout_centre_Z": round(Z_HDR, 2)} for r, v, y in HEADERS],
+        "te_screw_to_cutout_web_mm": te_web,
+        "wall_features": [{"wall": w, "along": a, "Z": z, "type": k, "hole_d": GLAND[k][0], "use": n} for w, a, z, k, n in WALL_FEATURES],
+        "lid_screws": len(LID_SCREWS),
+        "pem": {"CLS-M3-1 (flanges)": len(LID_SCREWS), "FH-M4-12 (spreader, up)": len(STUD_UP), "FH-M5-15 (mounting, down)": len(STUD_DOWN)},
+        "spreader_mm": [round(plate.bounds[2] - plate.bounds[0], 1), round(plate.bounds[3] - plate.bounds[1], 1)],
         "thermal_pad_areas_mm": {k: [round(v, 1) for v in a] for k, a in areas.items()},
-        "spacing_issues": issues,
-        "cover_holes_too_close_to_edge": cover[4],
-        "cover_holes": len(cover[1]), "cover_notches": [n[4] for n in cover[2]],
+        "checks": {"tub": tub_issues, "inside": in_issues, "spreader": sp_issues},
+        "notes": in_notes,
     }
     json.dump(summary, open(os.path.join(HERE, "enclosure_summary.json"), "w"), indent=1)
-    print(json.dumps({k: v for k, v in summary.items() if k != "thermal_pad_areas_mm"}, indent=1))
+    print(json.dumps({k: v for k, v in summary.items() if k not in ("thermal_pad_areas_mm", "wall_features")}, indent=1))
 
 
 if __name__ == "__main__":

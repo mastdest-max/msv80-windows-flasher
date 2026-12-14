@@ -3,7 +3,7 @@
 Rev F is rev E's circuit on a smaller board: 198 × 196 mm instead of 192 × 260 mm (22 % less area).
 - **Outputs:** outputs 1–8 leave on the right edge and outputs 9–16 on the bottom edge (option B, L-shaped). Each output has one 24 A terminal pin (option D).
 - **Passives:** 0603 instead of 0805, and four-resistor arrays for the pull-ups.
-- **Case mounting:** 13 M3 holes, 6 more than rev E, placed after routing wherever the copper left room. `mount_holes.json` lists them, and `hw/enclosure/` drills the base plate to match.
+- **Case mounting:** 13 M3 holes, 6 more than rev E, placed after routing wherever the copper left room. `mount_holes.json` lists them, and `hw/enclosure/` taps the heat-spreader plate to match.
 
 ## Automated checks on the final files
 
@@ -14,7 +14,7 @@ Rev F is rev E's circuit on a smaller board: 198 × 196 mm instead of 192 × 260
 | Board vs design (`verify_board.py`, `verify.txt`) | 1,819 pads, 0 mismatches. Output copper is at least 9.1 mm wide on every 24 A output, 18.7 mm on the two 40 A outputs, and 10 mm on the H-bridges. Every output switch has 8 thermal vias |
 | JLCPCB files (`fab/`) | 16 Gerber files. The parts list (75 lines) and placement file name the same 454 parts |
 | Gerbers | Re-read with gerbonara (an independent reader), which produced `fab/render-top.png` and `fab/render-bottom-mirrored.png` |
-| Enclosure (`hw/enclosure/`) | Regenerated against this board: 13 board holes, 4 car-mounting holes, no spacing issues |
+| Enclosure (`hw/enclosure/`) | Sealed welded tub with TE's AMPSEAL panel cutouts, generated from this board and checked by reading the cut file back: every cutout is centred on its header, 11.80 mm above the board |
 | Virtual test (`sim/run_all.sh`) | Wiring trace 192/192, virtual bench 106/106, CAN decode 9/9, SPICE 55/57 (the 2 remaining are wiring-fault cases, listed below) |
 
 ## Mistakes found and fixed during rev F
@@ -63,7 +63,7 @@ The virtual test does not cover heat, radio, electrical noise, assembly faults o
    - C790: 0.22–1 F, 5.5 V supercap.
 3. **Lines without an LCSC number:** about 35 lines have only a manufacturer part number. If JLCPCB's matcher picks a different part or shows a shortfall, search that line by the part number shown, or send me a screenshot.
 4. **BTS7002 stock:** not stocked at LCSC. Use JLCPCB Global Sourcing, or fit BTS7004 (15 A) on outputs 3, 5, 6, 7, 11 and 12.
-5. **Case height:** the enclosure assumes the AMPSEAL header stands about 20 mm tall. Measure one before cutting the cover.
+5. **Case:** the AMPSEAL cutouts come from TE drawing C-776087 E12. Before ordering, measure your glove box against the 264 × 274 × 52 mm box, plus about 100 mm on the connector side.
 6. **Heat:** in the closed case on its thermal pad, run each output at its real load for 30 minutes. Watch the board temperatures on the phone page; they should settle under about 70 °C.
 
 ## Get a second opinion

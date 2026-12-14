@@ -1,72 +1,207 @@
 {
- "board_file": "m50-pmu-rev-f-routed.kicad_pcb",
- "plate_mm": [
-  240.0,
-  238.0,
-  6.35
+ "box_inside_mm": [
+  226.05,
+  236.0,
+  48.2
  ],
- "cover_inside_mm": [
-  206.0,
-  204.0,
-  50.0
- ],
- "cover_flat_mm": [
-  329.2,
-  327.2
- ],
- "m3_holes": 13,
- "car_holes": 4,
- "lid_holes": 14,
- "rect_windows": 7,
- "stud_windows": 4,
- "windows_merged_into_edge_notches": [
-  "J5"
+ "box_outside_mm": {
+  "with_flanges": [
+   264.1,
+   274.0
+  ],
+  "height_floor_bottom_to_lid_top": 52.3,
+  "connector_side_clearance_needed": "about 100 mm left of the box for the AMPSEAL plugs and wire bends"
+ },
+ "tub_flat_mm": [
+  351.2,
+  361.2
  ],
  "bend": {
   "K": 0.43,
-  "inside_radius_mm": 1.27,
-  "bend_allowance_mm": 3.367,
-  "bend_deduction_mm": 3.237
+  "inside_radius": 1.27,
+  "bend_allowance": 3.367,
+  "flat_wall": 41.428,
+  "flat_flange": 15.698
  },
+ "board_in_box": {
+  "x0": 3.05,
+  "y0": 15.0,
+  "z_top": 8.95,
+  "panel_to_pcb_edge": 3.05,
+  "slide": 20.3
+ },
+ "headers": [
+  {
+   "ref": "J20",
+   "use": "Inputs",
+   "cutout_centre_Y": 47.9,
+   "cutout_centre_Z": 20.75
+  },
+  {
+   "ref": "J21",
+   "use": "Sensors / CAN",
+   "cutout_centre_Y": 112.4,
+   "cutout_centre_Z": 20.75
+  },
+  {
+   "ref": "J22",
+   "use": "Injectors / low-side",
+   "cutout_centre_Y": 176.9,
+   "cutout_centre_Z": 20.75
+  }
+ ],
+ "te_screw_to_cutout_web_mm": 1.65,
+ "wall_features": [
+  {
+   "wall": "right",
+   "along": 36.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "outputs 1-4 (4-hole seal insert, 12 AWG)"
+  },
+  {
+   "wall": "right",
+   "along": 70.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "outputs 5-8 (4-hole seal insert, 12 AWG)"
+  },
+  {
+   "wall": "right",
+   "along": 104.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "battery + (single, 6-12 mm cable)"
+  },
+  {
+   "wall": "right",
+   "along": 134.0,
+   "Z": 24.0,
+   "type": "M16",
+   "hole_d": 16.5,
+   "use": "OUT17 / HC1 40 A (single, 8 AWG)"
+  },
+  {
+   "wall": "right",
+   "along": 160.0,
+   "Z": 24.0,
+   "type": "M16",
+   "hole_d": 16.5,
+   "use": "OUT18 / HC2 40 A (single, 8 AWG)"
+  },
+  {
+   "wall": "back",
+   "along": 60.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "ground (single, 6-12 mm cable)"
+  },
+  {
+   "wall": "back",
+   "along": 100.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "H-bridge 1A/1B/2A/2B (4-hole insert)"
+  },
+  {
+   "wall": "back",
+   "along": 145.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "outputs 9-12 (4-hole insert)"
+  },
+  {
+   "wall": "back",
+   "along": 178.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "outputs 13-16 (4-hole insert)"
+  },
+  {
+   "wall": "front",
+   "along": 60.0,
+   "Z": 34.0,
+   "type": "SMA",
+   "hole_d": 6.5,
+   "use": "Wi-Fi antenna bulkhead (RP-SMA, IP67, u.FL pigtail)"
+  },
+  {
+   "wall": "front",
+   "along": 82.0,
+   "Z": 34.0,
+   "type": "SMA",
+   "hole_d": 6.5,
+   "use": "GPS antenna bulkhead (SMA, IP67, u.FL pigtail)"
+  },
+  {
+   "wall": "front",
+   "along": 200.0,
+   "Z": 30.0,
+   "type": "M12",
+   "hole_d": 12.5,
+   "use": "pressure-equalising vent (M12x1.5 membrane, IP67/IP68)"
+  }
+ ],
+ "lid_screws": 24,
+ "pem": {
+  "CLS-M3-1 (flanges)": 24,
+  "FH-M4-12 (spreader, up)": 4,
+  "FH-M5-15 (mounting, down)": 4
+ },
+ "spreader_mm": [
+  200.6,
+  223.5
+ ],
  "thermal_pad_areas_mm": {
   "outputs 1-8": [
-   193.2,
-   24.3,
-   204.8,
-   82.7
+   175.3,
+   18.3,
+   186.8,
+   76.7
   ],
   "outputs 9-16": [
-   144.3,
-   187.2,
-   202.7,
-   198.8
+   126.4,
+   181.2,
+   184.7,
+   192.8
   ],
   "HC switches + battery FETs": [
-   177.0,
-   85.2,
-   203.0,
-   127.3
+   153.9,
+   79.2,
+   187.6,
+   121.3
   ],
   "H-bridges": [
-   90.4,
-   180.8,
-   144.6,
-   200.0
+   72.4,
+   174.8,
+   126.7,
+   195.4
   ],
   "logic supply": [
-   56.8,
-   32.4,
-   77.4,
-   47.6
+   38.9,
+   26.4,
+   59.5,
+   41.6
   ]
  },
- "spacing_issues": [],
- "cover_holes_too_close_to_edge": [],
- "cover_holes": 23,
- "cover_notches": [
-  "J20",
-  "J21",
-  "J22",
-  "USB-C"
+ "checks": {
+  "tub": [],
+  "inside": [],
+  "spreader": []
+ },
+ "notes": [
+  "J20: flange Y 17.5-78.3, Z 4.7-36.8; cutout Z 8.53-32.98",
+  "J21: flange Y 82.0-142.8, Z 4.7-36.8; cutout Z 8.53-32.98",
+  "J22: flange Y 146.5-207.3, Z 4.7-36.8; cutout Z 8.53-32.98",
+  "slide 20.3 mm: at the lowering position the right edge is 1.7 mm from the right wall",
+  "inside height floor to lid 48.2 mm; header flange top 36.8 mm",
+  "board top at Z 8.95; M5 studs + ring terminal + nut need about 20 mm -> Z 28.9"
  ]
 }

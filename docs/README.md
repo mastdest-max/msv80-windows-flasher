@@ -42,7 +42,8 @@ flowchart LR
 | What | Where |
 |---|---|
 | Case design, SendCutSend order steps | [hw/enclosure/README.md](../hw/enclosure/README.md) |
-| Mounting map (board, holes, pads, cut-outs) | [hw/enclosure/mounting_map.png](../hw/enclosure/mounting_map.png) |
+| Mounting map (board, spreader, pads, studs, glands) | [hw/enclosure/mounting_map.png](../hw/enclosure/mounting_map.png) |
+| AMPSEAL cutouts in the left wall (TE dimensions) | [hw/enclosure/left_wall_connectors.png](../hw/enclosure/left_wall_connectors.png) |
 | DXF files for SendCutSend | [hw/enclosure/](../hw/enclosure/) |
 
 ## Wiring it into the car
