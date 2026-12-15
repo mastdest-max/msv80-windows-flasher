@@ -41,7 +41,7 @@ engine is designed.
 | Cam sensors | 1 Hall (VANOS) **(confirm)** | **2 Hall** (intake, exhaust) | 4 Hall **(confirm)** |
 | Injectors | 6 high-impedance **(confirm)** | **6, about 12 Ω**, on an injector relay | 8 high-impedance **(confirm)** |
 | Ignition coils | 6 coils driven directly by the DME (coil drivers needed) **(confirm)** | 6 Bosch pencil coils; drive type **(confirm)** | 8 coils **with their own output stage and ion-current electronics built in**: the ECU sends a logic signal |
-| Knock | 2 knock sensors **(confirm)** | **2 knock sensors** (cyl 1-3, 4-6) | **None:** ion current in the coils. Standalone builds bolt on knock sensors (brackets sold for S65/S85) |
+| Knock | 2 knock sensors **(confirm)** | **2 knock sensors** (cyl 1-3, 4-6) | **None:** ion current in the coils. Standalone builds bolt on knock sensors (brackets sold for S65/S85); rusEFI's 2 channels mean one per bank |
 | Throttle | Cable, throttle position sensor | **Electronic throttle (EDK)**, pedal module with **2 Hall sensors** (0.5–4.5 V and 0.5–2.5 V) | Electronic, individual throttle bodies; number of actuators **(confirm, 1 or 2)** |
 | Variable cams | VANOS on/off solenoid | **2 VANOS solenoids** (intake, exhaust), fully variable | 4 VANOS solenoids (double VANOS per bank) **(confirm)** |
 | Valve lift | — | **Valvetronic II motor driven directly by the DME**, on a relay; eccentric shaft sensor (magnetoresistive). Motor type **(confirm)**. Plan: **Valvetronic delete kit** (fixed full lift) first | — |
@@ -62,32 +62,88 @@ the firmware for it is a research item, not a promise.
 
 ---
 
-## 3. Board rev A: proposed hardware
+## 3. Board rev A: every rusEFI capability
 
-Sized for the biggest case (S65 V8 at 9,000 rpm) so one board covers all three engines.
+**Rule for rev A:** the board brings out everything the rusEFI firmware can drive, so no
+rusEFI feature is ever missing for lack of hardware. The limits below come from rusEFI's own
+configuration definition (`firmware/integration/rusefi_config.txt` and
+`rusefi_config_shared.txt`, master branch, read December 2026). Your decisions:
 
-| Block | Count | Notes |
+- **Full limits:** 12 cylinders, staged injection, 8 EGT.
+- **Automatic-gearbox outputs:** included.
+- **Direct injection (GDI):** an **add-on slot**, not on the main board.
+
+### 3.1 rusEFI's limits and what the board provides
+
+| rusEFI function | rusEFI limit | Board rev A |
 |---|---|---|
-| Processor | 1 | STM32 family rusEFI supports (H7 or F7 as on Proteus); final pick in Phase 2 by JLCPCB stock |
-| Injector outputs | **12** | Low-side, high-impedance injectors, about 3 A each, with turn-off clamps. 8 for the V8, the rest spare or staged |
-| Ignition outputs | **8** | Each with a coil-driver IGBT for "dumb" coils (M50) **and** a solder jumper for 5 V logic drive (S65 coils, aftermarket smart coils). Hardware dwell limit so a stuck output can't cook a coil |
-| Crank input | 1 | Selectable: VR (adaptive, M50) or Hall (N52, S65) |
-| Cam inputs | **4** | Hall, 5 V and 12 V sensors |
-| VVT / PWM outputs | **4** | Low-side, high-current PWM for VANOS solenoids |
-| H-bridges | **3** | Electronic throttle × 2 (S65 worst case) + 1 spare (DC Valvetronic motor if it turns out to be brushed, or a third actuator) |
-| General low-side | **12** | Fuel pump relay, fan (PWM), DISA × 2, idle valve × 2, map thermostat, purge, secondary air, A/C, check-engine lamp, spare. Some double as tach out |
-| Knock inputs | **4** | Two per bank on the V8; two used on the sixes |
-| Wideband O2 | **2** | On-board LSU 4.9 controllers (rusEFI's open wideband design) |
-| Narrowband O2 | 2 | Analog inputs (post-cat or M50 narrowband) |
-| Analog inputs | about 16 | Throttle and pedal (dual each), coolant, intake air, oil, fuel pressure, MAF voltage, spares; switchable pull-ups for temperature sensors |
-| Frequency inputs | 2 | MAF with frequency output, flex fuel, vehicle speed |
-| Pressure | 1 on board + 1 external | On-board MAP (turbo-ready range) and barometric sensor |
-| CAN | **2** | CAN 1: PMU bus (500 kbit/s). CAN 2: engine-side devices (EKP fuel pump module, gearbox, aftermarket keypad) |
-| BSD / LIN | **1** | Transceiver spot for the N52 water pump and alternator (see the BSD note above) |
-| USB, SD | 1 each | TunerStudio and on-board logs |
-| Watchdog | 1 | Independent hardware watchdog: if the processor stops, injectors, coils and the fuel pump relay switch off |
-| Power | | 12 V from the PMU's IGN/INJ outputs, reverse-battery and surge protection like the PMU |
-| Connectors | | Sealed TE AMPSEAL 23-pin headers (the footprint already verified on the PMU), about 5. Final count in Phase 2 |
+| Cylinders | `MAX_CYLINDER_COUNT` 12 | 12 |
+| Injectors | 12 primary + 12 staged (`injectionPinsStage2`) | **24 injector outputs**, low-side, about 3 A, with turn-off clamps |
+| Ignition | 12 (`ignitionPins`) | **12 outputs**, each with a coil-driver IGBT for plain coils (M50) **and** a solder jumper for 5 V logic drive (S65 coils, smart coils). Dwell limit in hardware |
+| Crank / trigger inputs | 2 (`triggerInputPins`), 2 VR thresholds | 2 inputs, each VR (adaptive) or Hall |
+| Cam inputs | 4 (2 banks × 2 cams) | 4 Hall inputs |
+| VVT outputs | 4 (`vvtPins`) | 4 high-current PWM low-side |
+| Electronic throttles | 2 (`ETB_COUNT`) | 2 H-bridges |
+| Stepper / DC idle valve | 2 motor drivers per stepper, or step/dir | 2 more H-bridges (4 in total; also usable for a brushed Valvetronic motor) |
+| Knock | **2 channels**; each cylinder assigned to channel 1 or 2 | 2 knock inputs. The V8 uses one sensor per bank |
+| Wideband O2 | 2 over CAN (`CAN_WBO_COUNT`) | 2 on-board LSU 4.9 controllers (rusEFI's open wideband design) |
+| Narrowband O2 + heater | `afr`, `o2heaterPin` | 2 analog inputs, 2 heater outputs |
+| EGT | **8** (`EGT_CHANNEL_COUNT`, MAX31855) | **8 K-type thermocouple channels** |
+| CAN | 2 (`EFI_CAN_BUS_COUNT`) | 2 (CAN 1 = PMU bus) |
+| SENT digital sensor | 1 | 1 input |
+| Analog outputs | 2 (`DAC_OUTPUT_COUNT`) | 2 × 0–5 V |
+| Lua scripting I/O | 8 PWM out, 8 switch in, 8 analog in | Taken from the spare general-purpose pins below |
+| User PWM tables | 4 (`GPPWM_CHANNELS`) | Taken from the general low-side outputs |
+| Automatic gearbox (TCU) | 6 shift solenoids, converter lock-up on/off + PWM, line pressure, 3-2 solenoid, 6 range inputs, analog range sensor, input shaft speed, up/down buttons | **10 gearbox solenoid outputs** (PWM-capable, about 2 A), range and shaft-speed inputs |
+| Direct injection | MC33816 driver + high-pressure pump valve | **Add-on slot:** a board-to-board header with SPI, control lines, 12 V and 5 V, and a mounting area for a later GDI daughterboard |
+
+### 3.2 Named sensors (analog inputs)
+
+rusEFI has a named setting for each of these:
+- **Throttle and pedal:** throttle body 1 (2 sensors), throttle body 2 (2 sensors), pedal (2 sensors).
+- **Air:** MAF 1, MAF 2, MAP, barometric pressure, throttle inlet pressure, compressor discharge pressure.
+- **Temperatures:** coolant, intake air, oil, fuel, ambient, compressor discharge, 2 auxiliary.
+- **Pressures:** oil, fuel low-pressure, fuel high-pressure, AC.
+- **Other:** fuel level, wastegate position, idle valve position, battery voltage, ignition key.
+- **Generic:** 4 auxiliary linear sensors and 8 Lua analog inputs.
+
+**Board:** about **32 analog inputs** (0–5 V), switchable pull-ups for temperature sensors, plus an
+on-board MAP sensor and barometric sensor. Any input can be given any of the jobs above in TunerStudio.
+
+### 3.3 Switch and frequency inputs
+
+- **Switches:** clutch up and down, brake, launch, anti-lag, flat shift (torque reduction), nitrous, start/stop button, ignition key, AC request, SD-log trigger, gearbox up/down buttons, 6 gearbox range inputs, 8 Lua inputs. **Board: about 24 switch inputs**, possibly through an MC33972 switch-input chip (rusEFI has a driver for it).
+- **Frequency:** vehicle speed, 2 extra wheel speeds, turbo speed, flex fuel, gearbox input shaft. **Board: 6 frequency inputs**, 2 of them VR-capable.
+
+### 3.4 General outputs (fixed jobs plus spares)
+
+- **rusEFI's fixed jobs:** main relay, fuel pump, fan 1, fan 2, starter relay, starter disable, tach out, speedometer out, check-engine lamp, AC relay, alternator field, idle solenoid × 2, boost solenoid, nitrous relay, 2 auxiliary valves, VTEC-type cam switch relay.
+- **Board: 24 general low-side outputs:**
+  - 8 rated about 5 A, for fans, pump relays and idle valves.
+  - 16 rated about 1 A.
+  - All are PWM-capable and also serve Lua and the user PWM tables.
+- **Also:** 4 switched 12 V high-side outputs for sensor and relay feeds.
+
+### 3.5 Everything else on the board
+
+| Block | Notes |
+|---|---|
+| Processor | STM32H7 (rusEFI's fastest supported family, as on Proteus H7). Final part and package in Phase 2, **once the pin budget is checked** (see below) |
+| Expansion chips | rusEFI has drivers for SPI output and input chips (TLE6240, DRV8860, L9779, MC33972, TLE8888). Phase 2 picks which ones carry the slower outputs and the switch inputs. Injectors, ignition, VVT, throttles and triggers stay on direct processor pins for timing |
+| BSD / LIN | 1 transceiver for the N52 water pump and alternator (see the BSD note in section 2) |
+| USB, SD card | TunerStudio, on-board logs |
+| Watchdog | Independent hardware watchdog switches injectors, coils and the fuel pump relay off if the processor stops |
+| Power | 12 V from the PMU's IGN/INJ outputs; reverse-battery and surge protection like the PMU |
+| Connectors | Sealed TE AMPSEAL. **About 230 pins**: roughly 7 × 35-pin (footprint still to be verified) or 10 × 23-pin (the PMU's verified footprint). Decided in Phase 2 |
+| Size and cost (rough) | Probably 4–6 layers and about 250 × 180 mm. Roughly **$250–400 per assembled board** at JLCPCB in a batch of 5 (to be replaced by real BOM figures) |
+
+### 3.6 Known limits and risks of going "full"
+
+- **Pin budget:** 24 injectors + 12 coils + 4 VVT + 4 H-bridges + 10 gearbox + 24 outputs + 32 analog + 30 digital inputs is more than an STM32H7 has. The SPI expansion chips cover the slower channels, and the **analog input count is the tightest**. Phase 2 starts with a pin budget, and if it can't reach 32 analog inputs without unproven tricks, the spec drops to what it can do and says so.
+- **Knock:** rusEFI uses 2 channels. A V8 with 4 sensors would need them paired, which is not planned.
+- **Gearbox control in rusEFI is younger than engine control.** The outputs will be there; how well a particular gearbox runs depends on rusEFI's TCU support for it. Line-pressure solenoids that need current control (rather than plain PWM) may need a dedicated driver.
+- **EGT wiring:** thermocouples need the right wire right up to the board. Running them through copper AMPSEAL pins works only if both pins of a pair stay at the same temperature. A separate thermocouple connector may be better (Phase 2).
+- **Direct injection** is only a slot: the GDI daughterboard (65 V injector supply) is a separate future project.
 
 **Engine adapters** (separate small boards or harnesses, one per engine):
 
@@ -153,7 +209,7 @@ CAN, so tuning works with the case shut. rusEFI's CAN tuning support needs check
 | Phase | Output | Verified how |
 |---|---|---|
 | **1. Spec** (this file) | Requirements for M50, N52, S65 and the PMU split | BMW training documents; open items marked **(confirm)** |
-| 2. Core board | `design.py`, schematic, routed board, JLCPCB files | KiCad DRC, ngspice (coil driver, injector clamp, VR/Hall input, wideband heater, watchdog) |
+| 2. Core board | Pin budget first, then `design.py`, schematic, routed board, JLCPCB files | KiCad DRC, ngspice (coil driver, injector clamp, VR/Hall input, wideband heater, watchdog) |
 | 3. Firmware | rusEFI board definition, M50 base tune, Lua for the PMU link, `network.py`/DBC, PMU "ECU fitted" mode | rusEFI and PMU firmware compile here; rusEFI simulator; PMU test suite |
 | 4. M50 adapter + bench | Adapter board, bench test procedure, install checklist | Bench with a simulated crank signal and test lamps. **Only the real engine confirms the tune** |
 | 5. N52 / S65 adapters | Per-engine pin maps, Valvetronic delete, BSD research | After the swap plan is fixed |
@@ -165,4 +221,7 @@ CAN, so tuning works with the case shut. rusEFI's CAN tuning support needs check
 - [ ] N52: crank wheel pattern, coil type (dumb or smart), Valvetronic motor type (brushed or brushless).
 - [ ] S65: crank and cam sensor types, number of throttle actuators and VANOS solenoids, stock connector.
 - [ ] Licences of the rusEFI circuits we reuse (Proteus, Hellen, wideband).
-- [ ] Choice of STM32 part by JLCPCB stock and rusEFI support.
+- [ ] Choice of STM32H7 part and package by JLCPCB stock, rusEFI support and the pin budget (section 3.6).
+- [ ] Which SPI expansion chips (output drivers, switch inputs) rusEFI supports best today.
+- [ ] AMPSEAL 35-pin footprint, or stay with the verified 23-pin.
+- [ ] Gearbox: which automatic you might run, so the solenoid drivers suit it (PWM or current-controlled).
