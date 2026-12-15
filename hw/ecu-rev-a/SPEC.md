@@ -26,7 +26,7 @@ engine is designed.
 | | |
 |---|---|
 | Firmware | rusEFI is GPL, runs thousands of engines, already supports 60-2 triggers, sequential fuel and spark up to 12 cylinders, quad-cam VVT, dual electronic throttle, launch control, flat shift, traction control, wideband, knock, CAN and Lua scripting. Writing this from scratch would be months of safety-critical work |
-| Hardware | We design the board (KiCad 7, a `design.py` generator like the PMU) and reuse rusEFI's open circuits (Proteus, uaEFI/Hellen, rusEFI wideband) instead of inventing them. **Licence of each reused circuit to be confirmed in Phase 2** |
+| Hardware | We design the board (KiCad 7, a `design.py` generator like the PMU). **Licences checked:** rusEFI's wideband controller is MIT-licensed, so its circuit is reused with credit. Proteus, uaEFI and Hellen have **no licence file**, so they are used only as a reference for part choices; none of their files are copied |
 | Tuning | TunerStudio over USB. Logs on the ECU's SD card and, through CAN, on the PMU's |
 
 ---
@@ -112,15 +112,15 @@ on-board MAP sensor and barometric sensor. Any input can be given any of the job
 
 ### 3.3 Switch and frequency inputs
 
-- **Switches:** clutch up and down, brake, launch, anti-lag, flat shift (torque reduction), nitrous, start/stop button, ignition key, AC request, SD-log trigger, 8 Lua inputs. **Board: 22 switch inputs** on an MC33972 switch-input chip (rusEFI has a driver), plus a direct shift-cut input from the gearbox controller.
+- **Switches:** clutch up and down, brake, launch, anti-lag, nitrous, start/stop button, ignition key, AC request, SD-log trigger, map switch, Lua inputs. **Board: 24 switch inputs**: 8 fast ones on processor pins (clutch, brake, launch, start, anti-lag, nitrous, spare) and 16 slow ones on 2 × ADS7128 in switch mode. A direct shift-cut input from the gearbox controller comes on top.
 - **Frequency:** vehicle speed, 2 extra wheel speeds, turbo speed, flex fuel, a spare. **Board: 6 frequency inputs**, plus 1 SENT input.
 
 ### 3.4 General outputs (fixed jobs plus spares)
 
 - **rusEFI's fixed jobs:** main relay, fuel pump, fan 1, fan 2, starter relay, starter disable, tach out, speedometer out, check-engine lamp, AC relay, alternator field, idle solenoid × 2, boost solenoid, nitrous relay, 2 auxiliary valves, VTEC-type cam switch relay.
-- **Board: 24 general low-side outputs:**
-  - 8 rated about 5 A, for fans, pump relays and idle valves.
-  - 16 rated about 1 A.
+- **Board: 24 general low-side outputs**, all VNLD5160 (protected, 3.5 A current limit):
+  - 8 on processor pins, with fast PWM of any frequency (idle valves, boost, fan control).
+  - 16 through a PCA9685, on/off or PWM at one shared frequency (relays, lamps, purge, AC, slower solenoids).
   - All are PWM-capable and also serve Lua and the user PWM tables.
 - **Also:** 4 switched 12 V high-side outputs for sensor and relay feeds.
 
@@ -129,7 +129,7 @@ on-board MAP sensor and barometric sensor. Any input can be given any of the job
 | Block | Notes |
 |---|---|
 | Processor | **STM32F767BIT6 (LQFP208)**. rusEFI builds and tests the F767 (Proteus F7); its H7 support lacks ADC3 and software knock. 161 of 168 pins used: see `PIN_BUDGET.md`, made and checked by `pinmap.py` |
-| Expansion chips | **TLE6240** (16 low-side outputs, 8 of them PWM-capable through direct inputs), **MC33972** (22 switch inputs), **2 × ADS7128** (16 slow analog inputs), **8 × MAX31855** (EGT). All have rusEFI drivers. Injectors, ignition, VVT, throttles and triggers stay on direct processor pins for timing |
+| Expansion chips | **PCA9685** (16 outputs over I2C), **4 × ADS7128** (16 slow analog + 16 slow switch inputs), **8 × MAX31855** (EGT). All have rusEFI drivers. The TLE6240 (0 in stock at LCSC) and MC33972 (out of stock, end-of-life) were dropped. Injectors, ignition, VVT, throttles and triggers stay on direct processor pins for timing |
 | BSD / LIN | 1 transceiver for the N52 water pump and alternator (see the BSD note in section 2) |
 | USB, SD card | TunerStudio, on-board logs |
 | Watchdog | Independent hardware watchdog switches injectors, coils and the fuel pump relay off if the processor stops |
@@ -148,7 +148,8 @@ on-board MAP sensor and barometric sensor. Any input can be given any of the job
 ### 3.7 Gearbox-controller slot (no built-in gearbox control)
 
 The ECU does not drive gearbox solenoids. It talks to a **ready-made gearbox controller**, for
-example BMW's own EGS unit that comes with a ZF 6HP or 8HP automatic.
+example BMW's own EGS unit that comes with a **ZF 6HP or 8HP** automatic, or an aftermarket CAN gearbox
+controller such as the CANTCU (made for BMW 8HP and DCT gearboxes, keeps the gearbox's own control unit).
 
 | Slot signal | On the board | Why |
 |---|---|---|
@@ -162,7 +163,10 @@ example BMW's own EGS unit that comes with a ZF 6HP or 8HP automatic.
 PT-CAN messages (engine speed, torque, pedal position, temperatures) and react to the EGS's
 torque-reduction requests. rusEFI's **Lua scripting** can send and receive these messages on
 CAN 2. **The exact message set is research** (Phase 3+), much like the BSD work: the slot makes
-it possible, and it isn't a promise that a given EGS will shift on day one. On the N52 the
+it possible, and it isn't a promise that a given EGS will shift on day one. **The 8HP is the
+easier route:** ready-made CAN controllers for it exist (CANTCU), and they ask the engine for
+torque reduction, which rusEFI can do. Note from MaxxECU's 8HP notes: above roughly 400 hp the
+8HP needs upshift torque reduction. On the N52 the
 **EKP fuel pump module** is also on PT-CAN, so it shares CAN 2.
 
 **Engine adapters** (separate small boards or harnesses, one per engine):
@@ -240,9 +244,10 @@ CAN, so tuning works with the case shut. rusEFI's CAN tuning support needs check
 - [ ] M50: a source for the 88-pin header (new or harvested).
 - [ ] N52: crank wheel pattern, coil type (dumb or smart), Valvetronic motor type (brushed or brushless).
 - [ ] S65: crank and cam sensor types, number of throttle actuators and VANOS solenoids, stock connector.
-- [ ] Licences of the rusEFI circuits we reuse (Proteus, Hellen, wideband).
+- [x] Licences: rusEFI wideband MIT (reuse with credit); Proteus, uaEFI, Hellen: no licence, reference only.
 - [x] Processor: STM32F767BIT6, LQFP208 (pin budget in `PIN_BUDGET.md`).
-- [x] Expansion chips: TLE6240, MC33972, ADS7128, MAX31855 (all with rusEFI drivers).
-- [ ] Expansion chips: datasheet check of the TLE6240's per-channel current ratings and which channels its 8 direct inputs drive, and JLCPCB/LCSC stock of TLE6240, MC33972, ADS7128 and MAX31855 (the TLE6240 and MC33972 are older parts; if either is unobtainable, the pin map changes).
+- [x] Expansion chips: PCA9685, ADS7128, MAX31855 (all with rusEFI drivers).
+- [x] Live LCSC stock for every main chip: all available for 5 boards (`PARTS.md`, made by `parts_check.py`).
+- [ ] Datasheet checks before the schematic: TLS115B0 vs D0 version, IFX9201SG vs TLE9201SG (rusEFI driver), VNLD5160 current limit vs injector peak, ISL9V3040 vs each engine's coil.
 - [ ] AMPSEAL 35-pin footprint, or stay with the verified 23-pin.
-- [ ] Gearbox: which gearbox controller you might use (BMW EGS on a ZF 6HP or 8HP?), to target its CAN messages.
+- [x] Gearbox: ZF 6HP or 8HP. Target the 8HP first (CANTCU or flashed EGS); BMW EGS message set is research.

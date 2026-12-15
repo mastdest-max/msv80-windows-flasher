@@ -88,12 +88,10 @@ for pin, sig in [("PC8", "SDMMC1_D0"), ("PC9", "SDMMC1_D1"), ("PC10", "SDMMC1_D2
     put(pin, "SD card", sig.split("_")[1], "EFI_SDC_DEVICE (SDMMC1)", sig)
 put("PA10", "SD card", "Card detect", "board code")
 
-# SPI 4: smart chips (TLE6240 outputs, MC33972 switch inputs, MC33816 GDI slot)
+# SPI 4: MC33816 GDI slot (and spare chip selects for later SPI chips)
 put("PE2", "SPI", "SPI4 clock", "spi4sckPin", "SPI4_SCK")
 put("PE5", "SPI", "SPI4 MISO", "spi4misoPin", "SPI4_MISO")
 put("PE6", "SPI", "SPI4 MOSI", "spi4mosiPin", "SPI4_MOSI")
-put("PD13", "SPI", "CS TLE6240 (16 low-side outputs)", "tle6240_cs")
-put("PD14", "SPI", "CS MC33972 (22 switch inputs)", "mc33972_cs")
 put("PD15", "GDI slot", "CS MC33816 (GDI daughterboard)", "mc33816_cs")
 # SPI 2: 8 x MAX31855 EGT
 put("PI1", "SPI", "SPI2 clock (EGT)", "spi2sckPin", "SPI2_SCK")
@@ -102,8 +100,8 @@ put("PI3", "SPI", "SPI2 MOSI (unused by MAX31855, kept for the bus)", "spi2mosiP
 for i, pin in enumerate(["PI0", "PG12", "PG13", "PG14", "PG15", "PB3", "PB4", "PB5"], 1):
     put(pin, "EGT", f"CS EGT {i} (MAX31855)", f"max31855_cs[{i-1}]")
 
-# I2C 2: 2 x ADS7128 slow ADC
-put("PH4", "I2C", "I2C2 clock (2 x ADS7128)", "ADS7128 driver", "I2C2_SCL")
+# I2C 2: 4 x ADS7128 (2 slow analog, 2 switch inputs) + PCA9685 (16 general outputs)
+put("PH4", "I2C", "I2C2 clock (4 x ADS7128, PCA9685)", "ADS7128 / PCA9685 drivers", "I2C2_SCL")
 put("PH5", "I2C", "I2C2 data", "ADS7128 driver", "I2C2_SDA")
 
 # BSD / LIN (N52 water pump, alternator): UART 8
@@ -174,13 +172,17 @@ for i, (pwm, dr, dis) in enumerate(hb, 1):
     put(dr, "H-bridge", f"H-bridge {i} direction", "directionPin1")
     put(dis, "H-bridge", f"H-bridge {i} disable", "disablePin")
 
-# High-current low-side outputs 1-8 (direct, PWM-capable in software)
+# Low-side outputs 1-8 (direct, PWM-capable in software; VNLD5160, 3.5 A limit)
 for i, pin in enumerate(["PH10", "PH11", "PH12", "PH13", "PH14", "PH15", "PD3", "PD4"], 1):
-    put(pin, "Low-side 5 A", f"High-current output {i}",
+    put(pin, "Low-side direct", f"Low-side output {i}",
         "fan / fan 2 / fuel pump / idle solenoids / boost / gppwm / Lua")
-# TLE6240 parallel inputs (outputs 1-8 of the chip can be PWM'd directly)
-for i, pin in enumerate(["PF11", "PF12", "PF13", "PF14", "PF15", "PD5", "PD6", "PD7"], 1):
-    put(pin, "Low-side 1 A", f"TLE6240 channel {i} direct input (PWM-capable)", f"TLE6240_{i}")
+# Direct switch inputs (fast): the ones launch, flat shift and starting depend on
+SWITCH = [("PF11", "Clutch up", "clutchUpPin"), ("PF12", "Clutch down", "clutchDownPin"),
+          ("PF13", "Brake", "brakePedalPin"), ("PF14", "Launch arm", "launchActivatePin"),
+          ("PF15", "Start/stop button", "startStopButtonPin"), ("PD5", "Anti-lag arm", "ALSActivatePin"),
+          ("PD6", "Nitrous arm", "nitrousControlTriggerPin"), ("PD7", "Spare switch / Lua", "luaDigitalInputPins[0]")]
+for pin, job, rs in SWITCH:
+    put(pin, "Switch in", job, rs)
 # High-side 12 V switched feeds
 for i, pin in enumerate(["PD8", "PD9", "PD10", "PD11"], 1):
     put(pin, "High-side", f"12 V high-side output {i} (sensor / relay feed, gearbox KL15)", "Lua / mainRelay etc.")
@@ -198,9 +200,10 @@ put("PB11", "Gearbox slot", "Shift torque-reduction request from the gearbox con
 
 # ---------------------------------------------------------------- off-chip channels
 OFFCHIP = [
-    ("TLE6240 (SPI)", "Low-side 1 A", 8, "TLE6240 channels 9-16, on/off over SPI (no fast PWM)"),
-    ("MC33972 (SPI)", "Switch in", 22, "Switch inputs: clutch up/down, brake, launch, anti-lag, nitrous, "
-                                      "start button, key, AC request, SD-log trigger, 8 Lua inputs, spares"),
+    ("PCA9685 (I2C)", "Low-side outputs", 16, "Low-side outputs 9-24 (VNLD5160 behind each): on/off or PWM at one "
+                                             "shared frequency (24-1526 Hz). Relays, lamps, purge, AC, solenoids"),
+    ("2 x ADS7128 (I2C)", "Switch in (slow)", 16, "Slow switch inputs (100 ms poll): ignition key, AC request, "
+                                                  "SD-log trigger, map switch, 7 Lua inputs, spares"),
     ("2 x ADS7128 (I2C)", "Analog in (slow)", 16, "Slow sensors only (100 ms): fuel level, oil/fuel/ambient/aux "
                                                  "temperatures, AC pressure, 5 V supply monitors, board temperature"),
     ("2 x rusEFI wideband (own processors)", "Wideband", 2, "LSU 4.9 controllers on CAN 1; no main-processor pins"),
@@ -279,8 +282,8 @@ counts = {
     "Ignition outputs": len(groups["Ignition"]),
     "VVT outputs": len(groups["VVT"]),
     "H-bridges": len(hb),
-    "Low-side outputs (5 A direct)": len(groups["Low-side 5 A"]),
-    "Low-side outputs (1 A, TLE6240)": len(groups["Low-side 1 A"]) + 8,
+    "Low-side outputs (direct, fast PWM)": len(groups["Low-side direct"]),
+    "Low-side outputs (PCA9685, shared-frequency PWM)": 16,
     "High-side 12 V outputs": len(groups["High-side"]),
     "Cluster outputs (tach, speedo)": 2,
     "Analog outputs": 2,
@@ -290,7 +293,7 @@ counts = {
     "EGT channels": len(groups["EGT"]),
     "Event inputs (crank, cam, speed)": len(EVENT),
     "SENT inputs": 1,
-    "Switch inputs (MC33972)": 22,
+    "Switch inputs (8 direct + 16 on ADS7128)": len(SWITCH) + 16,
     "Wideband O2": 2,
     "CAN buses": 2,
     "BSD/LIN": 1,
@@ -314,7 +317,8 @@ w("- **STM32F767, not H7:** rusEFI's Proteus build notes say ADC3 and software k
 w("- **208 pins, not 176:** the full list needs about 160 pins; the 176-pin F767 has 140.")
 w("- **Analog:** 14 ADC1/2 pins (2 more are the analog outputs) + 6 ADC3 pins (2 more are knock). "
   "10 of the ADC1/2 pins go through 2:1 analog switches (`ADC_MUX_PIN`, as on rusEFI's Hellen boards), so "
-  f"the processor reads **{analog_onchip}** analog inputs. 2 × ADS7128 add **16 slow** ones (polled every 100 ms).")
+  f"the processor reads **{analog_onchip}** analog inputs. 2 × ADS7128 add **16 slow** ones (polled every 100 ms), "
+  "and 2 more ADS7128 in GPIO mode add 16 slow switch inputs.")
 w(f"- **Hardware PWM:** H-bridges on TIM{', TIM'.join(map(str, sorted(pwm_timers)))}; TIM5 stays free for rusEFI's scheduler.")
 w("- **Event inputs:** 12 inputs on PG0-PG11, one per EXTI line, so crank, cams and speed sensors never clash.\n")
 w("## Off-processor channels\n")
@@ -338,7 +342,7 @@ if errors:
         w(f"- {e}")
 w("## Not checked here (Phase 2/3)\n")
 w("- Whether rusEFI's fast MAP sampling works on a muxed channel: the fast sensors are on the 4 un-muxed pins to avoid the question.")
-w("- Board-level registration of the ADS7128s, TLE6240 and MC33972 in our rusEFI board file (Phase 3 compile).")
+w("- Board-level registration of the 4 ADS7128s and the PCA9685 in our rusEFI board file (Phase 3 compile). The ADS7128 driver exists in rusEFI but no shipped board uses it yet; if it misbehaves, its 16 switch inputs can be read as analog by Lua.")
 w("- SDMMC (`EFI_SDC_DEVICE`) instead of SPI SD on our board file (Proteus uses SPI).")
 w("- Electrical design of each driver (Phase 2 schematic and ngspice).")
 open(os.path.join(HERE, "PIN_BUDGET.md"), "w").write("\n".join(lines) + "\n")
