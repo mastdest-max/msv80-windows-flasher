@@ -233,7 +233,7 @@ CAN, so tuning works with the case shut. rusEFI's CAN tuning support needs check
 | Phase | Output | Verified how |
 |---|---|---|
 | **1. Spec** (this file) | Requirements for M50, N52, S65 and the PMU split | BMW training documents; open items marked **(confirm)** |
-| 2. Core board | Pin budget first, then `design.py`, schematic, routed board, JLCPCB files | KiCad DRC, ngspice (coil driver, injector clamp, VR/Hall input, wideband heater, watchdog) |
+| 2. Core board | Pin budget (done), `design.py` netlist (done, checked: see REVIEW.md), then layout, routing, JLCPCB files | KiCad DRC, ngspice (coil driver, injector clamp, VR/Hall input, wideband heater, watchdog) |
 | 3. Firmware | rusEFI board definition, M50 base tune, Lua for the PMU link, `network.py`/DBC, PMU "ECU fitted" mode | rusEFI and PMU firmware compile here; rusEFI simulator; PMU test suite |
 | 4. M50 adapter + bench | Adapter board, bench test procedure, install checklist | Bench with a simulated crank signal and test lamps. **Only the real engine confirms the tune** |
 | 5. N52 / S65 adapters | Per-engine pin maps, Valvetronic delete, BSD research | After the swap plan is fixed |

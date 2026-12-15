@@ -1,0 +1,105 @@
+# ECU rev A: BOM check against LCSC (2026-12-15)
+
+Each LCSC number's live product page; 'need' is for 5 boards.
+
+**97 LCSC numbers, 0 problems.**
+
+| LCSC | BOM MPN | Page MPN | Stock | Need | Status |
+|---|---|---|---|---|---|
+| C14663 | CC0603KRX7R9BB104 | CC0603KRX7R9BB104: 100nF ±10% 50V Ceramic Capacitor X7R 0603 | 1200 | 560 | OK |
+| C165625 | MVK 50V47 8*10 | MVK 50V47 8*10: 47uF ±20% 50V Aluminum Electrolytic Capacitors 2000hrs@105℃ | 375 | 10 | OK |
+| C49678 | CC0805KRX7R9BB104 | CC0805KRX7R9BB104: 100nF ±10% 50V Ceramic Capacitor X7R 0805 | 1439420 | 50 | OK |
+| C57112 | 0603B103K500NT | 0603B103K500NT: 10nF ±10% 50V Ceramic Capacitor X7R 0603 | 287800 | 145 | OK |
+| C12891 | CL31A226KAHNNNE | CL31A226KAHNNNE: 22uF ±10% 25V Ceramic Capacitor X5R 1206 | 1034960 | 20 | OK |
+| C15850 | CL21A106KAYNNNE | CL21A106KAYNNNE: 10uF ±10% 25V Ceramic Capacitor X5R 0805 | 1396320 | 45 | OK |
+| C15849 | CL10A105KA8NNNC | CL10A105KB8NNNC: 1uF ±10% 50V Ceramic Capacitor X5R 0603 | 2234100 | 150 | OK |
+| C23630 | CL10A225KO8NNNC | CL10A225KO8NNNC: 2.2uF ±10% 16V Ceramic Capacitor X5R 0603 | 805750 | 25 | OK |
+| C1779 | CL21A475KAQNNNE | CL21A475KAQNNNE: 4.7uF ±10% 25V Ceramic Capacitor X5R 0805 | 232380 | 5 | OK |
+| C1648 | 0603CG200J500NT | CL10C200JB8NNNC: 20pF ±5% 50V Ceramic Capacitor C0G 0603 | 342100 | 10 | OK |
+| C1588 | 0603B102K500NT | CL10B102KB8NNNC: 1nF ±10% 50V Ceramic Capacitor X7R 0603 | 626650 | 165 | OK |
+| C53987 | 0603B472K500NT | 0603B472K500NT: 4.7nF ±10% 50V Ceramic Capacitor X7R 0603 | 348250 | 10 | OK |
+| C151279 | SMCJ24CA | SMCJ24CA: 38.9VC Clamp 38.9A@10/1000us Ipp TVS DIODE DO-214AB | 4750 | 5 | OK |
+| C22452 | SS54 | SS54: Diode Independent 40V 5A Surface Mount SMA(DO-214AC) | 767960 | 5 | OK |
+| C173427 | BZT52C15 | BZT52C15: Zener Diode Independent 15V 500mW Surface Mount SOD-123 | 92450 | 5 | OK |
+| C2286 | KT-0603R | KT-0603R:  | 7359100 | 25 | OK |
+| C12624 | KT-0603G | KT-0603G: Emerald Green 525nm LED Indication - Discrete 3.1V 0603 | 419700 | 15 | OK |
+| C2288 | KT-0603B | KT-0603B: Blue 469nm LED Indication - Discrete 3.1V 0603 | 308650 | 15 | OK |
+| C19726 | BAT54SLT1G | BAT54SLT1G: Diode Array 1 Pair Series Connection 30V 200mA Surface Mount SOT-23 | 397371 | 135 | OK |
+| C14486 | NUP2105LT1G | NUP2105LT1G: 44VC Clamp 8A@8/20us Ipp TVS DIODE SOT-23 | 218210 | 10 | OK |
+| C81598 | 1N4148W | 1N4148W: Diode Independent 75V 150mA Surface Mount SOD-123 | 1746800 | 5 | OK |
+| C85837 | BLM21AG601SN1D | BLM21AG601SN1D: 600Ω@100MHz 1 Line Ferrite Bead 0805 700mA 210mΩ | 61880 | 5 | OK |
+| C165948 | TYPE-C-31-M-12 | TYPE-C-31-M-12: USB-C (USB TYPE-C) Receptacle Connector 16 Position Surface Mount | 157040 | 5 | OK |
+| C585350 | 104031-0811 | 1040310811: Micro SD card (TF card) Connector and Ejector Push-Pull Surface Mount | 35902 | 5 | OK |
+| C2687402 | SRP7028A-100M | SRP7028A-100M: 3.5A 10uH ±20% 75mΩ 6A SMD,7.3x6.6mm Fixed Inductors RoHS | 2271 | 5 | OK |
+| C534316 | BSC028N06LS3 G | BSC028N06LS3 G: N-Channel 60V 100A 139W Surface Mount TDSON-8(5x6) | 4774 | 5 | OK |
+| C898702 | ISL9V3040S3ST | ISL9V3040S3ST: IGBT 430V 21A 150W Surface Mount TO-263AB | 149 | 60 | OK |
+| C8545 | 2N7002 | 2N7002: N-Channel 60V 115mA 0.225W Surface Mount SOT-23 | 4278650 | 10 | OK |
+| C25803 | 0603WAF1003T5E | 0603WAF1003T5E: 100kΩ ±1% 100mW 0603 Thick Film Resistor | 8925600 | 60 | OK |
+| C23206 | 0603WAF5602T5E | 0603WAF5602T5E: 56kΩ ±1% 100mW 0603 Thick Film Resistor | 178100 | 5 | OK |
+| C25804 | 0603WAF1002T5E | 0603WAF1002T5E: 10kΩ ±1% 100mW 0603 Thick Film Resistor | 4060300 | 495 | OK |
+| C22775 | 0603WAF1000T5E | 0603WAF1000T5E: 100Ω ±1% 100mW 0603 Thick Film Resistor | 4749500 | 135 | OK |
+| C25819 | 0603WAF4702T5E | 0603WAF4702T5E: 47kΩ ±1% 100mW 0603 Thick Film Resistor | 1201400 | 40 | OK |
+| C23186 | 0603WAF5101T5E | 0603WAF5101T5E: 5.1kΩ ±1% 100mW 0603 Thick Film Resistor | 8518300 | 10 | OK |
+| C23345 | 0603WAF22R0T5E | 0603WAF220JT5E: 22Ω ±1% 100mW 0603 Thick Film Resistor | 2091400 | 10 | OK |
+| C21190 | 0603WAF1001T5E | 0603WAF1001T5E: 1kΩ ±1% 100mW 0603 Thick Film Resistor | 8684100 | 325 | OK |
+| C23162 | 0603WAF4701T5E | 0603WAF4701T5E: 4.7kΩ ±1% 100mW 0603 Thick Film Resistor | 5072100 | 220 | OK |
+| C4190 | 0603WAF2201T5E | 0603WAF2201T5E: 2.2kΩ ±1% 100mW 0603 Thick Film Resistor | 2813800 | 10 | OK |
+| C23182 | 0603WAF47R0T5E | 0603WAF470JT5E: 47Ω ±1% 100mW 0603 Thick Film Resistor | 6400 | 20 | OK |
+| C22978 | 0603WAF3301T5E | 0603WAF3301T5E: 3.3kΩ ±1% 100mW 0603 Thick Film Resistor | 1369900 | 10 | OK |
+| C22809 | 0603WAF1502T5E | 0603WAF1502T5E: 15kΩ ±1% 100mW 0603 Thick Film Resistor | 1084600 | 155 | OK |
+| C23212 | 0603WAF6801T5E | 0603WAF6801T5E: 6.8kΩ ±1% 100mW 0603 Thick Film Resistor | 513700 | 5 | OK |
+| C21189 | 0603WAF0000T5E | 0603WAF0000T5E: 0Ω ±1% 100mW 0603 Thick Film Resistor | 11680500 | 15 | OK |
+| C25950 | 0603WAF1102T5E | 0603WAF1102T5E: 11kΩ ±1% 100mW 0603 Thick Film Resistor | 88100 | 5 | OK |
+| C4216 | 0603WAF3302T5E | 0603WAF3302T5E: 33kΩ ±1% 100mW 0603 Thick Film Resistor | 1232700 | 5 | OK |
+| C22787 | 0603WAF1200T5E | 0603WAF1200T5E: 120Ω ±1% 100mW 0603 Thick Film Resistor | 1388300 | 40 | OK |
+| C29718 | 4D03WGJ0103T5E | 4D03WGJ0103T5E: 10kΩ ±5% 62.5mW 0603x4 Resistor Networks, Arrays | 763700 | 100 | OK |
+| C318884 | TS-1187A-B-A-B | TS-1187A-B-A-B:  | 23900 | 5 | OK |
+| C129276 | STM32F767BIT6 | STM32F767BIT6: ARM Cortex-M7 32 Bit 216MHz LQFP-208(28x28) Microcontrollers RoHS | 456 | 5 | OK |
+| C2941042 | LM74700QDBVRQ1 | LM74700QDBVRQ1: 20mV 11mA 65V 1 2.37A SOT-23-6 OR Controllers, Ideal Diodes RoHS | 9766 | 5 | OK |
+| C187824 | LMR14020SDDAR | LMR14020SDDAR: 2.5MHz Step-down type Adjustable 800mV~28V 2A HSOP-8-EP Voltage Regulators - DC DC Switching Regulators RoHS | 6939 | 5 | OK |
+| C6186 | AMS1117-3.3 | AMS1117-3.3:  | 258335 | 5 | OK |
+| C27804 | REF5050AIDR | REF5050AIDR: Series Voltage Reference IC Fixed 5V ±0.1% 10mA SOIC-8 | 1350 | 5 | OK |
+| C38423 | REF3030AIDBZR | REF3030AIDBZR: 3V ±0.2% 3.05V~5.5V 25mA Fixed SOT-23 Voltage Reference RoHS | 125013 | 5 | OK |
+| C3743696 | TLS115B0EJ | TLS115B0EJ: Linear Voltage Regulator IC Positive Adjustable 1 Output 150mA DSO-8 | 69 | 15 | OK |
+| C7519 | USBLC6-2SC6 | USBLC6-2SC6:  | 38760 | 5 | OK |
+| C93238 | TPS3813K33DBVR | TPS3813K33DBVR: 25ms Watchdog timer Active Low 2V~6V 1 SOT-23-6 Supervisors RoHS | 3050 | 5 | OK |
+| C12508 | 74LVC1G00GW,125 | 74LVC1G00GW,125: 1.65V~5.5V 4ns@5V,50pF 4uA TSSOP-5 Gates and Inverters RoHS | 1190 | 5 | OK |
+| C377942 | VNLD5160TR-E | VNLD5160TR-E: 2 Active High 3.5A Low Side Switch SO-8 Power Distribution Switches, Load Drivers RoHS | 2355 | 130 | OK |
+| C2678753 | PCA9685PW,118 | PCA9685PW,118: 25mA 100kHz~1MHz PWM 16 5.5V 2.3V~5.5V TSSOP-28 LED Drivers RoHS | 2898 | 5 | OK |
+| C461590 | MIC4427YM-TR | MIC4427YM-TR: 4.5V~18V 1.5A 1.5A SOIC-8 Gate Drivers RoHS | 422 | 30 | OK |
+| C112633 | IFX9201SG | IFX9201SG: SO-12-EP-300mil Full, Half-Bridge (H Bridge) Drivers RoHS | 348 | 20 | OK |
+| C534825 | BTS7004-1EPP | BTS7004-1EPP: High Side Switch 1 Channel 15A TSDSO-14 | 20887 | 20 | OK |
+| C7377 | MCP6002T-I/SN | MCP6002T-I/SN: 23mA 2 4.5mV 600V/ms 76dB 1pA 1MHz 100uA Rail-to-Rail Input, Rail-to-Rail Output SOIC-8 Instrumentation, Op Amps, Buffer Amps RoHS | 4960 | 10 | OK |
+| C84548 | 74AHCT541PW,118 | 74AHCT541PW,118: Schmitt trigger 4.5V~5.5V 8 1 8.5ns@5V,50pF TSSOP-20 Buffers, Drivers, Receivers, Transceivers RoHS | 8185 | 50 | OK |
+| C511770 | MPXHZ6400AC6T1 | MPXHZ6400AC6T1: 20Kpa~4bar SSOP-8-300mil Pressure Sensors, Transducers RoHS | 237 | 10 | OK |
+| C87403 | NC7SB3157P6X | NC7SB3157P6X: 3Ω 2 1.65V~5.5V 2:1 SC-70-6(SOT-363) Analog Switches, Multiplexers, Demultiplexers RoHS | 12732 | 50 | OK |
+| C2867992 | ADS7128IRTER | ADS7128IRTER: I2C WQFN-16-EP(3x3) Analog to Digital Converters (ADC) RoHS | 2821 | 20 | OK |
+| C5145181 | MAX9924UAUB+T | MAX9924UAUB+T: MSOP-10 Sensor and Detector Interfaces RoHS | 392 | 10 | OK |
+| C6066 | 74LVC14APW,118 | 74LVC14APW,118: Schmitt trigger 1.2V~3.6V 6.4ns@3.3V,50pF 40uA 6 TSSOP-14 Gates and Inverters RoHS | 205800 | 20 | OK |
+| C52028 | MAX31855KASA+T | MAX31855KASA+T: SPI SO-8 Sensor and Detector Interfaces RoHS | 4105 | 40 | OK |
+| C38695 | TJA1051T/3/1J | TJA1051T/3/1J: 4.5V~5.5V CAN FD Transceiver 5Mbps SOIC-8-150mil Drivers, Receivers, Transceivers RoHS | 134941 | 20 | OK |
+| C128810 | TJA1021T/20/CM,118 | TJA1021T/20/CM,118: 5.5V~27V Transceiver SOIC-8 Drivers, Receivers, Transceivers RoHS | 70170 | 5 | OK |
+| C52923 | 1u | CL05A105KA5NQNC: 1uF ±10% 25V Ceramic Capacitor X5R 0402 | 2691200 | 50 | OK |
+| C1525 | 100n | CL05B104KO5NNNC: 100nF ±10% 16V Ceramic Capacitor X7R 0402 | 2386600 | 90 | OK |
+| C472437 | 33n | CL05B333KB5VPNC: 33nF ±10% 50V Ceramic Capacitor X7R 0402 | 29200 | 10 | OK |
+| C19666 | 4.7u | CL10A475KO8NNNC:  | 673370 | 10 | OK |
+| C2649436 | VND14NV04 | VND14NV04TR-E: 1 Active High 12A High Side Switch DPAK Power Distribution Switches, Load Drivers RoHS | 2390 | 10 | OK |
+| C11702 | 1k | 0402WGF1001TCE: 1kΩ ±1% 62.5mW 0402 Thick Film Resistor | 10660800 | 80 | OK |
+| C25744 | 10k | 0402WGF1002TCE: 10kΩ ±1% 62.5mW 0402 Thick Film Resistor | 10307200 | 80 | OK |
+| C25771 | 27k | 0402WGF2702TCE: 27kΩ ±1% 62.5mW 0402 Thick Film Resistor | 305200 | 20 | OK |
+| C25768 | 22k | 0402WGF2202TCE: 22kΩ ±1% 62.5mW 0402 Thick Film Resistor | 1138800 | 10 | OK |
+| C25118 | 47 | 0402WGF470JTCE: 47Ω ±1% 62.5mW 0402 Thick Film Resistor | 406700 | 10 | OK |
+| C22859 | 10 | 0603WAF100JT5E: 10Ω ±1% 100mW 0603 Thick Film Resistor | 598360 | 10 | OK |
+| C23092 | 61.9 | 0603WAF619JT5E: 61.9Ω ±1% 100mW 0603 Thick Film Resistor | 2400 | 10 | OK |
+| C23221 | 62k | 0603WAF6202T5E: 62kΩ ±1% 100mW 0603 Thick Film Resistor | 118500 | 10 | OK |
+| C25741 | 100k | 0402WGF1003TCE: 100kΩ ±1% 62.5mW 0402 Thick Film Resistor | 5972500 | 30 | OK |
+| C25917 | 6.8k | 0402WGF6801TCE: 6.8kΩ ±1% 62.5mW 0402 Thick Film Resistor | 596100 | 10 | OK |
+| C25792 | 47k | 0402WGF4702TCE: 47kΩ ±1% 62.5mW 0402 Thick Film Resistor | 2187400 | 10 | OK |
+| C25890 | 3.3k | 0402WGF3301TCE: 3.3kΩ ±1% 62.5mW 0402 Thick Film Resistor | 440200 | 10 | OK |
+| C36871 | 68k | 0402WGF6802TCE: 68kΩ ±1% 62.5mW 0402 Thick Film Resistor | 698700 | 20 | OK |
+| C50282 | MCP6004 | MCP6004T-I/ST: Standard (General Purpose) Amplifier 4 Circuit Rail-to-Rail Input, Rail-to-Rail Output TSSOP-14 | 5201 | 10 | OK |
+| C69216 | STM32F042K6Tx | STM32F042K6T6: ARM Cortex-M0 32 Bit 48MHz LQFP-32(7x7) Microcontrollers RoHS | 230 | 10 | OK |
+| C36658 | REF3033 | REF3033AIDBZR: 3.3V ±0.2% 3.35V~5.5V 25mA Fixed SOT-23 Voltage Reference RoHS | 26444 | 10 | OK |
+| C29309 | AD8628 | AD8628ARTZ-REEL7: 10mA Single-channel 1uV 1V/us 120dB 30pA 850uA 2.5MHz Rail-to-Rail Input, Rail-to-Rail Output SOT-23-5 Instrumentation, Op Amps, Buffer Amps RoHS | 22708 | 10 | OK |
+| C5446 | XC6206P332MR | XC6206P332MR-G: 3.3V Positive Fixed SOT-23-3L Voltage Regulators - Linear, Low Drop Out (LDO) Regulators RoHS | 389940 | 10 | OK |
+| C115962 | X50328MSB2GI | X50328MSB2GI: Crystal 8MHz ±10ppm 20pF SMD5032-2P | 365810 | 5 | OK |
