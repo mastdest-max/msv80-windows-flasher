@@ -1,0 +1,600 @@
+{
+ "source": "rusefi/wideband hardware/board_module/wideband_controller.kicad_pcb (rev C), MIT licence, Copyright (c) 2023 Matthew Kennedy. Nets read from the routed board.",
+ "commit": "",
+ "parts": {
+  "C9": {
+   "value": "100n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1525"
+  },
+  "C2": {
+   "value": "100n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1525"
+  },
+  "C4": {
+   "value": "1u",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C52923"
+  },
+  "C8": {
+   "value": "100n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1525"
+  },
+  "C10": {
+   "value": "4.7u",
+   "fp": "Capacitor_SMD:C_0603_1608Metric",
+   "lcsc": "C19666"
+  },
+  "R10": {
+   "value": "61.9",
+   "fp": "Resistor_SMD:R_0603_1608Metric",
+   "lcsc": "C23092"
+  },
+  "R6": {
+   "value": "22k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25768"
+  },
+  "R2": {
+   "value": "1k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C11702"
+  },
+  "R12": {
+   "value": "10k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25744"
+  },
+  "R15": {
+   "value": "100k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25741"
+  },
+  "R17": {
+   "value": "100k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25741"
+  },
+  "R4": {
+   "value": "10k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25744"
+  },
+  "R5": {
+   "value": "27k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25771"
+  },
+  "R9": {
+   "value": "10",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25077"
+  },
+  "U9": {
+   "value": "XC6206P332MR",
+   "fp": "Package_TO_SOT_SMD:SOT-23",
+   "lcsc": "C5446"
+  },
+  "U1": {
+   "value": "MCP6004",
+   "fp": "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+   "lcsc": "C50282"
+  },
+  "C1": {
+   "value": "1u",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C52923"
+  },
+  "C11": {
+   "value": "100n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1525"
+  },
+  "R24": {
+   "value": "3.3k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25890"
+  },
+  "C7": {
+   "value": "1u",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C52923"
+  },
+  "R25": {
+   "value": "1k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C11702"
+  },
+  "R26": {
+   "value": "1k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C11702"
+  },
+  "C12": {
+   "value": "100n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1525"
+  },
+  "C13": {
+   "value": "100n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1525"
+  },
+  "Q1": {
+   "value": "VND14NV04",
+   "fp": "Package_TO_SOT_SMD:TO-252-2",
+   "lcsc": "C2649436"
+  },
+  "R3": {
+   "value": "10k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25744"
+  },
+  "R27": {
+   "value": "1k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C11702"
+  },
+  "R7": {
+   "value": "27k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25771"
+  },
+  "R29": {
+   "value": "10k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25744"
+  },
+  "D2": {
+   "value": "GREEN",
+   "fp": "LED_SMD:LED_0603_1608Metric",
+   "lcsc": "C12624"
+  },
+  "R30": {
+   "value": "1k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C11702"
+  },
+  "R33": {
+   "value": "10k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25744"
+  },
+  "R34": {
+   "value": "10k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25744"
+  },
+  "R8": {
+   "value": "47",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25118"
+  },
+  "C3": {
+   "value": "33n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1585"
+  },
+  "U5": {
+   "value": "AD8628",
+   "fp": "Package_TO_SOT_SMD:TSOT-23-5",
+   "lcsc": "C29309"
+  },
+  "R32": {
+   "value": "68k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C36871"
+  },
+  "R11": {
+   "value": "10k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25744"
+  },
+  "C14": {
+   "value": "100n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1525"
+  },
+  "D1": {
+   "value": "RED",
+   "fp": "LED_SMD:LED_0603_1608Metric",
+   "lcsc": "C2286"
+  },
+  "D3": {
+   "value": "BLUE",
+   "fp": "LED_SMD:LED_0603_1608Metric",
+   "lcsc": "C2288"
+  },
+  "R13": {
+   "value": "1k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C11702"
+  },
+  "C5": {
+   "value": "100n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1525"
+  },
+  "R31": {
+   "value": "68k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C36871"
+  },
+  "R18": {
+   "value": "1k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C11702"
+  },
+  "C17": {
+   "value": "1u",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C52923"
+  },
+  "U3": {
+   "value": "REF3033",
+   "fp": "Package_TO_SOT_SMD:SOT-23",
+   "lcsc": "C36658"
+  },
+  "R1": {
+   "value": "1k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C11702"
+  },
+  "D4": {
+   "value": "RED",
+   "fp": "LED_SMD:LED_0603_1608Metric",
+   "lcsc": "C2286"
+  },
+  "U2": {
+   "value": "STM32F042K6Tx",
+   "fp": "Package_QFP:LQFP-32_7x7mm_P0.8mm",
+   "lcsc": "C69216"
+  },
+  "R20": {
+   "value": "100k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25741"
+  },
+  "R19": {
+   "value": "47k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25792"
+  },
+  "R16": {
+   "value": "6.8k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25917"
+  },
+  "C16": {
+   "value": "100n",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C1525"
+  },
+  "C6": {
+   "value": "1u",
+   "fp": "Capacitor_SMD:C_0402_1005Metric",
+   "lcsc": "C52923"
+  },
+  "R14": {
+   "value": "62k",
+   "fp": "Resistor_SMD:R_0603_1608Metric",
+   "lcsc": "C23221"
+  },
+  "R21": {
+   "value": "10k",
+   "fp": "Resistor_SMD:R_0402_1005Metric",
+   "lcsc": "C25744"
+  },
+  "J3": {
+   "value": "Conn_01x08",
+   "fp": "Connector_PinHeader_2.54mm:PinHeader_1x08_P2.54mm_Vertical",
+   "lcsc": "C32713274"
+  },
+  "J1": {
+   "value": "Conn_01x08",
+   "fp": "Connector_PinHeader_2.54mm:PinHeader_1x08_P2.54mm_Vertical",
+   "lcsc": "C32713274"
+  },
+  "J2": {
+   "value": "Conn_ARM_SWD_TagConnect_TC2030",
+   "fp": "Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical",
+   "lcsc": ""
+  }
+ },
+ "nets": {
+  "+3V3": [
+   "C10.1",
+   "U9.2",
+   "U1.4",
+   "C12.1",
+   "C13.1",
+   "U5.5",
+   "C14.1",
+   "C5.1",
+   "R18.2",
+   "U2.1",
+   "U2.17",
+   "R14.1",
+   "J2.1"
+  ],
+  "+5V": [
+   "C8.1",
+   "U9.3",
+   "C17.1",
+   "U3.1",
+   "J3.1"
+  ],
+  "/Boot0": [
+   "R29.2",
+   "U2.31",
+   "J3.8"
+  ],
+  "/CAN_RX": [
+   "U2.21",
+   "J3.5"
+  ],
+  "/CAN_TX": [
+   "U2.22",
+   "J3.6"
+  ],
+  "/Ip_dac": [
+   "R31.1",
+   "U2.12"
+  ],
+  "/Ip_sense": [
+   "C11.1",
+   "R24.2",
+   "U2.8"
+  ],
+  "/LED_BLUE": [
+   "D3.2",
+   "U2.28"
+  ],
+  "/LED_GREEN": [
+   "D2.2",
+   "U2.29"
+  ],
+  "/LSU_Ip": [
+   "R10.2",
+   "R12.2",
+   "J1.5"
+  ],
+  "/LSU_Rtrim": [
+   "R10.1",
+   "R34.1",
+   "R8.1",
+   "R11.2",
+   "J1.7"
+  ],
+  "/LSU_Un": [
+   "C2.1",
+   "U1.10",
+   "R14.2",
+   "J1.8"
+  ],
+  "/LSU_Un_sense": [
+   "R4.1",
+   "U1.8",
+   "U1.9"
+  ],
+  "/LSU_Vm": [
+   "C4.1",
+   "R9.1",
+   "R3.1",
+   "U2.7",
+   "J1.6"
+  ],
+  "/Nernst_esr_drive_42": [
+   "U2.26",
+   "R16.2"
+  ],
+  "/Nernst_esr_drive_49": [
+   "R6.2",
+   "U2.30"
+  ],
+  "/Nernst_esr_drive_adv": [
+   "U2.27",
+   "R19.2"
+  ],
+  "/SEL_1": [
+   "U2.15",
+   "J3.3"
+  ],
+  "/SEL_2": [
+   "U2.18",
+   "J3.4"
+  ],
+  "/SWCLK": [
+   "U2.24",
+   "J2.4"
+  ],
+  "/SWDIO": [
+   "U2.23",
+   "J2.2"
+  ],
+  "/Un_sense": [
+   "U1.7",
+   "R7.2",
+   "U2.6"
+  ],
+  "/VBatt_Sense": [
+   "R20.1",
+   "J3.7"
+  ],
+  "/Vm": [
+   "R15.2",
+   "R9.2",
+   "U1.13",
+   "U1.14",
+   "R32.2",
+   "U2.9"
+  ],
+  "/heater_pwm": [
+   "R25.2",
+   "R26.2",
+   "R27.2",
+   "U2.13"
+  ],
+  "/nRESET": [
+   "U2.4",
+   "C16.1",
+   "J2.3"
+  ],
+  "GND": [
+   "C9.2",
+   "C4.2",
+   "C8.2",
+   "C10.2",
+   "R2.2",
+   "R5.2",
+   "U9.1",
+   "U1.11",
+   "C1.2",
+   "C11.2",
+   "C7.2",
+   "R26.1",
+   "C12.2",
+   "C13.2",
+   "R29.1",
+   "R30.1",
+   "U5.2",
+   "C14.2",
+   "D1.1",
+   "R13.1",
+   "C5.2",
+   "C17.2",
+   "U3.3",
+   "D4.1",
+   "U2.16",
+   "U2.32",
+   "C16.2",
+   "C6.2",
+   "R21.2",
+   "J3.2",
+   "J2.5"
+  ],
+  "Net-(C2-Pad2)": [
+   "C2.2",
+   "R6.1",
+   "R19.1",
+   "R16.1"
+  ],
+  "Net-(C3-Pad1)": [
+   "U1.1",
+   "R33.1",
+   "R8.2",
+   "C3.1"
+  ],
+  "Net-(D1-A)": [
+   "R27.1",
+   "D1.2"
+  ],
+  "Net-(D2-K)": [
+   "D2.1",
+   "R30.2"
+  ],
+  "Net-(D3-K)": [
+   "D3.1",
+   "R13.2"
+  ],
+  "Net-(D4-A)": [
+   "R18.1",
+   "D4.2"
+  ],
+  "Net-(J1-Pin_1)": [
+   "Q1.3",
+   "J1.1",
+   "J1.2"
+  ],
+  "Net-(J1-Pin_3)": [
+   "Q1.2",
+   "J1.3",
+   "J1.4"
+  ],
+  "Net-(Q1-G)": [
+   "R25.1",
+   "Q1.1"
+  ],
+  "Net-(R17-Pad1)": [
+   "R17.1",
+   "R24.1",
+   "U5.1"
+  ],
+  "Net-(U1A-+)": [
+   "U1.3",
+   "R34.2",
+   "R32.1"
+  ],
+  "Net-(U1A--)": [
+   "U1.2",
+   "R33.2",
+   "C3.2",
+   "R31.2"
+  ],
+  "Net-(U1B-+)": [
+   "R4.2",
+   "R5.1",
+   "U1.5"
+  ],
+  "Net-(U1B--)": [
+   "U1.6",
+   "R3.2",
+   "R7.1"
+  ],
+  "Net-(U1D-+)": [
+   "R2.1",
+   "U1.12",
+   "C1.1",
+   "R1.2"
+  ],
+  "Net-(U2-PB0)": [
+   "U2.14",
+   "R20.2",
+   "C6.1",
+   "R21.1"
+  ],
+  "Net-(U5-+)": [
+   "R12.1",
+   "R15.1",
+   "U5.3"
+  ],
+  "Net-(U5--)": [
+   "R17.2",
+   "U5.4",
+   "R11.1"
+  ],
+  "VDDA": [
+   "C9.1",
+   "C7.1",
+   "U3.2",
+   "R1.1",
+   "U2.5"
+  ],
+  "unconnected-(J2-SWO-Pad6)": [
+   "J2.6"
+  ],
+  "unconnected-(U2-PA10-Pad20)": [
+   "U2.20"
+  ],
+  "unconnected-(U2-PA15-Pad25)": [
+   "U2.25"
+  ],
+  "unconnected-(U2-PA4-Pad10)": [
+   "U2.10"
+  ],
+  "unconnected-(U2-PA5-Pad11)": [
+   "U2.11"
+  ],
+  "unconnected-(U2-PA9-Pad19)": [
+   "U2.19"
+  ],
+  "unconnected-(U2-PF0-Pad2)": [
+   "U2.2"
+  ],
+  "unconnected-(U2-PF1-Pad3)": [
+   "U2.3"
+  ]
+ }
+}
