@@ -70,7 +70,7 @@ configuration definition (`firmware/integration/rusefi_config.txt` and
 `rusefi_config_shared.txt`, master branch, read December 2026). Your decisions:
 
 - **Full limits:** 12 cylinders, staged injection, 8 EGT.
-- **Automatic-gearbox outputs:** included.
+- **Automatic gearbox:** no solenoid outputs. Instead, a **slot for a ready-made gearbox controller** (for example BMW's EGS on a ZF 6HP/8HP), see 3.7.
 - **Direct injection (GDI):** an **add-on slot**, not on the main board.
 
 ### 3.1 rusEFI's limits and what the board provides
@@ -94,7 +94,7 @@ configuration definition (`firmware/integration/rusefi_config.txt` and
 | Analog outputs | 2 (`DAC_OUTPUT_COUNT`) | 2 × 0–5 V |
 | Lua scripting I/O | 8 PWM out, 8 switch in, 8 analog in | Taken from the spare general-purpose pins below |
 | User PWM tables | 4 (`GPPWM_CHANNELS`) | Taken from the general low-side outputs |
-| Automatic gearbox (TCU) | 6 shift solenoids, converter lock-up on/off + PWM, line pressure, 3-2 solenoid, 6 range inputs, analog range sensor, input shaft speed, up/down buttons | **10 gearbox solenoid outputs** (PWM-capable, about 2 A), range and shaft-speed inputs |
+| Automatic gearbox (TCU) | 6 shift solenoids, converter lock-up, line pressure, range inputs | **Not built in.** A gearbox-controller slot instead (3.7) |
 | Direct injection | MC33816 driver + high-pressure pump valve | **Add-on slot:** a board-to-board header with SPI, control lines, 12 V and 5 V, and a mounting area for a later GDI daughterboard |
 
 ### 3.2 Named sensors (analog inputs)
@@ -107,13 +107,13 @@ rusEFI has a named setting for each of these:
 - **Other:** fuel level, wastegate position, idle valve position, battery voltage, ignition key.
 - **Generic:** 4 auxiliary linear sensors and 8 Lua analog inputs.
 
-**Board:** about **32 analog inputs** (0–5 V), switchable pull-ups for temperature sensors, plus an
+**Board:** **30 fast analog inputs** on the processor and **16 slow ones** on 2 × ADS7128 (0–5 V), switchable pull-ups for temperature sensors, plus an
 on-board MAP sensor and barometric sensor. Any input can be given any of the jobs above in TunerStudio.
 
 ### 3.3 Switch and frequency inputs
 
-- **Switches:** clutch up and down, brake, launch, anti-lag, flat shift (torque reduction), nitrous, start/stop button, ignition key, AC request, SD-log trigger, gearbox up/down buttons, 6 gearbox range inputs, 8 Lua inputs. **Board: about 24 switch inputs**, possibly through an MC33972 switch-input chip (rusEFI has a driver for it).
-- **Frequency:** vehicle speed, 2 extra wheel speeds, turbo speed, flex fuel, gearbox input shaft. **Board: 6 frequency inputs**, 2 of them VR-capable.
+- **Switches:** clutch up and down, brake, launch, anti-lag, flat shift (torque reduction), nitrous, start/stop button, ignition key, AC request, SD-log trigger, 8 Lua inputs. **Board: 22 switch inputs** on an MC33972 switch-input chip (rusEFI has a driver), plus a direct shift-cut input from the gearbox controller.
+- **Frequency:** vehicle speed, 2 extra wheel speeds, turbo speed, flex fuel, a spare. **Board: 6 frequency inputs**, plus 1 SENT input.
 
 ### 3.4 General outputs (fixed jobs plus spares)
 
@@ -128,22 +128,42 @@ on-board MAP sensor and barometric sensor. Any input can be given any of the job
 
 | Block | Notes |
 |---|---|
-| Processor | STM32H7 (rusEFI's fastest supported family, as on Proteus H7). Final part and package in Phase 2, **once the pin budget is checked** (see below) |
-| Expansion chips | rusEFI has drivers for SPI output and input chips (TLE6240, DRV8860, L9779, MC33972, TLE8888). Phase 2 picks which ones carry the slower outputs and the switch inputs. Injectors, ignition, VVT, throttles and triggers stay on direct processor pins for timing |
+| Processor | **STM32F767BIT6 (LQFP208)**. rusEFI builds and tests the F767 (Proteus F7); its H7 support lacks ADC3 and software knock. 161 of 168 pins used: see `PIN_BUDGET.md`, made and checked by `pinmap.py` |
+| Expansion chips | **TLE6240** (16 low-side outputs, 8 of them PWM-capable through direct inputs), **MC33972** (22 switch inputs), **2 × ADS7128** (16 slow analog inputs), **8 × MAX31855** (EGT). All have rusEFI drivers. Injectors, ignition, VVT, throttles and triggers stay on direct processor pins for timing |
 | BSD / LIN | 1 transceiver for the N52 water pump and alternator (see the BSD note in section 2) |
 | USB, SD card | TunerStudio, on-board logs |
 | Watchdog | Independent hardware watchdog switches injectors, coils and the fuel pump relay off if the processor stops |
 | Power | 12 V from the PMU's IGN/INJ outputs; reverse-battery and surge protection like the PMU |
-| Connectors | Sealed TE AMPSEAL. **About 230 pins**: roughly 7 × 35-pin (footprint still to be verified) or 10 × 23-pin (the PMU's verified footprint). Decided in Phase 2 |
+| Connectors | Sealed TE AMPSEAL. **About 210 pins**: roughly 7 × 35-pin (footprint still to be verified) or 10 × 23-pin (the PMU's verified footprint). Decided in Phase 2 |
 | Size and cost (rough) | Probably 4–6 layers and about 250 × 180 mm. Roughly **$250–400 per assembled board** at JLCPCB in a batch of 5 (to be replaced by real BOM figures) |
 
 ### 3.6 Known limits and risks of going "full"
 
-- **Pin budget:** 24 injectors + 12 coils + 4 VVT + 4 H-bridges + 10 gearbox + 24 outputs + 32 analog + 30 digital inputs is more than an STM32H7 has. The SPI expansion chips cover the slower channels, and the **analog input count is the tightest**. Phase 2 starts with a pin budget, and if it can't reach 32 analog inputs without unproven tricks, the spec drops to what it can do and says so.
+- **Pin budget (done):** everything fits the 208-pin F767 with 7 pins spare (`PIN_BUDGET.md`). The 176-pin version was about 20 pins short. 20 of the 30 fast analog inputs use 2:1 analog switches, as on rusEFI's Hellen boards; the fast-sampled sensors (MAP, TPS, pedal) sit on the 4 un-switched pins.
 - **Knock:** rusEFI uses 2 channels. A V8 with 4 sensors would need them paired, which is not planned.
-- **Gearbox control in rusEFI is younger than engine control.** The outputs will be there; how well a particular gearbox runs depends on rusEFI's TCU support for it. Line-pressure solenoids that need current control (rather than plain PWM) may need a dedicated driver.
+- **Gearbox controller:** the slot gives the wiring; making a BMW EGS happy needs the right PT-CAN messages from the ECU (section 3.7), which is research.
 - **EGT wiring:** thermocouples need the right wire right up to the board. Running them through copper AMPSEAL pins works only if both pins of a pair stay at the same temperature. A separate thermocouple connector may be better (Phase 2).
 - **Direct injection** is only a slot: the GDI daughterboard (65 V injector supply) is a separate future project.
+
+### 3.7 Gearbox-controller slot (no built-in gearbox control)
+
+The ECU does not drive gearbox solenoids. It talks to a **ready-made gearbox controller**, for
+example BMW's own EGS unit that comes with a ZF 6HP or 8HP automatic.
+
+| Slot signal | On the board | Why |
+|---|---|---|
+| CAN 2 (500 kbit/s) | Its own connector pins, with a switchable 120 Ω terminator | BMW EGS units talk on PT-CAN. CAN 1 stays the PMU bus |
+| Shift torque-reduction input | Direct processor pin (PB11), `torqueReductionTriggerPin` | Hard-wired spark/fuel cut during shifts, for controllers that ask with a wire |
+| Switched 12 V (KL15) | One of the high-side outputs | Wakes the controller with the ignition |
+| Gear / range position | Any analog input | Optional, for display and launch logic |
+| Output-shaft speed | Spare frequency input (PG11) | Optional, if the controller doesn't send it on CAN |
+
+**What a BMW EGS expects:** it was built to talk to a BMW DME, so the ECU must send the DME's
+PT-CAN messages (engine speed, torque, pedal position, temperatures) and react to the EGS's
+torque-reduction requests. rusEFI's **Lua scripting** can send and receive these messages on
+CAN 2. **The exact message set is research** (Phase 3+), much like the BSD work: the slot makes
+it possible, and it isn't a promise that a given EGS will shift on day one. On the N52 the
+**EKP fuel pump module** is also on PT-CAN, so it shares CAN 2.
 
 **Engine adapters** (separate small boards or harnesses, one per engine):
 
@@ -221,7 +241,8 @@ CAN, so tuning works with the case shut. rusEFI's CAN tuning support needs check
 - [ ] N52: crank wheel pattern, coil type (dumb or smart), Valvetronic motor type (brushed or brushless).
 - [ ] S65: crank and cam sensor types, number of throttle actuators and VANOS solenoids, stock connector.
 - [ ] Licences of the rusEFI circuits we reuse (Proteus, Hellen, wideband).
-- [ ] Choice of STM32H7 part and package by JLCPCB stock, rusEFI support and the pin budget (section 3.6).
-- [ ] Which SPI expansion chips (output drivers, switch inputs) rusEFI supports best today.
+- [x] Processor: STM32F767BIT6, LQFP208 (pin budget in `PIN_BUDGET.md`).
+- [x] Expansion chips: TLE6240, MC33972, ADS7128, MAX31855 (all with rusEFI drivers).
+- [ ] Expansion chips: datasheet check of the TLE6240's per-channel current ratings and which channels its 8 direct inputs drive, and JLCPCB/LCSC stock of TLE6240, MC33972, ADS7128 and MAX31855 (the TLE6240 and MC33972 are older parts; if either is unobtainable, the pin map changes).
 - [ ] AMPSEAL 35-pin footprint, or stay with the verified 23-pin.
-- [ ] Gearbox: which automatic you might run, so the solenoid drivers suit it (PWM or current-controlled).
+- [ ] Gearbox: which gearbox controller you might use (BMW EGS on a ZF 6HP or 8HP?), to target its CAN messages.
