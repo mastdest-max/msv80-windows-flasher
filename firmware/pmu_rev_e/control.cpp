@@ -285,10 +285,15 @@ static void fuelCut() {
   uint32_t cycleMs = 120000UL / (uint32_t)max(S.rpm, 1);
   if (now - cycleStart < cycleMs) return;
   cycleStart = now;
+  // Centred on the target: add cylinders each cycle while above it (one, plus one per CUT_STEP_RPM over), drop them
+  // the same way while more than CUT_HOLD_BAND below,
+  // so the rpm settles on the target instead of above it (a straight "1 per 150 rpm over" sat 300-450 rpm high).
+  // A big overshoot still cuts hard at once, and well under the target everything is released.
   int over = S.rpm - target;
-  if (over > 0) S.cutCount = min(6, 1 + over / CUT_STEP_RPM);
+  if (over > CUT_HARD_RPM) S.cutCount = max<int>(S.cutCount, min(6, 3 + (over - CUT_HARD_RPM) / CUT_STEP_RPM));
+  else if (over > 0) S.cutCount = min(6, S.cutCount + 1 + over / CUT_STEP_RPM);
   else if (over < -200) S.cutCount = 0;
-  else S.cutCount = max(0, S.cutCount - 1);
+  else if (over < -CUT_HOLD_BAND) S.cutCount = max(0, S.cutCount - 1 - (-over) / CUT_STEP_RPM);
   uint8_t mask = 0;
   for (int i = 0; i < S.cutCount; i++) mask |= 1 << (FIRING_ORDER[(offset + i) % 6] - 1);
   offset = (offset + 1) % 6;

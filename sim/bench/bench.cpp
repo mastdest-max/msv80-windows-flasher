@@ -379,7 +379,7 @@ static void sLaunch() {
   B.wot = true;
   std::set<uint8_t> masks;
   int mismatch = 0, notFiringOrder = 0, samples = 0;
-  double rmin = 1e9, rmax = 0;
+  double rmin = 1e9, rmax = 0, rsum = 0; int rn = 0;
   run(4000, 250, [&] {
     uint8_t m = B.cutPhysical();
     if (fwRunning() && m != St().cutMask) mismatch++;
@@ -394,14 +394,15 @@ static void sLaunch() {
       }
       if (best != n) notFiringOrder++;
     }
-    if (ms() > 0 && samples++ > 8000) { rmin = std::min(rmin, B.rpm); rmax = std::max(rmax, B.rpm); }
+    if (ms() > 0 && samples++ > 8000) { rmin = std::min(rmin, B.rpm); rmax = std::max(rmax, B.rpm); rsum += B.rpm; rn++; }
   });
   check(mismatch == 0, "injector MOSFET pattern always equals the firmware's cut mask (%d mismatches)", mismatch);
   check(masks.size() >= 4, "cut rotates through cylinders: %zu different patterns", masks.size());
   check(notFiringOrder == 0, "cut cylinders are always consecutive in the firing order (%d bad)", notFiringOrder);
-  check(rmin >= LAUNCH_RPM_DEFAULT - 100 && rmax <= LAUNCH_RPM_DEFAULT + 700,
-        "full throttle on the launch limiter: engine held at %.0f-%.0f rpm (target %d, free-revving 6500)", rmin, rmax,
-        LAUNCH_RPM_DEFAULT);
+  // rev F controller centres on the target (the old one sat 300-450 rpm above it)
+  check(rn && fabs(rsum / rn - LAUNCH_RPM_DEFAULT) < 100 && rmin >= LAUNCH_RPM_DEFAULT - 400 && rmax <= LAUNCH_RPM_DEFAULT + 550,
+        "full throttle on the launch limiter: engine held at %.0f-%.0f rpm, average %.0f (target %d, free-revving 6500)", rmin,
+        rmax, rn ? rsum / rn : 0.0, LAUNCH_RPM_DEFAULT);
   check(inv.cutLowRpm == 0, "never cuts below 1400 rpm");
   B.clutchSw = false;
   run(15);

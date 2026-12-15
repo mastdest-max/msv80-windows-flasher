@@ -12,7 +12,8 @@
 #include <vector>
 State S; uint32_t g_ms = 1000;
 void ioSetChannel(int ch, bool on) { if (S.kill) on = false; S.ch[ch].on = on; }
-void ioIgnitionSet() {} void ioIgnitionClear() {}
+void ioIgnitionSet() { if (!S.kill) S.ignLatched = true; }   // the hardware latch
+void ioIgnitionClear() { S.ignLatched = false; }
 void ioSetCutMask(uint8_t m) { S.cutMask = m; }
 void ioSetShiftLight(bool on) { S.shiftLight = on; }
 void ioSetLowSide(uint8_t m) { if (S.kill) m = 0; S.lsMask = m; }
@@ -20,7 +21,7 @@ void ioPowerHold(bool) {}
 void ioSetPullups(uint16_t m) { S.pullups = m; }
 void ioHBridge(int b, bool en, int8_t sp) { S.hbEnabled[b] = en; S.hbSpeed[b] = en ? sp : 0; }
 void speedoOutput(float) {}
-uint32_t tachLastEdgeUs() { return 0; }
+uint32_t tachLastEdgeUs() { return S.rpm > 0 ? micros() : 0; }
 static std::string urldec(const std::string &s) {
   std::string o;
   for (size_t i = 0; i < s.size(); i++) {
@@ -76,6 +77,14 @@ int main(int argc, char **argv) {
     else if (c == "in") { sscanf(line, "%*s %d %lf", &i, &v); S.in[i] = v; }
     else if (c == "ain") { sscanf(line, "%*s %d %lf", &i, &v); S.ain[i] = v; }
     else if (c == "req") { sscanf(line, "%*s %d %lf", &i, &v); controlRequest(i, v); }
+    else if (c == "clutch") { sscanf(line, "%*s %lf", &v); S.clutch = v; }
+    else if (c == "arm") { sscanf(line, "%*s %lf", &v); S.launchArm = v; }
+    else if (c == "start") { sscanf(line, "%*s %lf", &v); S.startBtn = v; }
+    else if (c == "fanbtn") { sscanf(line, "%*s %lf", &v); S.fanBtn = v; }
+    else if (c == "kmh") { sscanf(line, "%*s %lf", &v); S.vehicleKmh = v; }
+    else if (c == "tps") { sscanf(line, "%*s %lf", &v); S.tpsPct = v; }
+    else if (c == "canbtn") { sscanf(line, "%*s %lf", &v); controlCanButtons((uint8_t)v); }
+    else if (c == "lrpm") { sscanf(line, "%*s %lf", &v); S.launchRpm = (int)v; }
     else if (c == "lsreq") { sscanf(line, "%*s %d %lf", &i, &v); controlRequestLowSide(i, v); }
     else if (c == "step") { sscanf(line, "%*s %d", &i); for (int t = 0; t < i; t += 5) { g_ms += 5; controlUpdate(); } }
     else if (c == "post") {
@@ -97,7 +106,8 @@ int main(int argc, char **argv) {
       for (int k = CH_LIGHTS; k < CH_COUNT; k++) printf("%d,", S.pwmPct[k]);
       printf(" ls=%d cut=%d acc=", S.lsMask, S.thermalCut ? 1 : 0);
       for (int k = CH_LIGHTS; k < CH_COUNT; k++) printf("%d%d", controlAcceptsRequest(k), controlWanted(k));
-      printf("\n");
+      printf(" ign=%d crank=%d fanov=%d launch=%d%d flat=%d cut=%d/%02X shift=%d sleep=%d lr=%d\n", S.ignLatched, S.cranking,
+             S.fanOverride, S.launchActive, S.launchArmCan, S.flatShiftActive, S.cutCount, S.cutMask, S.shiftLight, S.sleeping, S.launchRpm);
     }
   }
 }

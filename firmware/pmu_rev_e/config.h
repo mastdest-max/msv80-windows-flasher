@@ -109,11 +109,13 @@ constexpr float FAN_ON_C = 92, FAN_OFF_C = 88;
 // Launch control and flat shift (per-cylinder fuel cut)
 constexpr int LAUNCH_RPM_DEFAULT = 4500;
 constexpr float LAUNCH_MAX_KMH = 5.0f;       // launch control only below this speed
-constexpr uint32_t CAN_BUTTON_TIMEOUT_MS = 300;   // rev F: a CAN button counts as released this long after its last frame
+constexpr uint32_t CAN_BUTTON_TIMEOUT_MS = 300;
+constexpr int CUT_HOLD_BAND = 30, CUT_HARD_RPM = 600;   // fuel cut: hold band under the target, overshoot that cuts hard
+constexpr int CAN_SEEN_MAX = 16;               // CAN monitor: how many other-device message IDs the dashboard lists   // rev F: a CAN button counts as released this long after its last frame
 constexpr int FLAT_SHIFT_MIN_RPM = 4000;
 constexpr float FLAT_SHIFT_MIN_KMH = 15.0f;
 constexpr float FLAT_SHIFT_MIN_TPS = 80.0f;  // %
-constexpr int CUT_STEP_RPM = 150;            // one more cylinder cut per this many rpm over target
+constexpr int CUT_STEP_RPM = 150;            // fuel cut: how fast the number of cut cylinders follows the rpm error
 constexpr int CUT_MIN_RPM = 1500;            // never cut below this
 constexpr uint8_t FIRING_ORDER[6] = {1, 5, 3, 6, 2, 4};
 constexpr int SHIFT_LIGHT_RPM = 6300;

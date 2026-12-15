@@ -8,6 +8,10 @@ const CH_LIMIT_A = [15, 12, 21, 5, 21, 21, 21, 10, 10, 2, 21, 21, 15, 15, 15, 15
 const THERMAL_SHED = [5, 6, 9, 10, 11, 12, 13, 14, 15, 17];
 const SRC = {OFF: 0, ON: 1, IGN: 2, INPUT: 3, REQUEST: 4, TEMP: 5, RUNNING: 6, FOLLOW: 7, FAN2: 8, COUNT: 9};
 const USE_START_BTN = 2, USE_TPS = 3, USE_COOLANT = 4;
+// config.h
+const MAX_CRANK_MS = 5000, CRANK_DONE_RPM = 500, IGN_OFF_HOLD_MS = 1000, CH_START = 3;
+const LAUNCH_MAX_KMH = 5, FLAT_SHIFT_MIN_RPM = 4000, FLAT_SHIFT_MIN_KMH = 15, FLAT_SHIFT_MIN_TPS = 80;
+const CUT_STEP_RPM = 150, CUT_HOLD_BAND = 30, CUT_HARD_RPM = 600, CUT_MIN_RPM = 1500, FIRING_ORDER = [1, 5, 3, 6, 2, 4], CAN_BUTTON_TIMEOUT_MS = 300;
 const INT_SW_GND = 0, INT_ANALOG = 2, INT_COUNT = 3;
 
 // ---------------------------------------------------------------- parameter table (settings_core.cpp field())
@@ -125,9 +129,30 @@ function configPost(cfg, args, allowed) {
 function makeControl(cfg) {
   const S = {ignLatched: false, kill: false, rpm: 0, coolantC: 25, in: [0, 0, 0, 0, 0, 0, 0], ain: [0, 0, 0, 0, 0, 0, 0, 0],
     tempC: [25, 25], thermalWarn: false, thermalCut: false, fanOverride: false, chOn: new Array(CH_COUNT).fill(false),
-    pwmPct: new Array(CH_COUNT).fill(0), lsMask: 0};
+    pwmPct: new Array(CH_COUNT).fill(0), lsMask: 0,
+    clutch: false, launchArm: false, startBtn: false, fanBtn: false, launchArmCan: false, vehicleKmh: 0, tpsPct: 0,
+    cranking: false, crankLockout: false, launchRpm: cfg.p[1], launchActive: false, flatShiftActive: false,
+    cutTarget: 0, cutCount: 0, cutMask: 0, shiftLight: false, sleeping: false, lastActivityMs: 0};
   const want = new Array(CH_COUNT).fill(false), onSince = new Array(CH_COUNT).fill(0), tempHot = new Array(CH_COUNT).fill(false);
   let wantLs = 0, fan2 = 'OFF', fan2Since = 0, fan2Hot = false, fanHot = false, now = 1000;
+  let canButtons = 0, canButtonsMs = 0;
+  // control.cpp struct Debounce
+  const debounce = () => ({state: false, last: false, pressed: false, released: false, changed: 0, since: 0,
+    update(raw) {
+      raw = !!raw;
+      this.pressed = this.released = false;
+      if (raw !== this.last) { this.last = raw; this.changed = now; }
+      if (now - this.changed > 30 && raw !== this.state) {
+        this.state = raw;
+        if (raw) { this.pressed = true; this.since = now; } else this.released = true;
+      }
+    },
+    held() { return this.state ? now - this.since : 0; }});
+  const startBtn = debounce(), fanBtn = debounce();
+  let ssHandled = false, crankStart = 0;                                        // startStop() statics
+  let cycleStart = 0, cutSince = 0, offset = 0, flatTarget = 0, wasFlat = false; // fuelCut() statics
+  const ignitionSet = () => { if (!S.kill) S.ignLatched = true; };             // the hardware latch (kill holds it off)
+  const ignitionClear = () => { S.ignLatched = false; };
   const O = (k, f) => cfg.p[0x0100 + k * 16 + f];
   const inputActive = i => {
     if (i < 0 || i >= CFG_INPUTS) return false;
@@ -159,6 +184,8 @@ function makeControl(cfg) {
     else if (fan2 === 'STOPPING') { if (now - fan2Since >= 200) fan2 = 'OFF'; }
   }
   function fan() {
+    fanBtn.update(S.fanBtn);
+    if (fanBtn.pressed) S.fanOverride = !S.fanOverride;
     if (isNaN(S.coolantC)) fanHot = true;
     else if (S.coolantC >= cfg.p[3]) fanHot = true;
     else if (S.coolantC < cfg.p[4]) fanHot = false;
@@ -204,22 +231,90 @@ function makeControl(cfg) {
       setCh(k, on);
     }
   }
-  function update() {                    // one controlUpdate() (5 ms tick), output parts only
+  function startStop() {
+    startBtn.update(S.startBtn);
+    if (startBtn.pressed) ssHandled = false;
+    let crank = false;
+    if (!S.ignLatched) {
+      if (startBtn.pressed) { ignitionSet(); ssHandled = true; }
+    } else if (engineRunning() && !S.cranking) {
+      if (startBtn.state && !ssHandled && startBtn.held() > IGN_OFF_HOLD_MS) { ignitionClear(); ssHandled = true; }
+    } else if (startBtn.state && !ssHandled) {
+      if (S.clutch && !S.crankLockout) {
+        if (!crankStart) crankStart = now;
+        crank = true;
+        if (S.rpm >= CRANK_DONE_RPM || now - crankStart > MAX_CRANK_MS) { S.crankLockout = true; crank = false; ssHandled = true; }
+      } else if (!S.clutch && startBtn.held() > IGN_OFF_HOLD_MS) {
+        ignitionClear();
+        ssHandled = true;
+      }
+    }
+    if (!startBtn.state) { S.crankLockout = false; crankStart = 0; }
+    S.cranking = crank && !S.kill;
+    setCh(CH_START, S.cranking);
+  }
+  function sleepCheck() {
+    if (S.ignLatched || S.startBtn) S.lastActivityMs = now;
+    const sleep = now - S.lastActivityMs > cfg.p[5] * 60000;
+    if (sleep !== S.sleeping) S.sleeping = sleep;
+  }
+  function fuelCut() {
+    const tachOk = S.rpm > 0;                                   // a tach edge in the last 200 ms
+    S.launchArmCan = !!(canButtons & 1) && !!canButtonsMs && now - canButtonsMs < CAN_BUTTON_TIMEOUT_MS;
+    const launch = (S.launchArm || S.launchArmCan) && S.clutch && S.vehicleKmh < LAUNCH_MAX_KMH;
+    const flat = !launch && S.clutch && S.vehicleKmh > FLAT_SHIFT_MIN_KMH && S.tpsPct > FLAT_SHIFT_MIN_TPS;
+    if (flat && !wasFlat) flatTarget = Math.max(S.rpm, FLAT_SHIFT_MIN_RPM);
+    wasFlat = flat;
+    const target = launch ? S.launchRpm : flat ? flatTarget : 0;
+    let allowed = !!target && S.ignLatched && !S.kill && tachOk && S.rpm >= CUT_MIN_RPM;
+    if (!allowed) cutSince = 0;
+    else if (!cutSince) cutSince = now;
+    if (allowed && now - cutSince > 15000) allowed = false;
+    S.launchActive = launch && allowed;
+    S.flatShiftActive = flat && allowed;
+    S.cutTarget = allowed ? target : 0;
+    if (!allowed) { S.cutCount = 0; S.cutMask = 0; return; }
+    const cycleMs = Math.floor(120000 / Math.max(S.rpm, 1));
+    if (now - cycleStart < cycleMs) return;
+    cycleStart = now;
+    const over = S.rpm - target;
+    if (over > CUT_HARD_RPM) S.cutCount = Math.max(S.cutCount, Math.min(6, 3 + Math.trunc((over - CUT_HARD_RPM) / CUT_STEP_RPM)));
+    else if (over > 0) S.cutCount = Math.min(6, S.cutCount + 1 + Math.trunc(over / CUT_STEP_RPM));
+    else if (over < -200) S.cutCount = 0;
+    else if (over < -CUT_HOLD_BAND) S.cutCount = Math.max(0, S.cutCount - 1 - Math.trunc(-over / CUT_STEP_RPM));
+    let mask = 0;
+    for (let i = 0; i < S.cutCount; i++) mask |= 1 << (FIRING_ORDER[(offset + i) % 6] - 1);
+    offset = (offset + 1) % 6;
+    S.cutMask = mask;
+  }
+  function update() {                    // one controlUpdate() (5 ms tick)
     thermal();
-    if (S.kill) {
+    sleepCheck();
+    if (S.kill || S.sleeping) {
       for (let k = CH_FAN; k < CH_COUNT; k++) setCh(k, false);
       S.lsMask = 0;
+      S.cutMask = 0;
+      S.cranking = false;
+      if (S.sleeping) startStop();
       return;
     }
+    startStop();
     fanStages();
     fan();
     configuredOutputs();
     S.lsMask = S.thermalCut ? 0 : wantLs;
+    fuelCut();
+    let shift = S.rpm >= cfg.p[2];
+    if (S.rpm >= cfg.p[2] + 300) shift = Math.floor(now / 100) % 2 === 1;
+    S.shiftLight = S.ignLatched && shift;
   }
   return {
     S,
-    request(k, on) { if (k >= CH_LIGHTS && k < CH_COUNT) want[k] = !!on; },
-    requestLowSide(i, on) { wantLs = on ? (wantLs | (1 << i)) : (wantLs & ~(1 << i)); },
+    request(k, on) { if (k >= CH_LIGHTS && k < CH_COUNT) want[k] = !!on; S.lastActivityMs = now; },
+    requestLowSide(i, on) { wantLs = on ? (wantLs | (1 << i)) : (wantLs & ~(1 << i)); S.lastActivityMs = now; },
+    canButtonsFrame(bits) { canButtons = bits; canButtonsMs = now; },          // controlCanButtons()
+    configChanged() { S.launchRpm = cfg.p[1]; },                                // controlConfigChanged()
+    ignitionSet, ignitionClear,
     wanted: k => want[k],
     step(ms) { for (let i = 0; i < ms; i += 5) { now += 5; update(); } },
     now: () => now,

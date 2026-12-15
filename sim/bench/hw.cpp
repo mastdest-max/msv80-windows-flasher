@@ -522,7 +522,7 @@ esp_err_t twai_receive(twai_message_t *m, uint32_t) {
   memcpy(m->data, r.d, 8);
   return ESP_OK;
 }
-esp_err_t twai_get_status_info(twai_status_info_t *s) { s->state = TWAI_STATE_RUNNING; return ESP_OK; }
+esp_err_t twai_get_status_info(twai_status_info_t *s) { *s = {}; s->state = TWAI_STATE_RUNNING; return ESP_OK; }   // the bench always acknowledges
 esp_err_t twai_initiate_recovery() { return ESP_OK; }
 
 // ------------------------------------------------------------------ watchdog

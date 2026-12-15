@@ -11,7 +11,9 @@ bool can1Send(const CanFrame &f) {
   m.identifier = f.id;
   m.data_length_code = f.len;
   memcpy(m.data, f.data, f.len);
-  return twai_transmit(&m, 0) == ESP_OK;     // never block the control loop
+  bool ok = twai_transmit(&m, 0) == ESP_OK;  // never block the control loop
+  ok ? S.canBus[0].tx++ : S.canBus[0].txFail++;
+  return ok;
 }
 
 static void can1Begin() {
@@ -78,7 +80,9 @@ static void can2Begin() {
 }
 
 bool can2Send(const CanFrame &f) {
-  if (!S.can2Ok || (mcpRead(R_TXB0CTRL) & 0x08)) return false;   // previous frame still pending
+  if (!S.can2Ok) return false;
+  if (mcpRead(R_TXB0CTRL) & 0x08) { S.canBus[1].txFail++; return false; }   // previous frame still pending (no ACK?)
+  S.canBus[1].tx++;
   SPI.beginTransaction(mcpSpi);
   digitalWrite(PIN_CAN2_CS, LOW);
   SPI.transfer(MCP_LOAD_TX0);
@@ -191,6 +195,32 @@ static void cfgStatus() {
   r.data[3] = (uint8_t)CFG_VERSION;
   for (int i = 0; i < 4; i++) r.data[4 + i] = (CFG.crc >> (8 * i)) & 0xFF;
   sendBoth(r);
+}
+
+// CAN monitor: remember which IDs other devices send (shown on the dashboard so you can see a device is connected)
+static void noteSeen(const CanFrame &f, uint8_t bus) {
+  S.canBus[bus].rx++;
+  int at = -1, oldest = 0;
+  for (int i = 0; i < S.canSeenN; i++) {
+    if (S.canSeen[i].id == f.id && S.canSeen[i].bus == bus) { at = i; break; }
+    if (S.canSeen[i].lastMs < S.canSeen[oldest].lastMs) oldest = i;
+  }
+  if (at < 0) {
+    at = S.canSeenN < CAN_SEEN_MAX ? S.canSeenN++ : oldest;
+    S.canSeen[at].id = f.id; S.canSeen[at].bus = bus; S.canSeen[at].count = 0;
+  }
+  S.canSeen[at].count++;
+  S.canSeen[at].lastMs = millis() | 1;
+}
+
+// TEC/REC per the CAN spec: >=96 warning, >=128 error passive. A transmitter that nobody acknowledges ends up error
+// passive with TEC stuck near 128, which is the "alone on the bus, or wiring/termination fault" case.
+static uint8_t busState(bool ok, bool busOff, uint8_t tec, uint8_t rec) {
+  if (!ok) return S.CAN_OFF;
+  if (busOff) return S.CAN_BUSOFF;
+  if (tec >= 128 || rec >= 128) return S.CAN_NOACK;
+  if (tec >= 96 || rec >= 96) return S.CAN_WARN;
+  return S.CAN_OK;
 }
 
 static void handle(const CanFrame &f) {
@@ -374,6 +404,7 @@ void canService() {
       f.id = m.identifier;
       f.len = m.data_length_code > 8 ? 8 : m.data_length_code;
       memcpy(f.data, m.data, f.len);
+      noteSeen(f, 0);
       handle(f);
     }
     static uint32_t lastCheck = 0;
@@ -383,10 +414,23 @@ void canService() {
       if (twai_get_status_info(&s) == ESP_OK) {
         if (s.state == TWAI_STATE_BUS_OFF) twai_initiate_recovery();
         else if (s.state == TWAI_STATE_STOPPED) twai_start();
+        uint8_t tec = s.tx_error_counter > 255 ? 255 : s.tx_error_counter, rec = s.rx_error_counter > 255 ? 255 : s.rx_error_counter;
+        S.canBus[0].tec = tec; S.canBus[0].rec = rec;
+        S.canBus[0].state = busState(true, s.state == TWAI_STATE_BUS_OFF || s.state == TWAI_STATE_RECOVERING, tec, rec);
       }
     }
   }
-  for (int i = 0; i < 4 && can2Receive(f); i++) handle(f);
+  if (!S.can1Ok) S.canBus[0].state = S.CAN_OFF;
+  for (int i = 0; i < 4 && can2Receive(f); i++) { noteSeen(f, 1); handle(f); }
+  static uint32_t last2 = 0;
+  if (millis() - last2 > 100) {               // MCP2515 TEC 0x1C, REC 0x1D, EFLG 0x2D (bit 5 = bus off)
+    last2 = millis();
+    if (S.can2Ok) {
+      uint8_t tec = mcpRead(0x1C), rec = mcpRead(0x1D), eflg = mcpRead(0x2D);
+      S.canBus[1].tec = tec; S.canBus[1].rec = rec;
+      S.canBus[1].state = busState(true, eflg & 0x20, tec, rec);
+    } else S.canBus[1].state = S.CAN_OFF;
+  }
   transmit();
   cfgStatus();
 }

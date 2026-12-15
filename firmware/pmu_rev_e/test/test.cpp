@@ -60,6 +60,21 @@ int main(){
   controlCanButtons(1); S.clutch=false; step(20); check(!S.launchActive,"CAN button without the clutch: no launch");
   S.clutch=true; S.vehicleKmh=20; controlCanButtons(1); step(20); check(!S.launchActive,"CAN button while moving: no launch");
   controlCanButtons(0); S.vehicleKmh=0; S.clutch=false; S.rpm=0; step(100);
+  // 8b. launch hold on a simple engine (strong and weak engines): the rpm must settle on the target, not above it
+  for(double gain: {20000.0, 14000.0, 9000.0}) for(int tgt: {2500, 3500, 4500, 6000}){
+    if(gain/2+820 < tgt+400) continue;            // this engine can't rev that high anyway
+    S.launchArm=true; S.clutch=true; S.vehicleKmh=0; S.launchRpm=tgt; double rpm=900; S.rpm=900;
+    double sum=0; int n=0, lo=99999, hi=0;
+    for(int i=0;i<800;i++){                       // 4 s, full throttle, 5 ms steps
+      double power=(6-__builtin_popcount(S.cutMask))/6.0;
+      rpm += (gain*power - 2*(rpm-820))*0.005; if(rpm>6800) rpm=6600;
+      S.rpm=(int)rpm; step(5);
+      if(i>=400){ sum+=rpm; n++; if(rpm<lo)lo=rpm; if(rpm>hi)hi=rpm; }
+    }
+    char m[120]; snprintf(m,sizeof m,"launch hold %d rpm (engine %.0f): average %.0f, range %d-%d",tgt,gain,sum/n,lo,hi);
+    check(sum/n>tgt-100 && sum/n<tgt+100 && hi<tgt+550 && lo>tgt-400,m);   // the old "1 per 150 over" averaged 300-450 high
+    S.launchArm=false; S.clutch=false; S.rpm=0; step(100);
+  }
   // 9. kill: everything off, start refused
   { // two-stage fan: stage 1 = output 3, stage 2 = HC1 (default 100 C on, 96 C off), never both, 200 ms gap
     bool ign=S.ignLatched; S.ignLatched=true; S.coolantC=93; step(50);

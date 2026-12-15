@@ -134,6 +134,48 @@ add("step 20\ndump\nign 1")
 add("\n".join(["step 5\ndump"] * 50))
 add("ign 0")
 add("\n".join(["step 5\ndump"] * 6))
+# built-in input jobs: start button (ignition, cranking, switch-off), fan button, launch and flat shift (switch and
+# CAN button), shift light, sleep; snapshots every 25 ms around each event
+def ev(*cmds, n=8, dt=25):
+    add("\n".join(cmds))
+    add("\n".join([f"step {dt}\ndump"] * n))
+add("defaults\nign 0\nrpm 0\nkill 0\ntemp 25\nclt 85\nclutch 0\narm 0\nstart 0\nfanbtn 0\nkmh 0\ntps 0\nstep 100\ndump")
+ev("start 1", n=6); ev("start 0", n=4)                                   # press: ignition on
+ev("start 1", n=12); ev("start 0", n=4)                                  # hold without clutch: no crank, 1 s -> off
+ev("start 1", n=4); ev("start 0", n=4)                                   # on again
+ev("clutch 1", "start 1", n=10); ev("rpm 350", n=4); ev("rpm 850", n=10) # crank, catch, keep holding: no switch-off
+ev("start 0", "clutch 0", n=4)
+ev("start 1", n=50); ev("start 0", n=4)                                  # engine running: hold 1 s -> off
+ev("rpm 0", n=2)
+ev("start 1", n=4); ev("start 0", n=2)                                   # on
+ev("clutch 1", "start 1", n=240, dt=25); ev("start 0", "clutch 0", n=4)  # crank 6 s without catching: 5 s limit
+ev("fanbtn 1", n=4); ev("fanbtn 0", n=4); ev("fanbtn 1", n=4); ev("fanbtn 0", n=4)
+ev("fanbtn 1", "step 20", "fanbtn 0", n=4)                              # 20 ms blip: debounced away
+# launch with the switch
+ev("rpm 900", "clutch 1", "arm 1", "kmh 0", n=4)
+for r in (1400, 1600, 3000, 4400, 4520, 4700, 4900, 5200, 5600, 6200, 7000, 4300, 4100, 4600):
+    ev(f"rpm {r}", n=6, dt=15)
+ev("kmh 6", n=4); ev("kmh 0", n=4); ev("clutch 0", n=4); ev("clutch 1", n=4)
+ev("rpm 5000", n=700, dt=25)                                             # held over 15 s: released
+ev("arm 0", "rpm 4800", n=4)
+# launch with the CAN button: frames every 100 ms, then they stop
+for i in range(12):
+    ev("canbtn 1", n=4, dt=25)
+ev("step 1", n=20, dt=25)
+ev("canbtn 1", n=2); ev("canbtn 0", n=4)
+ev("lrpm 3500", "canbtn 1", "rpm 4200", n=8, dt=20)
+ev("canbtn 0", "clutch 0", n=4)
+# flat shift: moving, clutch in, throttle over 80 %
+ev("kmh 60", "tps 95", "rpm 6100", n=4); ev("clutch 1", n=10, dt=15); ev("rpm 6400", n=10, dt=15); ev("tps 50", n=4); ev("clutch 0", n=4)
+ev("kmh 10", "clutch 1", "tps 95", n=4); ev("clutch 0", "kmh 0", "tps 0", n=4)
+# shift light: at the shift rpm, and flashing 300 rpm over
+ev("rpm 6250", n=10, dt=50); ev("rpm 6650", n=20, dt=50); ev("rpm 900", n=4)
+# kill while the start button is held
+ev("kill 1", "start 1", n=8); ev("start 0", "kill 0", n=4)
+# sleep: ignition off and nothing happening for the sleep time, then a start press wakes it
+ev("start 1", n=50); ev("start 0", "rpm 0", n=4)
+add("step 600000\ndump\nstep 5000\ndump")
+ev("start 1", n=6); ev("start 0", n=4)
 # settings validation: random single and multi-field posts
 ids = list(range(1, 14)) + [0x0100 + k * 16 + f for k in range(18) for f in range(10)] + [0x0400 + i * 16 + f for i in range(15) for f in range(7)]
 add("defaults")

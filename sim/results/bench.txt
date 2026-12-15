@@ -60,9 +60,9 @@ PASS kill released: ignition stays off until the next start press
 PASS start press after the kill: ignition on again
 == launch control (per-cylinder fuel cut)
 PASS injector MOSFET pattern always equals the firmware's cut mask (0 mismatches)
-PASS cut rotates through cylinders: 10 different patterns
+PASS cut rotates through cylinders: 27 different patterns
 PASS cut cylinders are always consecutive in the firing order (0 bad)
-PASS full throttle on the launch limiter: engine held at 4819-4819 rpm (target 4500, free-revving 6500)
+PASS full throttle on the launch limiter: engine held at 4197-4741 rpm, average 4484 (target 4500, free-revving 6500)
 PASS never cuts below 1400 rpm
 PASS clutch released: all injectors firing within 15 ms
 PASS tach signal lost: fuel cut released within 300 ms

@@ -58,9 +58,33 @@ function render(d){D=d;
   btns(cd,'hb',[['Forward',1,60],['Reverse',1,-60],['Brake',1,0],['Off',0,0]].map(([t,en,sp])=>`<button data-a="hb" data-b="${b}" data-en="${en}" data-sp="${sp}">${t}</button>`).join(''))});
  for(let i=0;i<8;i++){const on=(d.ls>>i)&1,cd=card('ls'+i,'Low-side '+(i+1),on?'ON':'off','');
   lab(btns(cd,'ls','<button data-a="ls" data-i="'+i+'"></button>'),0,on?'Turn off':'Turn on',on)}
+ launchCard(d);
  const cd=card('lr','Launch RPM',String(d.lrpm),'');
  const b=btns(cd,'lr','<input id="lr" type="number" min="2000" max="7000" step="100"><button data-a="lr">Set</button>');
- if(document.activeElement!==b.firstChild&&b.firstChild.value!=String(d.lrpm))b.firstChild.value=d.lrpm}
+ if(document.activeElement!==b.firstChild&&b.firstChild.value!=String(d.lrpm))b.firstChild.value=d.lrpm;
+ const ROLE=['clutch','launch arm','start button','throttle sensor','coolant sensor','fan button','spare'];
+ d.in.forEach((on,i)=>{const an=i==3||i==4;card('in'+i,'IN'+(i+1)+' '+d.inn[i],an?d.iv[i].toFixed(2)+' V':on?'ON':'off',
+  (an?'':'<span class="'+(on?'on':'')+'">'+d.iv[i].toFixed(1)+' V</span> · ')+'used as '+ROLE[i])});
+ canCards(d);}
+// Launch: says exactly which condition is missing, so you can see it will work before you try it
+function launchCard(d){const why=[];
+ if(!(d.arm||d.armc))why.push('arm it (IN2 switch or CAN button)');if(!d.cl)why.push('clutch in (IN1)');
+ if(d.kmh>=5)why.push('under 5 km/h');if(!d.ign||d.kill)why.push('ignition on');if(d.rpm<1500)why.push('over 1500 rpm');
+ const src=d.arm&&d.armc?'switch + CAN':d.arm?'switch':d.armc?'CAN button':'';
+ card('launch','Launch control',d.launch?'HOLDING':(d.arm||d.armc)?'ARMED':'off',
+  d.launch?`target ${d.lrpm} rpm · cutting ${d.cut} of 6 (${src})`:(src?'armed by '+src+'. ':'')+(why.length?'Needs: '+why.join(', '):'ready'))}
+// CAN: the PMU's own frames only count as delivered when another device acknowledges them, so a bus with nothing
+// else on it shows "no reply". Devices that only listen show up as an OK bus; devices that send are listed by ID.
+const CANST=['not started','OK','errors','no reply','bus off'];
+const CANWHY=['CAN chip not found','another device is answering','some errors: check termination (one 120 Ω at each end)',
+ 'nothing else is answering: no device on this bus, or check CAN H/L wiring and termination','too many errors: wiring fault, recovering'];
+const KNOWN={0x300:'dash command',0x301:'dash command 2',0x302:'dash command 3',0x303:'H-bridge command',0x304:'PWM command',
+ 0x305:'launch button',0x310:'dash display (setup)'};
+function canCards(d){d.can.forEach((c,b)=>card('can'+b,'CAN'+(b+1)+' bus',CANST[c[0]],
+  `<span class="${c[0]==1?'on':c[0]>=3?'flt':''}">${CANWHY[c[0]]}</span><br>${c[3]} received · ${c[4]} sent · ${c[5]} not sent · errors ${c[1]}/${c[2]}`));
+ const live=d.dev.filter(v=>v[3]<2000);
+ card('dev','CAN devices',live.length?live.length+' sending':'none sending',d.dev.length?d.dev.map(v=>
+  `<span class="${v[3]<2000?'on':''}">0x${v[0].toString(16).toUpperCase()} ${KNOWN[v[0]]||'other device'} · CAN${v[1]+1} · ${v[3]<2000?'live':Math.round(v[3]/1000)+' s ago'}</span>`).join('<br>'):'no messages from other devices yet')}
 async function tick(){clearTimeout(timer);const at=taps;
  try{const d=await (await fetch('/api')).json();if(at===taps)render(d)}catch(e){}
  if(at===taps)timer=setTimeout(tick,250)}
@@ -76,7 +100,7 @@ tick();
 
 static void api() {
   String s;
-  s.reserve(2600);
+  s.reserve(3800);
   char buf[160];
   snprintf(buf, sizeof buf, "{\"rpm\":%d,\"kmh\":%.2f,\"slip\":%.1f,\"tps\":%.0f,\"vbat\":%.2f,\"clt\":", S.rpm, S.vehicleKmh,
            S.slipPct, S.tpsPct, S.vbat);
@@ -113,6 +137,28 @@ static void api() {
   snprintf(buf, sizeof buf, ",\"tw\":%d,\"tc\":%d,\"vbi\":%.2f,\"hbs\":[%d,%d],\"hba\":[%.1f,%.1f],\"hbf\":[%d,%d]}", S.thermalWarn,
            S.thermalCut, S.vbatIn, S.hbSpeed[0], S.hbSpeed[1], S.hbAmps[0], S.hbAmps[1], S.hbFault[0], S.hbFault[1]);
   s += buf;
+  s.remove(s.length() - 1);                   // reopen the object: inputs, launch detail and the CAN monitor follow
+  s += ",\"in\":[";
+  for (int i = 0; i < 7; i++) { if (i) s += ','; s += S.in[i] ? '1' : '0'; }
+  s += "],\"iv\":[";
+  for (int i = 0; i < 7; i++) { if (i) s += ','; s += String(S.inVolts[i], 2); }
+  s += "],\"inn\":[";
+  for (int i = 0; i < 7; i++) { if (i) s += ','; jsonStr(s, CFG.in[i].name); }
+  snprintf(buf, sizeof buf, "],\"cl\":%d,\"arm\":%d,\"armc\":%d,\"cm\":%u,\"sl\":%d,\"crank\":%d,\"can\":[", S.clutch, S.launchArm,
+           S.launchArmCan, S.cutMask, S.shiftLight, S.cranking);
+  s += buf;
+  for (int b = 0; b < 2; b++) {
+    snprintf(buf, sizeof buf, "%s[%u,%u,%u,%lu,%lu,%lu]", b ? "," : "", S.canBus[b].state, S.canBus[b].tec, S.canBus[b].rec,
+             (unsigned long)S.canBus[b].rx, (unsigned long)S.canBus[b].tx, (unsigned long)S.canBus[b].txFail);
+    s += buf;
+  }
+  s += "],\"dev\":[";
+  for (int i = 0; i < S.canSeenN; i++) {
+    snprintf(buf, sizeof buf, "%s[%u,%u,%lu,%lu]", i ? "," : "", S.canSeen[i].id, S.canSeen[i].bus, (unsigned long)S.canSeen[i].count,
+             (unsigned long)(millis() - S.canSeen[i].lastMs));
+    s += buf;
+  }
+  s += "]}";
   server.send(200, "application/json", s);
 }
 

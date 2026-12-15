@@ -62,6 +62,15 @@ Launch control can be armed by the **LAUNCH** switch input (IN2) **or** by a but
 - **Send it every 50-100 ms while the button is held.** The PMU treats the button as released **300 ms** after the last frame (`CAN_BUTTON_TIMEOUT_MS`), so a dead or unplugged node can't leave launch armed. Sending `0` releases it at once.
 - **Everything else is the same as with the switch:** launch only works with the clutch in, below 5 km/h, with a tach signal, and never for more than 15 s.
 - **Reporting:** `PMU_Inputs` (0x101) reports launch as armed whichever one armed it.
+
+## Seeing what's connected (rev F)
+
+The dashboard has a card for each input, a **Launch control** card and a card for each CAN bus, plus **CAN devices**.
+
+- **Inputs:** IN1–IN7 show on/off and the voltage at the pin, with the job the firmware gives each (IN1 clutch, IN2 launch arm, IN3 start button, IN4 throttle, IN5 coolant, IN6 fan button, IN7 spare). Renaming an input in Setup doesn't change its job.
+- **Launch control:** HOLDING (with the target and how many cylinders are being cut), ARMED, or off, with what's still missing (arm, clutch in, under 5 km/h, ignition, over 1500 rpm).
+- **CAN bus cards:** **OK** means another device is acknowledging the PMU's frames, so something is connected and wired right, even a dash that only listens. **No reply** (transmit error counter stuck at 128) means nothing else is answering: no device, a CAN H/L swap, or missing termination. **Errors** usually means termination is wrong (you want one 120 Ω at each end of the bus: the PMU's JP1/JP2 if it's at an end). **Bus off** means a wiring fault.
+- **CAN devices:** every message ID another device has sent, by bus, with a name where the PMU knows it (0x300–0x304 dash commands, 0x305 launch button, 0x310 dash display) and "live" if seen in the last 2 s.
 - **Defined in** `out/m50-can.dbc` (message `Driver_Buttons`).
 - **Tested** in `test/run.sh`: arms with the clutch in, stays armed while frames keep coming, disarms when they stop or on 0, and does nothing without the clutch or while moving.
 
@@ -93,7 +102,7 @@ Launch control can be armed by the **LAUNCH** switch input (IN2) **or** by a but
   - Hold with the clutch in (IN1): crank. Cranking stops when the engine catches or after 5 s.
   - Hold 1 s with the engine running, or without the clutch: ignition off.
 - **Kill (J4 pin 9 to ground):** the hardware turns ignition and injectors off; the firmware also turns everything else off.
-- **Launch control:** launch arm (IN2) on, clutch in, under 5 km/h. Holds `launchRpm` (default 4500) by cutting whole engine cycles on 1–6 cylinders, rotating in firing order. Release the clutch to go.
+- **Launch control:** launch arm (IN2 or the CAN button) on, clutch in, under 5 km/h, tach signal present, over 1500 rpm. Holds `launchRpm` (default 4500) by cutting whole engine cycles on 1–6 cylinders, rotating in firing order. Once per engine cycle it adds cylinders while the rpm is over the target (one, plus one per 150 rpm over), drops them while it is more than 30 rpm under, cuts at least 3 at once on a 600 rpm overshoot, and releases everything 200 rpm under. On simulated strong and weak engines it settles within about 35 rpm of the target, bouncing roughly ±300 rpm (`test/test.cpp`). Release the clutch to go. The stock DME never knows: it keeps firing its injectors, and the PMU's MOSFETs in the injector lines decide which of those pulses reach the injectors.
 - **Flat shift:** above 15 km/h with more than 80 % throttle, pressing the clutch holds the rpm from the moment of the shift until the clutch comes up.
 - **Fuel-cut safety:** no cut below 1500 rpm, without a tach signal, with the ignition off, with kill active, or for longer than 15 s at a time.
 - **Fan, two stages:** the E36 auxiliary fan has a low stage (about 11 A) and a high stage (about 30 A). Wire **stage 1 to output 3 (FAN, 21 A)** and **stage 2 to HC1 (output 17, 40 A stud)**.

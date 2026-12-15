@@ -62,6 +62,11 @@ struct State {
   bool sleeping = false;
   // status
   bool sdOk = false, can1Ok = false, can2Ok = false;
+  // CAN monitor (dashboard): per-bus health, and the message IDs other devices have sent
+  enum { CAN_OFF = 0, CAN_OK, CAN_WARN, CAN_NOACK, CAN_BUSOFF };
+  struct { uint8_t state = 0, tec = 0, rec = 0; uint32_t rx = 0, tx = 0, txFail = 0; } canBus[2];
+  struct { uint16_t id = 0; uint8_t bus = 0; uint32_t count = 0, lastMs = 0; } canSeen[CAN_SEEN_MAX];
+  uint8_t canSeenN = 0;
   uint32_t loopUs = 0;
 };
 
