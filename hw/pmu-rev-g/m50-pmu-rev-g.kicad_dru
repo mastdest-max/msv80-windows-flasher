@@ -1,0 +1,6 @@
+(version 1)
+# C790 (GPS backup supercap) is hand-soldered. Its ground lead also ties to the inner GND planes, so one
+# thermal spoke on the bottom layer is enough, and fewer spokes make it easier to solder.
+(rule "C790 hand-soldered ground lead"
+  (condition "A.insideCourtyard('C790') || B.insideCourtyard('C790')")
+  (constraint min_resolved_spokes 1))

@@ -43,9 +43,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Which board: python3 make_enclosure.py [pmu-rev-f | pmu-rev-g | input-module-rev-a]   (default pmu-rev-f)
 BOARDS = {
     "pmu-rev-f": dict(pcb="m50-pmu-rev-f", rev="F", title="M50 PMU rev F", headers=("J20", "J21", "J22"), dy=0.0,
-                      antennas=(("U1", 30.0), ("J17", 52.0)), studs=("J1", "J6", "J12", "J13"), power=True),
+                      antennas=(("U1", 30.0), ("J17", 52.0)), studs=("J1", "J6", "J12", "J13"), power=True, pigtail=200),
     "pmu-rev-g": dict(pcb="m50-pmu-rev-g", rev="G", title="M50 PMU rev G", headers=("J23", "J20", "J21", "J22"), dy=64.5,
-                      antennas=(("U1", 30.0), ("J17", 52.0)), studs=("J1", "J6", "J12", "J13"), power=True),
+                      # the radio parts sit 64.5 mm further from the front wall than on rev F: 300 mm pigtails
+                      antennas=(("U1", 30.0), ("J17", 52.0)), studs=("J1", "J6", "J12", "J13"), power=True, pigtail=300),
     "input-module-rev-a": dict(pcb="m50-inmod-rev-a", rev="A", title="M50 input module rev A", headers=("J20",), dy=0.0,
                                antennas=(), studs=(), power=False),
 }
@@ -153,8 +154,8 @@ if BC["power"]:
         ("back", 145.0, Z_GLAND, "M20", "outputs 9-12 (4-hole insert)"),
         ("back", 178.0, Z_GLAND, "M20", "outputs 13-16 (4-hole insert)"),
         # front wall (Y = 0), along-wall coord = X
-        ("front", 30.0, 34.0, "SMA", "Wi-Fi antenna bulkhead (RP-SMA, IP67, 200 mm u.FL pigtail)"),
-        ("front", 52.0, 34.0, "SMA", "GPS antenna bulkhead (SMA, IP67, 200 mm u.FL pigtail)"),
+        ("front", 30.0, 34.0, "SMA", f"Wi-Fi antenna bulkhead (RP-SMA, IP67, {BC.get('pigtail', 200)} mm u.FL pigtail)"),
+        ("front", 52.0, 34.0, "SMA", f"GPS antenna bulkhead (SMA, IP67, {BC.get('pigtail', 200)} mm u.FL pigtail)"),
         ("front", 200.0, 30.0, "M12", "pressure-equalising vent (M12x1.5 membrane, IP67/IP68)"),
     ]
 else:                          # input module: everything goes through its one sealed connector; only the vent
@@ -412,8 +413,8 @@ def check_inside():
             ux, uy = XB0 + mm(f.GetPosition().x), YB0 + mm(f.GetPosition().y)
         run = abs(ux - bulk) + uy + abs(34.0 - Z_PCB) + 30.0
         notes.append(f"{'Wi-Fi' if ref == 'U1' else 'GPS'} pigtail: about {run:.0f} mm needed (u.FL at X {ux:.0f}, Y {uy:.0f})")
-        if run > 200:
-            issues.append(f"{ref} pigtail needs {run:.0f} mm, more than 200 mm")
+        if run > BC.get("pigtail", 200):
+            issues.append(f"{ref} pigtail needs {run:.0f} mm, more than {BC.get('pigtail', 200)} mm")
     # tallest parts under the lid
     lid_under = ZTF + GASKET_COMPRESSED
     tall = Z_HDR + TE["flange_h"] / 2

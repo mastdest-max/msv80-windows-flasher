@@ -28,6 +28,7 @@ constexpr uint8_t U14_ADDR = 0x22;  // P0.0-3 H-bridge DIR/EN, P0.4 PWR_HOLD, P1
 // rev G: set true when building for a rev G board (16:1 input mux on IO10, IN8-IN22, pull-up expander U19 at 0x24).
 // Rev E and F boards: leave false (IO10 reads IN7 directly).
 constexpr bool HAS_INPUT_MUX = false;
+constexpr uint8_t U11_ADDR = 0x41;  // rev G: PCA9536, IO0-3 = mux select S0-S3
 constexpr uint8_t U19_ADDR = 0x24;  // rev G: P0.0-7 = pull-up enables IN8-15, P1.0-6 = IN16-22
 constexpr uint32_t INMOD_TIMEOUT_MS = 300;   // CAN input module: its inputs count as off this long after its last frame
 constexpr uint8_t U15_ADDR = 0x23;  // P0.0-7 low-side outputs 1-8, P1.0-6 pull-up enables 9-15 (rev E)

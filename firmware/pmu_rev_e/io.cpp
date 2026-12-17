@@ -81,7 +81,7 @@ void ioBegin() {
   expWrite(U3_ADDR, REG_CFG0, 0x00);        // P0 all outputs
   expWrite(U3_ADDR, REG_CFG1, 0x80);        // P1.0-6 outputs, P1.7 spare input
   expWrite(U4_ADDR, REG_OUT0, 0x01);        // rev E: P0.0 = PCA9685 OE, high = outputs disabled
-  expWrite(U4_ADDR, REG_CFG0, HAS_INPUT_MUX ? 0xE0 : 0xFE);   // P0.0 output (+ rev G: P0.1-4 mux select); P0.5-7 inputs
+  expWrite(U4_ADDR, REG_CFG0, 0xFE);         // P0.0 output; P0.1-7 inputs
   expWrite(U4_ADDR, REG_OUT1, 0x00);        // P1 = pull-up enables 1-8: output low = on, input = off
   expWrite(U14_ADDR, REG_OUT0, 0x10);       // rev E: H-bridges off, PWR_HOLD (P0.4) high: stay awake
   expWrite(U14_ADDR, REG_OUT1, 0x00);       // DEN9-16 low
@@ -91,6 +91,10 @@ void ioBegin() {
   expWrite(U15_ADDR, REG_OUT0, 0x00);       // low-side outputs off
   expWrite(U15_ADDR, REG_OUT1, 0x00);       // P1.0-6 = pull-up enables 9-15
   expWrite(U15_ADDR, REG_CFG0, 0x00);
+  if (HAS_INPUT_MUX) {                      // rev G: U11 (PCA9536) IO0-3 drive the mux select lines
+    expWrite(U11_ADDR, 1, 0x00);            // output register: channel 0
+    expWrite(U11_ADDR, 3, 0xF0);            // configuration: IO0-3 outputs
+  }
   if (HAS_INPUT_MUX) {                      // rev G: U19 pins are pull-up enables (output low = on, input = off)
     expWrite(U19_ADDR, REG_OUT0, 0x00);
     expWrite(U19_ADDR, REG_OUT1, 0x00);
@@ -117,9 +121,7 @@ void ioSetPullups(uint64_t mask) {
 static void muxScan() {
   static int ch = 0;
   for (int n = 0; n < 4; n++) {
-    uint8_t v = (uint8_t)((u4Out0 & ~0x1E) | (ch << 1));
-    if (expWrite(U4_ADDR, REG_OUT0, v)) u4Out0 = v;
-    else return;                            // expander not answering: keep the old readings
+    if (!expWrite(U11_ADDR, 1, (uint8_t)ch)) return;   // select chip not answering: keep the old readings
     float volts = analogReadMilliVolts(PIN_SEN[6]) / 1000.0f * IN_DIVIDER;
     if (ch == 0) S.inVolts[6] = volts;
     else S.inXVolts[ch - 1] = volts;

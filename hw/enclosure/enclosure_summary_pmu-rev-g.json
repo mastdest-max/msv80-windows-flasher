@@ -1,0 +1,245 @@
+{
+ "box_inside_mm": [
+  226.05,
+  300.5,
+  48.2
+ ],
+ "box_outside_mm": {
+  "with_flanges": [
+   266.1,
+   340.5
+  ],
+  "height_floor_bottom_to_lid_top": 52.3,
+  "connector_side_clearance_needed": "about 100 mm left of the box for the AMPSEAL plugs and wire bends"
+ },
+ "tub_flat_mm": [
+  354.4,
+  428.8
+ ],
+ "bend": {
+  "K": 0.48,
+  "inside_radius": 0.9652,
+  "bend_allowance": 3.048,
+  "flat_wall": 42.038,
+  "flat_flange": 17.003
+ },
+ "board_in_box": {
+  "x0": 3.05,
+  "y0": 15.0,
+  "z_top": 8.95,
+  "panel_to_pcb_edge": 3.05,
+  "slide": 20.3
+ },
+ "headers": [
+  {
+   "ref": "J23",
+   "use": "Inputs 2",
+   "cutout_centre_Y": 47.9,
+   "cutout_centre_Z": 20.75
+  },
+  {
+   "ref": "J20",
+   "use": "Inputs",
+   "cutout_centre_Y": 112.4,
+   "cutout_centre_Z": 20.75
+  },
+  {
+   "ref": "J21",
+   "use": "Sensors / CAN",
+   "cutout_centre_Y": 176.9,
+   "cutout_centre_Z": 20.75
+  },
+  {
+   "ref": "J22",
+   "use": "Injectors / low-side",
+   "cutout_centre_Y": 241.4,
+   "cutout_centre_Z": 20.75
+  }
+ ],
+ "te_screw_to_cutout_web_mm": 1.65,
+ "wall_features": [
+  {
+   "wall": "right",
+   "along": 100.5,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "outputs 1-4 (4-hole seal insert, 12 AWG)"
+  },
+  {
+   "wall": "right",
+   "along": 134.5,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "outputs 5-8 (4-hole seal insert, 12 AWG)"
+  },
+  {
+   "wall": "right",
+   "along": 168.5,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "battery + (single, 6-12 mm cable)"
+  },
+  {
+   "wall": "right",
+   "along": 198.5,
+   "Z": 24.0,
+   "type": "M16",
+   "hole_d": 16.5,
+   "use": "OUT17 / HC1 40 A (single, 8 AWG)"
+  },
+  {
+   "wall": "right",
+   "along": 224.5,
+   "Z": 24.0,
+   "type": "M16",
+   "hole_d": 16.5,
+   "use": "OUT18 / HC2 40 A (single, 8 AWG)"
+  },
+  {
+   "wall": "back",
+   "along": 60.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "ground (single, 6-12 mm cable)"
+  },
+  {
+   "wall": "back",
+   "along": 100.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "H-bridge 1A/1B/2A/2B (4-hole insert)"
+  },
+  {
+   "wall": "back",
+   "along": 145.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "outputs 9-12 (4-hole insert)"
+  },
+  {
+   "wall": "back",
+   "along": 178.0,
+   "Z": 24.0,
+   "type": "M20",
+   "hole_d": 20.5,
+   "use": "outputs 13-16 (4-hole insert)"
+  },
+  {
+   "wall": "front",
+   "along": 30.0,
+   "Z": 34.0,
+   "type": "SMA",
+   "hole_d": 6.5,
+   "use": "Wi-Fi antenna bulkhead (RP-SMA, IP67, 300 mm u.FL pigtail)"
+  },
+  {
+   "wall": "front",
+   "along": 52.0,
+   "Z": 34.0,
+   "type": "SMA",
+   "hole_d": 6.5,
+   "use": "GPS antenna bulkhead (SMA, IP67, 300 mm u.FL pigtail)"
+  },
+  {
+   "wall": "front",
+   "along": 200.0,
+   "Z": 30.0,
+   "type": "M12",
+   "hole_d": 12.5,
+   "use": "pressure-equalising vent (M12x1.5 membrane, IP67/IP68)"
+  }
+ ],
+ "lid_screws": 26,
+ "pem": {
+  "S-M3-0 (flanges)": 26,
+  "FH-M4-12 (spreader, up)": 4,
+  "FH-M5-12 (mounting, down)": 4
+ },
+ "spreader_mm": [
+  200.6,
+  288.0
+ ],
+ "spreader_tapped_hole_clearance_mm": {
+  "H20": 21.0,
+  "H19": 31.5,
+  "H18": 17.5,
+  "H17": 6.0,
+  "H16": 7.0,
+  "H15": 7.0,
+  "H14": 7.0,
+  "H13": 7.0,
+  "H12": 7.0,
+  "H11": 7.0,
+  "H8": 7.0,
+  "H1": 42.8,
+  "H6": 9.7,
+  "H2": 7.0,
+  "H10": 28.2,
+  "H5": 37.4,
+  "H3": 7.8,
+  "H9": 9.3,
+  "H4": 7.0,
+  "H7": 7.9
+ },
+ "tub_feature_min_distance_to_bend_line_mm": 7.28,
+ "sendcutsend_specs": {
+  "K": 0.48,
+  "bend_radius_in": 0.038,
+  "bend_deduction_in": 0.116,
+  "half_die_mm": 5.99
+ },
+ "thermal_pad_areas_mm": {
+  "outputs 1-8": [
+   175.3,
+   82.8,
+   186.8,
+   141.2
+  ],
+  "outputs 9-16": [
+   126.4,
+   245.7,
+   184.7,
+   257.3
+  ],
+  "HC switches + battery FETs": [
+   153.9,
+   143.7,
+   187.6,
+   185.8
+  ],
+  "H-bridges": [
+   72.4,
+   239.3,
+   126.7,
+   259.9
+  ],
+  "logic supply": [
+   38.9,
+   90.9,
+   59.5,
+   106.1
+  ]
+ },
+ "checks": {
+  "tub": [],
+  "inside": [],
+  "spreader": []
+ },
+ "notes": [
+  "J23: flange Y 17.5-78.3, Z 4.7-36.8; cutout Z 8.53-32.98",
+  "J20: flange Y 82.0-142.8, Z 4.7-36.8; cutout Z 8.53-32.98",
+  "J21: flange Y 146.5-207.3, Z 4.7-36.8; cutout Z 8.53-32.98",
+  "J22: flange Y 211.0-271.8, Z 4.7-36.8; cutout Z 8.53-32.98",
+  "slide 20.3 mm: at the lowering position the right edge is 1.7 mm from the right wall",
+  "Wi-Fi pigtail: about 224 mm needed (u.FL at X 44, Y 155)",
+  "GPS pigtail: about 252 mm needed (u.FL at X 49, Y 193)",
+  "inside height floor to lid 48.2 mm; header flange top 36.8 mm",
+  "board top at Z 8.95; M5 studs + ring terminal + nut need about 20 mm -> Z 28.9"
+ ]
+}
