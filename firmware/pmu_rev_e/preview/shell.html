@@ -56,7 +56,10 @@ small{color:#8d939d;font-size:13px}
    <label><input type="checkbox" data-c="button">Launch button plugged in</label>
    <label><input type="checkbox" data-c="pressed">Launch button pressed</label>
    <label><input type="checkbox" data-c="dash">Dash display plugged in</label>
+   <label><input type="checkbox" data-c="module">Input module plugged in</label>
   </div>
+  <h2>Input module switches (tick = closed to ground)</h2>
+  <div class="chips" id="mods"></div>
   <h2>Coolant temperature</h2>
   <div class="slider"><input id="clt" type="range" min="20" max="115" step="1" aria-label="Coolant temperature"><b id="cltv"></b></div>
   <h2>Try</h2>
@@ -108,9 +111,18 @@ const kill = document.getElementById('kill');
 kill.addEventListener('change', () => B.setKill(kill.checked));
 const cans = document.getElementById('cans');
 cans.addEventListener('change', e => { const c = e.target; if (c.dataset.c) B.setCan(c.dataset.c, c.checked); });
+const mods = document.getElementById('mods');
+let modKey = '';
+const drawMods = () => {
+  const names = B.modNames(), now = B.modInputs, key = names.join('|') + now.join('') + B.can.module;
+  if (key === modKey) return;
+  modKey = key;
+  mods.innerHTML = names.map((n, k) => `<label${B.can.module ? '' : ' style="opacity:.45"'}><input type="checkbox" data-k="${k}"${now[k] ? ' checked' : ''}>${esc(n)}</label>`).join('');
+};
+mods.addEventListener('change', e => { const c = e.target; if (c.dataset.k) { B.setModInput(+c.dataset.k, c.checked); modKey = ''; } });
 const live = document.getElementById('live');
 function refresh() {
-  press('modes', 'm', B.mode); drawIns(); kill.checked = B.kill;
+  press('modes', 'm', B.mode); drawIns(); drawMods(); kill.checked = B.kill;
   const c = B.can; cans.querySelectorAll('input').forEach(x => { x.checked = c[x.dataset.c]; });
   const s = B.status();
   live.innerHTML = s.kill ? '<span class="hot">Kill switch on</span> <span>· engine stopped</span>' :

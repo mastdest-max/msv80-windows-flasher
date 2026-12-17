@@ -25,6 +25,11 @@ constexpr int PIN_LED = 43;         // TXD0: status LED (flickers during the boo
 constexpr uint8_t U3_ADDR = 0x20;   // P0.0-7 DEN1-8, P1.0-5 cylinder 1-6 fuel cut, P1.6 shift light
 constexpr uint8_t U4_ADDR = 0x21;   // P0.0 PCA9685 OE, P0.5 KILL_ACT, P0.6 IGN_Q, P1.0-7 5 V pull-up enables 1-8
 constexpr uint8_t U14_ADDR = 0x22;  // P0.0-3 H-bridge DIR/EN, P0.4 PWR_HOLD, P1.0-7 DEN9-16
+// rev G: set true when building for a rev G board (16:1 input mux on IO10, IN8-IN22, pull-up expander U19 at 0x24).
+// Rev E and F boards: leave false (IO10 reads IN7 directly).
+constexpr bool HAS_INPUT_MUX = false;
+constexpr uint8_t U19_ADDR = 0x24;  // rev G: P0.0-7 = pull-up enables IN8-15, P1.0-6 = IN16-22
+constexpr uint32_t INMOD_TIMEOUT_MS = 300;   // CAN input module: its inputs count as off this long after its last frame
 constexpr uint8_t U15_ADDR = 0x23;  // P0.0-7 low-side outputs 1-8, P1.0-6 pull-up enables 9-15 (rev E)
 constexpr uint8_t PCA_ADDR = 0x40;  // rev E: PCA9685, LED0-13 = outputs 5-18, LED14/15 = H-bridge PWM
 constexpr uint8_t ADS_ADDR[4] = {0x48, 0x49, 0x4A, 0x4B};   // U51 AIN1-4, U52 AIN5-8, U53 HC1/HC2 sense + 5 V + temp 1,
@@ -66,7 +71,7 @@ constexpr float TEMP_WARN_C = 85.0f, TEMP_CUT_C = 100.0f;   // warn, then switch
 constexpr float VBIN_SCALE = 130.0f / 10.0f;
 // rev E: switchable 4.7k pull-ups to 5 V. Bit n = input n+1 (0-6 = IN1-IN7, 7-14 = sensor 1-8).
 // Default: on for the switch inputs wired to ground (clutch, launch arm, start, fan override).
-constexpr uint16_t PULLUP_DEFAULT = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 5);
+constexpr uint64_t PULLUP_DEFAULT = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 5);   // inputs 16-46 default on (switches to ground)
 // rev E: sleep. The logic supply switches off this long after the ignition goes off with nothing happening.
 // rev E: outputs switched off above TEMP_CUT_C (lights, dash, fan, fuel/ignition and HC1 stay on)
 constexpr int THERMAL_SHED[] = {5, 6, 9, 10, 11, 12, 13, 14, 15, 17};   // AUX1, AUX2, RADIO, AMP REM, AUX3-8, HC2 (0-based)

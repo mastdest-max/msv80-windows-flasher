@@ -1645,7 +1645,8 @@
  "nodes": {
   "esp32": "POWERBOX",
   "teensy": "CHASSIS",
-  "dash": "DASH"
+  "dash": "DASH",
+  "inmod": "INMOD"
  },
  "messages": [
   {
@@ -4403,6 +4404,342 @@
      "max": 1,
      "unit": "",
      "desc": "Arm launch control (same as the LAUNCH switch input; either one arms it)"
+    }
+   ]
+  },
+  {
+   "id": 896,
+   "name": "InMod_Status",
+   "sender": "INMOD",
+   "len": 8,
+   "period": 100,
+   "desc": "Input module 1 status, 10 Hz (module n: 0x380 + n - 1).",
+   "signals": [
+    {
+     "name": "InModCounter",
+     "start": 0,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Counts up every frame"
+    },
+    {
+     "name": "InModPullups",
+     "start": 8,
+     "len": 16,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 65535,
+     "unit": "",
+     "desc": "Pull-ups switched on, bit n = input n+1"
+    },
+    {
+     "name": "InModConfigOk",
+     "start": 24,
+     "len": 1,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 1,
+     "unit": "",
+     "desc": "A pull-up setting arrived from the PMU in the last 2 s"
+    },
+    {
+     "name": "InModFwVersion",
+     "start": 32,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Module firmware version"
+    },
+    {
+     "name": "InModSupply",
+     "start": 40,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Module 5 V rail"
+    }
+   ]
+  },
+  {
+   "id": 900,
+   "name": "InMod_Volts1",
+   "sender": "INMOD",
+   "len": 8,
+   "period": 20,
+   "desc": "Input module 1, inputs 1-4 as volts at the pin, 50 Hz.",
+   "signals": [
+    {
+     "name": "InMod1",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 1"
+    },
+    {
+     "name": "InMod2",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 2"
+    },
+    {
+     "name": "InMod3",
+     "start": 32,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 3"
+    },
+    {
+     "name": "InMod4",
+     "start": 48,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 4"
+    }
+   ]
+  },
+  {
+   "id": 901,
+   "name": "InMod_Volts2",
+   "sender": "INMOD",
+   "len": 8,
+   "period": 20,
+   "desc": "Input module 1, inputs 5-8 as volts at the pin, 50 Hz.",
+   "signals": [
+    {
+     "name": "InMod5",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 5"
+    },
+    {
+     "name": "InMod6",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 6"
+    },
+    {
+     "name": "InMod7",
+     "start": 32,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 7"
+    },
+    {
+     "name": "InMod8",
+     "start": 48,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 8"
+    }
+   ]
+  },
+  {
+   "id": 902,
+   "name": "InMod_Volts3",
+   "sender": "INMOD",
+   "len": 8,
+   "period": 20,
+   "desc": "Input module 1, inputs 9-12 as volts at the pin, 50 Hz.",
+   "signals": [
+    {
+     "name": "InMod9",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 9"
+    },
+    {
+     "name": "InMod10",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 10"
+    },
+    {
+     "name": "InMod11",
+     "start": 32,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 11"
+    },
+    {
+     "name": "InMod12",
+     "start": 48,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 12"
+    }
+   ]
+  },
+  {
+   "id": 903,
+   "name": "InMod_Volts4",
+   "sender": "INMOD",
+   "len": 8,
+   "period": 20,
+   "desc": "Input module 1, inputs 13-16 as volts at the pin, 50 Hz.",
+   "signals": [
+    {
+     "name": "InMod13",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 13"
+    },
+    {
+     "name": "InMod14",
+     "start": 16,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 14"
+    },
+    {
+     "name": "InMod15",
+     "start": 32,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 15"
+    },
+    {
+     "name": "InMod16",
+     "start": 48,
+     "len": 16,
+     "signed": false,
+     "factor": 0.001,
+     "offset": 0,
+     "min": 0,
+     "max": 65.535,
+     "unit": "V",
+     "desc": "Input 16"
+    }
+   ]
+  },
+  {
+   "id": 920,
+   "name": "InMod_Config",
+   "sender": "POWERBOX",
+   "len": 3,
+   "period": 200,
+   "desc": "PMU to input module 1: which 5 V pull-ups to switch on (follows the PMU's input settings 31-46).",
+   "signals": [
+    {
+     "name": "InModPullupReq",
+     "start": 0,
+     "len": 16,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 65535,
+     "unit": "",
+     "desc": "Bit n = input n+1 pull-up on"
+    },
+    {
+     "name": "InModCfgVersion",
+     "start": 16,
+     "len": 8,
+     "signed": false,
+     "factor": 1,
+     "offset": 0,
+     "min": 0,
+     "max": 255,
+     "unit": "",
+     "desc": "Message layout version (1)"
     }
    ]
   },

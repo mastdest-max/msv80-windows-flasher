@@ -184,7 +184,7 @@ CAN_BUSES = [
     ("bus2", "CAN bus 2: engine (phase 3)", "500 kbit/s", ["teensy", "ecu"]),
     ("bus3", "CAN bus 3: ABS (phase 4)", "500 kbit/s", ["teensy", "abs"]),
 ]
-CAN_NODES = {"esp32": "POWERBOX", "teensy": "CHASSIS", "dash": "DASH"}
+CAN_NODES = {"esp32": "POWERBOX", "teensy": "CHASSIS", "dash": "DASH", "inmod": "INMOD"}
 
 # (id, name, sender, length, period_ms, description, signals)
 # signal: (name, start_bit, length, signed, factor, offset, min, max, unit, description)
@@ -369,6 +369,21 @@ CAN_MESSAGES = [
     ]),
     (0x305, "Driver_Buttons", "DASH", 1, 50, "Rev F: buttons on CAN (keypad, steering-wheel button box, dash). Send every 50-100 ms; the PMU treats a button as released 300 ms after the last frame.", [
         ("LaunchArm", 0, 1, False, 1, 0, 0, 1, "", "Arm launch control (same as the LAUNCH switch input; either one arms it)"),
+    ]),
+    # CAN input module (hw/input-module-rev-a): 16 inputs reported as volts; the PMU does the switch logic
+    (0x380, "InMod_Status", "INMOD", 8, 100, "Input module 1 status, 10 Hz (module n: 0x380 + n - 1).", [
+        ("InModCounter", 0, 8, False, 1, 0, 0, 255, "", "Counts up every frame"),
+        ("InModPullups", 8, 16, False, 1, 0, 0, 65535, "", "Pull-ups switched on, bit n = input n+1"),
+        ("InModConfigOk", 24, 1, False, 1, 0, 0, 1, "", "A pull-up setting arrived from the PMU in the last 2 s"),
+        ("InModFwVersion", 32, 8, False, 1, 0, 0, 255, "", "Module firmware version"),
+        ("InModSupply", 40, 16, False, 0.001, 0, 0, 65.535, "V", "Module 5 V rail"),
+    ]),
+    *[(0x384 + n, f"InMod_Volts{n + 1}", "INMOD", 8, 20, f"Input module 1, inputs {4 * n + 1}-{4 * n + 4} as volts at the pin, 50 Hz.", [
+        (f"InMod{4 * n + i + 1}", 16 * i, 16, False, 0.001, 0, 0, 65.535, "V", f"Input {4 * n + i + 1}") for i in range(4)
+    ]) for n in range(4)],
+    (0x398, "InMod_Config", "POWERBOX", 3, 200, "PMU to input module 1: which 5 V pull-ups to switch on (follows the PMU's input settings 31-46).", [
+        ("InModPullupReq", 0, 16, False, 1, 0, 0, 65535, "", "Bit n = input n+1 pull-up on"),
+        ("InModCfgVersion", 16, 8, False, 1, 0, 0, 255, "", "Message layout version (1)"),
     ]),
     (0x310, "PMU_ConfigRequest", "DASH", 8, 0, "Rev E config protocol: get/set/save/unlock a setting (see firmware/pmu_rev_e/CAN_CONFIG.md).", [
         ("CfgOp", 0, 4, False, 1, 0, 0, 15, "", "1 get, 2 set, 3 save, 4 unlock, 5 factory reset, 6 info"),

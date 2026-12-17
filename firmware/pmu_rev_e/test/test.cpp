@@ -12,7 +12,7 @@ void ioSetCutMask(uint8_t m){ lastMask=m; S.cutMask=m; int n=__builtin_popcount(
 void ioSetShiftLight(bool on){ S.shiftLight=on; }
 void ioSetLowSide(uint8_t m){ if(S.kill) m=0; S.lsMask=m; }
 bool g_hold=true; void ioPowerHold(bool h){ g_hold=h; }
-void ioSetPullups(uint16_t m){ S.pullups=m; }
+void ioSetPullups(uint64_t m){ S.pullups=m; }
 void ioHBridge(int b,bool en,int8_t sp){ if(S.kill||S.thermalCut||S.hbFault[b]) en=false; S.hbEnabled[b]=en; S.hbSpeed[b]=en?sp:0; }
 void speedoOutput(float){}
 uint32_t tachLastEdgeUs(){ return S.rpm>0 ? micros() : 0; }

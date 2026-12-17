@@ -5,291 +5,326 @@ NS_ :
 
 BS_:
 
-BU_: POWERBOX CHASSIS DASH
+BU_: POWERBOX CHASSIS DASH INMOD
 
 
 BO_ 256 PMU_Status: 8 POWERBOX
- SG_ IgnOn : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ StarterOut : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ FanOut : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ AuxOut : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ ClutchIn : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ FanOverride : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ CrankLockout : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ CltFault : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ EngineRPM : 8|16@1+ (1,0) [0|10000] "rpm" CHASSIS,DASH
- SG_ CoolantTemp : 24|8@1+ (1,-40) [-40|215] "degC" CHASSIS,DASH
- SG_ BatteryVolts : 32|8@1+ (0.1,0) [0|25.5] "V" CHASSIS,DASH
- SG_ Counter : 56|8@1+ (1,0) [0|255] "" CHASSIS,DASH
+ SG_ IgnOn : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ StarterOut : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ FanOut : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ AuxOut : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ ClutchIn : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ FanOverride : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ CrankLockout : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ CltFault : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ EngineRPM : 8|16@1+ (1,0) [0|10000] "rpm" CHASSIS,DASH,INMOD
+ SG_ CoolantTemp : 24|8@1+ (1,-40) [-40|215] "degC" CHASSIS,DASH,INMOD
+ SG_ BatteryVolts : 32|8@1+ (0.1,0) [0|25.5] "V" CHASSIS,DASH,INMOD
+ SG_ Counter : 56|8@1+ (1,0) [0|255] "" CHASSIS,DASH,INMOD
 
 BO_ 257 PMU_Inputs: 8 POWERBOX
- SG_ In1 : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ In2 : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ In3 : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ In4 : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ In5 : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ In6 : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ In7 : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Kill : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LaunchArmed : 8|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LaunchActive : 9|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ FlatShiftActive : 10|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ IgnLatched : 11|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ ShiftLight : 12|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ SdOk : 13|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ CutMask : 16|6@1+ (1,0) [0|63] "" CHASSIS,DASH
- SG_ Throttle : 24|8@1+ (1,0) [0|100] "%" CHASSIS,DASH
- SG_ LaunchRpm : 32|16@1+ (1,0) [0|10000] "rpm" CHASSIS,DASH
- SG_ Counter : 56|8@1+ (1,0) [0|255] "" CHASSIS,DASH
+ SG_ In1 : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ In2 : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ In3 : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ In4 : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ In5 : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ In6 : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ In7 : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Kill : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LaunchArmed : 8|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LaunchActive : 9|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ FlatShiftActive : 10|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ IgnLatched : 11|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ ShiftLight : 12|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ SdOk : 13|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ CutMask : 16|6@1+ (1,0) [0|63] "" CHASSIS,DASH,INMOD
+ SG_ Throttle : 24|8@1+ (1,0) [0|100] "%" CHASSIS,DASH,INMOD
+ SG_ LaunchRpm : 32|16@1+ (1,0) [0|10000] "rpm" CHASSIS,DASH,INMOD
+ SG_ Counter : 56|8@1+ (1,0) [0|255] "" CHASSIS,DASH,INMOD
 
 BO_ 258 PMU_Currents: 8 POWERBOX
- SG_ Current1_IGN : 0|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current2_INJ : 8|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current3_FAN : 16|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current4_START : 24|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current5_LIGHTS : 32|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current6_AUX1 : 40|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current7_AUX2 : 48|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current8_DASH : 56|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current1_IGN : 0|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current2_INJ : 8|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current3_FAN : 16|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current4_START : 24|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current5_LIGHTS : 32|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current6_AUX1 : 40|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current7_AUX2 : 48|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current8_DASH : 56|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
 
 BO_ 259 PMU_Outputs: 2 POWERBOX
- SG_ On1 : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On2 : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On3 : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On4 : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On5 : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On6 : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On7 : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On8 : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault1 : 8|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault2 : 9|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault3 : 10|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault4 : 11|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault5 : 12|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault6 : 13|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault7 : 14|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault8 : 15|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On1 : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On2 : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On3 : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On4 : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On5 : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On6 : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On7 : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On8 : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault1 : 8|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault2 : 9|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault3 : 10|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault4 : 11|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault5 : 12|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault6 : 13|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault7 : 14|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault8 : 15|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
 
 BO_ 260 PMU_Currents2: 8 POWERBOX
- SG_ Current9_RADIO : 0|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current10_AMP_REM : 8|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current11_AUX3 : 16|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current12_AUX4 : 24|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current13_AUX5 : 32|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current14_AUX6 : 40|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current15_AUX7 : 48|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current16_AUX8 : 56|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
+ SG_ Current9_RADIO : 0|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current10_AMP_REM : 8|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current11_AUX3 : 16|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current12_AUX4 : 24|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current13_AUX5 : 32|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current14_AUX6 : 40|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current15_AUX7 : 48|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current16_AUX8 : 56|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
 
 BO_ 261 PMU_Outputs2: 2 POWERBOX
- SG_ On9 : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On10 : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On11 : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On12 : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On13 : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On14 : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On15 : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On16 : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault9 : 8|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault10 : 9|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault11 : 10|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault12 : 11|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault13 : 12|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault14 : 13|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault15 : 14|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault16 : 15|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ On9 : 0|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On10 : 1|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On11 : 2|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On12 : 3|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On13 : 4|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On14 : 5|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On15 : 6|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On16 : 7|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault9 : 8|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault10 : 9|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault11 : 10|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault12 : 11|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault13 : 12|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault14 : 13|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault15 : 14|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault16 : 15|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
 
 BO_ 262 PMU_HighSide_LowSide: 4 POWERBOX
- SG_ Current17_HC1 : 0|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ Current18_HC2 : 8|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ On17 : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ On18 : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault17 : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Fault18 : 19|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LowSide1 : 24|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LowSide2 : 25|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LowSide3 : 26|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LowSide4 : 27|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LowSide5 : 28|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LowSide6 : 29|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LowSide7 : 30|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ LowSide8 : 31|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Current17_HC1 : 0|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ Current18_HC2 : 8|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ On17 : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ On18 : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault17 : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Fault18 : 19|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LowSide1 : 24|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LowSide2 : 25|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LowSide3 : 26|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LowSide4 : 27|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LowSide5 : 28|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LowSide6 : 29|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LowSide7 : 30|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ LowSide8 : 31|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
 
 BO_ 263 PMU_Health: 8 POWERBOX
- SG_ TempColumn : 0|8@1+ (1,-40) [-40|215] "degC" CHASSIS,DASH
- SG_ TempFets : 8|8@1+ (1,-40) [-40|215] "degC" CHASSIS,DASH
- SG_ VbatIn : 16|16@1+ (0.01,0) [0|655.35] "V" CHASSIS,DASH
- SG_ HB1Current : 32|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ HB2Current : 40|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH
- SG_ ThermalWarn : 48|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ ThermalCut : 49|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ HB1Fault : 50|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ HB2Fault : 51|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ HB1Enabled : 52|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ HB2Enabled : 53|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Sleeping : 54|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ TempColumn : 0|8@1+ (1,-40) [-40|215] "degC" CHASSIS,DASH,INMOD
+ SG_ TempFets : 8|8@1+ (1,-40) [-40|215] "degC" CHASSIS,DASH,INMOD
+ SG_ VbatIn : 16|16@1+ (0.01,0) [0|655.35] "V" CHASSIS,DASH,INMOD
+ SG_ HB1Current : 32|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ HB2Current : 40|8@1+ (0.2,0) [0|51] "A" CHASSIS,DASH,INMOD
+ SG_ ThermalWarn : 48|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ ThermalCut : 49|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ HB1Fault : 50|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ HB2Fault : 51|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ HB1Enabled : 52|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ HB2Enabled : 53|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Sleeping : 54|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
 
 BO_ 264 PMU_HBridge_Pullups: 4 POWERBOX
- SG_ HB1Speed : 0|8@1- (1,0) [-100|100] "%" CHASSIS,DASH
- SG_ HB2Speed : 8|8@1- (1,0) [-100|100] "%" CHASSIS,DASH
- SG_ Pullup1 : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup2 : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup3 : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup4 : 19|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup5 : 20|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup6 : 21|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup7 : 22|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup8 : 23|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup9 : 24|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup10 : 25|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup11 : 26|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup12 : 27|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup13 : 28|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup14 : 29|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Pullup15 : 30|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ HB1Speed : 0|8@1- (1,0) [-100|100] "%" CHASSIS,DASH,INMOD
+ SG_ HB2Speed : 8|8@1- (1,0) [-100|100] "%" CHASSIS,DASH,INMOD
+ SG_ Pullup1 : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup2 : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup3 : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup4 : 19|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup5 : 20|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup6 : 21|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup7 : 22|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup8 : 23|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup9 : 24|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup10 : 25|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup11 : 26|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup12 : 27|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup13 : 28|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup14 : 29|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Pullup15 : 30|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
 
 BO_ 785 PMU_ConfigResponse: 8 POWERBOX
- SG_ CfgRespOp : 0|4@1+ (1,0) [0|15] "" CHASSIS,DASH
- SG_ CfgStatus : 4|4@1+ (1,0) [0|15] "" CHASSIS,DASH
- SG_ CfgRespSeq : 8|8@1+ (1,0) [0|255] "" CHASSIS,DASH
- SG_ CfgRespParam : 16|16@1+ (1,0) [0|65535] "" CHASSIS,DASH
- SG_ CfgRespValue : 32|32@1- (1,0) [-2.14748e+09|2.14748e+09] "" CHASSIS,DASH
+ SG_ CfgRespOp : 0|4@1+ (1,0) [0|15] "" CHASSIS,DASH,INMOD
+ SG_ CfgStatus : 4|4@1+ (1,0) [0|15] "" CHASSIS,DASH,INMOD
+ SG_ CfgRespSeq : 8|8@1+ (1,0) [0|255] "" CHASSIS,DASH,INMOD
+ SG_ CfgRespParam : 16|16@1+ (1,0) [0|65535] "" CHASSIS,DASH,INMOD
+ SG_ CfgRespValue : 32|32@1- (1,0) [-2.14748e+09|2.14748e+09] "" CHASSIS,DASH,INMOD
 
 BO_ 786 PMU_ConfigStatus: 8 POWERBOX
- SG_ CfgRevision : 0|16@1+ (1,0) [0|65535] "" CHASSIS,DASH
- SG_ CfgUnsaved : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ CfgAllowed : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ CfgUnlocked : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ CfgFormat : 24|8@1+ (1,0) [0|255] "" CHASSIS,DASH
- SG_ CfgCrc : 32|32@1+ (1,0) [0|4.29497e+09] "" CHASSIS,DASH
+ SG_ CfgRevision : 0|16@1+ (1,0) [0|65535] "" CHASSIS,DASH,INMOD
+ SG_ CfgUnsaved : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ CfgAllowed : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ CfgUnlocked : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ CfgFormat : 24|8@1+ (1,0) [0|255] "" CHASSIS,DASH,INMOD
+ SG_ CfgCrc : 32|32@1+ (1,0) [0|4.29497e+09] "" CHASSIS,DASH,INMOD
 
 BO_ 512 Chassis_WheelSpeeds: 8 POWERBOX
- SG_ WheelFL : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
- SG_ WheelFR : 16|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
- SG_ WheelRL : 32|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
- SG_ WheelRR : 48|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
+ SG_ WheelFL : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH,INMOD
+ SG_ WheelFR : 16|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH,INMOD
+ SG_ WheelRL : 32|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH,INMOD
+ SG_ WheelRR : 48|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH,INMOD
 
 BO_ 513 Chassis_Vehicle: 8 POWERBOX
- SG_ VehicleSpeed : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
- SG_ Slip : 16|16@1- (0.1,0) [-100|1000] "%" CHASSIS,DASH
- SG_ SdOk : 33|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ RearOk : 34|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Counter : 56|8@1+ (1,0) [0|255] "" CHASSIS,DASH
+ SG_ VehicleSpeed : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH,INMOD
+ SG_ Slip : 16|16@1- (0.1,0) [-100|1000] "%" CHASSIS,DASH,INMOD
+ SG_ SdOk : 33|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ RearOk : 34|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Counter : 56|8@1+ (1,0) [0|255] "" CHASSIS,DASH,INMOD
 
 BO_ 528 Chassis_IMU: 8 POWERBOX
- SG_ AccX : 0|16@1- (0.001,0) [-16|16] "g" CHASSIS,DASH
- SG_ AccY : 16|16@1- (0.001,0) [-16|16] "g" CHASSIS,DASH
- SG_ AccZ : 32|16@1- (0.001,0) [-16|16] "g" CHASSIS,DASH
- SG_ YawRate : 48|16@1- (0.1,0) [-2000|2000] "deg/s" CHASSIS,DASH
+ SG_ AccX : 0|16@1- (0.001,0) [-16|16] "g" CHASSIS,DASH,INMOD
+ SG_ AccY : 16|16@1- (0.001,0) [-16|16] "g" CHASSIS,DASH,INMOD
+ SG_ AccZ : 32|16@1- (0.001,0) [-16|16] "g" CHASSIS,DASH,INMOD
+ SG_ YawRate : 48|16@1- (0.1,0) [-2000|2000] "deg/s" CHASSIS,DASH,INMOD
 
 BO_ 529 Chassis_IMU2: 8 POWERBOX
- SG_ RollRate : 0|16@1- (0.1,0) [-2000|2000] "deg/s" CHASSIS,DASH
- SG_ PitchRate : 16|16@1- (0.1,0) [-2000|2000] "deg/s" CHASSIS,DASH
- SG_ ImuTemp : 32|16@1- (0.01,0) [-40|125] "degC" CHASSIS,DASH
- SG_ ImuOk : 48|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ RollRate : 0|16@1- (0.1,0) [-2000|2000] "deg/s" CHASSIS,DASH,INMOD
+ SG_ PitchRate : 16|16@1- (0.1,0) [-2000|2000] "deg/s" CHASSIS,DASH,INMOD
+ SG_ ImuTemp : 32|16@1- (0.01,0) [-40|125] "degC" CHASSIS,DASH,INMOD
+ SG_ ImuOk : 48|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
 
 BO_ 544 Chassis_GPS_Position: 8 POWERBOX
- SG_ Latitude : 0|32@1- (1e-07,0) [-90|90] "deg" CHASSIS,DASH
- SG_ Longitude : 32|32@1- (1e-07,0) [-180|180] "deg" CHASSIS,DASH
+ SG_ Latitude : 0|32@1- (1e-07,0) [-90|90] "deg" CHASSIS,DASH,INMOD
+ SG_ Longitude : 32|32@1- (1e-07,0) [-180|180] "deg" CHASSIS,DASH,INMOD
 
 BO_ 545 Chassis_GPS_Motion: 8 POWERBOX
- SG_ GpsSpeed : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH
- SG_ Heading : 16|16@1+ (0.01,0) [0|360] "deg" CHASSIS,DASH
- SG_ Satellites : 32|8@1+ (1,0) [0|255] "" CHASSIS,DASH
- SG_ FixType : 40|3@1+ (1,0) [0|5] "" CHASSIS,DASH
- SG_ GpsOk : 47|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Altitude : 48|16@1- (1,0) [-1000|9000] "m" CHASSIS,DASH
+ SG_ GpsSpeed : 0|16@1+ (0.01,0) [0|655.35] "km/h" CHASSIS,DASH,INMOD
+ SG_ Heading : 16|16@1+ (0.01,0) [0|360] "deg" CHASSIS,DASH,INMOD
+ SG_ Satellites : 32|8@1+ (1,0) [0|255] "" CHASSIS,DASH,INMOD
+ SG_ FixType : 40|3@1+ (1,0) [0|5] "" CHASSIS,DASH,INMOD
+ SG_ GpsOk : 47|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Altitude : 48|16@1- (1,0) [-1000|9000] "m" CHASSIS,DASH,INMOD
 
 BO_ 560 PMU_Analog1: 8 POWERBOX
- SG_ Sensor1 : 0|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
- SG_ Sensor2 : 16|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
- SG_ Sensor3 : 32|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
- SG_ Sensor4 : 48|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+ SG_ Sensor1 : 0|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH,INMOD
+ SG_ Sensor2 : 16|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH,INMOD
+ SG_ Sensor3 : 32|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH,INMOD
+ SG_ Sensor4 : 48|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH,INMOD
 
 BO_ 561 PMU_Analog2: 8 POWERBOX
- SG_ Sensor5 : 0|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
- SG_ Sensor6 : 16|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
- SG_ Sensor7 : 32|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
- SG_ Sensor8 : 48|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
+ SG_ Sensor5 : 0|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH,INMOD
+ SG_ Sensor6 : 16|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH,INMOD
+ SG_ Sensor7 : 32|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH,INMOD
+ SG_ Sensor8 : 48|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH,INMOD
 
 BO_ 562 PMU_Analog3: 4 POWERBOX
- SG_ Sensor5V : 0|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH
- SG_ Adc1Ok : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Adc2Ok : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH
- SG_ Adc3Ok : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH
+ SG_ Sensor5V : 0|16@1+ (0.001,0) [0|65.535] "V" CHASSIS,DASH,INMOD
+ SG_ Adc1Ok : 16|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Adc2Ok : 17|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
+ SG_ Adc3Ok : 18|1@1+ (1,0) [0|1] "" CHASSIS,DASH,INMOD
 
 BO_ 768 Dash_Command: 4 DASH
- SG_ ReqLights : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqAux1 : 1|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqAux2 : 2|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqDash : 3|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqFanOverride : 4|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskLights : 8|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskAux1 : 9|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskAux2 : 10|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskDash : 11|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskFan : 12|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ LaunchRpm : 16|16@1+ (1,0) [0|10000] "rpm" POWERBOX,CHASSIS
+ SG_ ReqLights : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqAux1 : 1|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqAux2 : 2|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqDash : 3|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqFanOverride : 4|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskLights : 8|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskAux1 : 9|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskAux2 : 10|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskDash : 11|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskFan : 12|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ LaunchRpm : 16|16@1+ (1,0) [0|10000] "rpm" POWERBOX,CHASSIS,INMOD
 
 BO_ 770 Dash_Command3: 4 DASH
- SG_ ReqHC1 : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqHC2 : 1|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskHC1 : 8|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskHC2 : 9|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqLowSide1 : 16|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqLowSide2 : 17|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqLowSide3 : 18|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqLowSide4 : 19|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqLowSide5 : 20|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqLowSide6 : 21|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqLowSide7 : 22|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqLowSide8 : 23|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskLowSide1 : 24|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskLowSide2 : 25|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskLowSide3 : 26|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskLowSide4 : 27|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskLowSide5 : 28|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskLowSide6 : 29|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskLowSide7 : 30|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskLowSide8 : 31|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqHC1 : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqHC2 : 1|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskHC1 : 8|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskHC2 : 9|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqLowSide1 : 16|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqLowSide2 : 17|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqLowSide3 : 18|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqLowSide4 : 19|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqLowSide5 : 20|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqLowSide6 : 21|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqLowSide7 : 22|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqLowSide8 : 23|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskLowSide1 : 24|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskLowSide2 : 25|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskLowSide3 : 26|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskLowSide4 : 27|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskLowSide5 : 28|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskLowSide6 : 29|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskLowSide7 : 30|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskLowSide8 : 31|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
 
 BO_ 771 Dash_Command4: 4 DASH
- SG_ ReqHB1Speed : 0|8@1- (1,0) [-100|100] "%" POWERBOX,CHASSIS
- SG_ ReqHB2Speed : 8|8@1- (1,0) [-100|100] "%" POWERBOX,CHASSIS
- SG_ ReqHB1Enable : 16|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqHB2Enable : 17|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskHB1 : 24|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskHB2 : 25|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqHB1Speed : 0|8@1- (1,0) [-100|100] "%" POWERBOX,CHASSIS,INMOD
+ SG_ ReqHB2Speed : 8|8@1- (1,0) [-100|100] "%" POWERBOX,CHASSIS,INMOD
+ SG_ ReqHB1Enable : 16|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqHB2Enable : 17|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskHB1 : 24|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskHB2 : 25|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
 
 BO_ 772 Dash_Command5: 2 DASH
- SG_ PwmOutput : 0|8@1+ (1,0) [5|18] "" POWERBOX,CHASSIS
- SG_ PwmDuty : 8|8@1+ (1,0) [0|100] "%" POWERBOX,CHASSIS
+ SG_ PwmOutput : 0|8@1+ (1,0) [5|18] "" POWERBOX,CHASSIS,INMOD
+ SG_ PwmDuty : 8|8@1+ (1,0) [0|100] "%" POWERBOX,CHASSIS,INMOD
 
 BO_ 773 Driver_Buttons: 1 DASH
- SG_ LaunchArm : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ LaunchArm : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+
+BO_ 896 InMod_Status: 8 INMOD
+ SG_ InModCounter : 0|8@1+ (1,0) [0|255] "" POWERBOX,CHASSIS,DASH
+ SG_ InModPullups : 8|16@1+ (1,0) [0|65535] "" POWERBOX,CHASSIS,DASH
+ SG_ InModConfigOk : 24|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,DASH
+ SG_ InModFwVersion : 32|8@1+ (1,0) [0|255] "" POWERBOX,CHASSIS,DASH
+ SG_ InModSupply : 40|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+
+BO_ 900 InMod_Volts1: 8 INMOD
+ SG_ InMod1 : 0|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod2 : 16|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod3 : 32|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod4 : 48|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+
+BO_ 901 InMod_Volts2: 8 INMOD
+ SG_ InMod5 : 0|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod6 : 16|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod7 : 32|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod8 : 48|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+
+BO_ 902 InMod_Volts3: 8 INMOD
+ SG_ InMod9 : 0|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod10 : 16|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod11 : 32|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod12 : 48|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+
+BO_ 903 InMod_Volts4: 8 INMOD
+ SG_ InMod13 : 0|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod14 : 16|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod15 : 32|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+ SG_ InMod16 : 48|16@1+ (0.001,0) [0|65.535] "V" POWERBOX,CHASSIS,DASH
+
+BO_ 920 InMod_Config: 3 POWERBOX
+ SG_ InModPullupReq : 0|16@1+ (1,0) [0|65535] "" CHASSIS,DASH,INMOD
+ SG_ InModCfgVersion : 16|8@1+ (1,0) [0|255] "" CHASSIS,DASH,INMOD
 
 BO_ 784 PMU_ConfigRequest: 8 DASH
- SG_ CfgOp : 0|4@1+ (1,0) [0|15] "" POWERBOX,CHASSIS
- SG_ CfgSeq : 8|8@1+ (1,0) [0|255] "" POWERBOX,CHASSIS
- SG_ CfgParam : 16|16@1+ (1,0) [0|65535] "" POWERBOX,CHASSIS
- SG_ CfgValue : 32|32@1- (1,0) [-2.14748e+09|2.14748e+09] "" POWERBOX,CHASSIS
+ SG_ CfgOp : 0|4@1+ (1,0) [0|15] "" POWERBOX,CHASSIS,INMOD
+ SG_ CfgSeq : 8|8@1+ (1,0) [0|255] "" POWERBOX,CHASSIS,INMOD
+ SG_ CfgParam : 16|16@1+ (1,0) [0|65535] "" POWERBOX,CHASSIS,INMOD
+ SG_ CfgValue : 32|32@1- (1,0) [-2.14748e+09|2.14748e+09] "" POWERBOX,CHASSIS,INMOD
 
 BO_ 769 Dash_Command2: 2 DASH
- SG_ ReqRadio : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqAmpRem : 1|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqAux3 : 2|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqAux4 : 3|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqAux5 : 4|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqAux6 : 5|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqAux7 : 6|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ ReqAux8 : 7|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskRadio : 8|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskAmpRem : 9|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskAux3 : 10|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskAux4 : 11|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskAux5 : 12|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskAux6 : 13|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskAux7 : 14|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
- SG_ MaskAux8 : 15|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS
+ SG_ ReqRadio : 0|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqAmpRem : 1|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqAux3 : 2|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqAux4 : 3|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqAux5 : 4|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqAux6 : 5|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqAux7 : 6|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ ReqAux8 : 7|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskRadio : 8|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskAmpRem : 9|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskAux3 : 10|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskAux4 : 11|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskAux5 : 12|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskAux6 : 13|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskAux7 : 14|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
+ SG_ MaskAux8 : 15|1@1+ (1,0) [0|1] "" POWERBOX,CHASSIS,INMOD
 
 
 CM_ BO_ 256 "PMU state, every 50 ms.";
@@ -526,6 +561,35 @@ CM_ SG_ 772 PwmOutput "Output number 5-18";
 CM_ SG_ 772 PwmDuty "0 or 100 = plain on/off, 1-99 = duty when on";
 CM_ BO_ 773 "Rev F: buttons on CAN (keypad, steering-wheel button box, dash). Send every 50-100 ms; the PMU treats a button as released 300 ms after the last frame.";
 CM_ SG_ 773 LaunchArm "Arm launch control (same as the LAUNCH switch input; either one arms it)";
+CM_ BO_ 896 "Input module 1 status, 10 Hz (module n: 0x380 + n - 1).";
+CM_ SG_ 896 InModCounter "Counts up every frame";
+CM_ SG_ 896 InModPullups "Pull-ups switched on, bit n = input n+1";
+CM_ SG_ 896 InModConfigOk "A pull-up setting arrived from the PMU in the last 2 s";
+CM_ SG_ 896 InModFwVersion "Module firmware version";
+CM_ SG_ 896 InModSupply "Module 5 V rail";
+CM_ BO_ 900 "Input module 1, inputs 1-4 as volts at the pin, 50 Hz.";
+CM_ SG_ 900 InMod1 "Input 1";
+CM_ SG_ 900 InMod2 "Input 2";
+CM_ SG_ 900 InMod3 "Input 3";
+CM_ SG_ 900 InMod4 "Input 4";
+CM_ BO_ 901 "Input module 1, inputs 5-8 as volts at the pin, 50 Hz.";
+CM_ SG_ 901 InMod5 "Input 5";
+CM_ SG_ 901 InMod6 "Input 6";
+CM_ SG_ 901 InMod7 "Input 7";
+CM_ SG_ 901 InMod8 "Input 8";
+CM_ BO_ 902 "Input module 1, inputs 9-12 as volts at the pin, 50 Hz.";
+CM_ SG_ 902 InMod9 "Input 9";
+CM_ SG_ 902 InMod10 "Input 10";
+CM_ SG_ 902 InMod11 "Input 11";
+CM_ SG_ 902 InMod12 "Input 12";
+CM_ BO_ 903 "Input module 1, inputs 13-16 as volts at the pin, 50 Hz.";
+CM_ SG_ 903 InMod13 "Input 13";
+CM_ SG_ 903 InMod14 "Input 14";
+CM_ SG_ 903 InMod15 "Input 15";
+CM_ SG_ 903 InMod16 "Input 16";
+CM_ BO_ 920 "PMU to input module 1: which 5 V pull-ups to switch on (follows the PMU's input settings 31-46).";
+CM_ SG_ 920 InModPullupReq "Bit n = input n+1 pull-up on";
+CM_ SG_ 920 InModCfgVersion "Message layout version (1)";
 CM_ BO_ 784 "Rev E config protocol: get/set/save/unlock a setting (see firmware/pmu_rev_e/CAN_CONFIG.md).";
 CM_ SG_ 784 CfgOp "1 get, 2 set, 3 save, 4 unlock, 5 factory reset, 6 info";
 CM_ SG_ 784 CfgSeq "Sequence number";
@@ -575,5 +639,11 @@ BA_ "GenMsgCycleTime" BO_ 770 100;
 BA_ "GenMsgCycleTime" BO_ 771 100;
 BA_ "GenMsgCycleTime" BO_ 772 0;
 BA_ "GenMsgCycleTime" BO_ 773 50;
+BA_ "GenMsgCycleTime" BO_ 896 100;
+BA_ "GenMsgCycleTime" BO_ 900 20;
+BA_ "GenMsgCycleTime" BO_ 901 20;
+BA_ "GenMsgCycleTime" BO_ 902 20;
+BA_ "GenMsgCycleTime" BO_ 903 20;
+BA_ "GenMsgCycleTime" BO_ 920 200;
 BA_ "GenMsgCycleTime" BO_ 784 0;
 BA_ "GenMsgCycleTime" BO_ 769 100;

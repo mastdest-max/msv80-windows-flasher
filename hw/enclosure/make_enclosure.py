@@ -40,7 +40,18 @@ from shapely.geometry import LineString, Point, Polygon as SP, box as SB  # noqa
 from shapely.ops import unary_union  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BOARD_DIR = os.path.join(HERE, "..", "pmu-rev-f")
+# Which board: python3 make_enclosure.py [pmu-rev-f | pmu-rev-g | input-module-rev-a]   (default pmu-rev-f)
+BOARDS = {
+    "pmu-rev-f": dict(pcb="m50-pmu-rev-f", rev="F", title="M50 PMU rev F", headers=("J20", "J21", "J22"), dy=0.0,
+                      antennas=(("U1", 30.0), ("J17", 52.0)), studs=("J1", "J6", "J12", "J13"), power=True),
+    "pmu-rev-g": dict(pcb="m50-pmu-rev-g", rev="G", title="M50 PMU rev G", headers=("J23", "J20", "J21", "J22"), dy=64.5,
+                      antennas=(("U1", 30.0), ("J17", 52.0)), studs=("J1", "J6", "J12", "J13"), power=True),
+    "input-module-rev-a": dict(pcb="m50-inmod-rev-a", rev="A", title="M50 input module rev A", headers=("J20",), dy=0.0,
+                               antennas=(), studs=(), power=False),
+}
+BOARD_KEY = sys.argv[1] if len(sys.argv) > 1 else "pmu-rev-f"
+BC = BOARDS[BOARD_KEY]
+BOARD_DIR = os.path.join(HERE, "..", BOARD_KEY)
 sys.path.insert(0, BOARD_DIR)
 import pcbnew  # noqa: E402
 
@@ -49,8 +60,9 @@ os.chdir(BOARD_DIR)
 import design as D  # noqa: E402,F401
 os.chdir(_cwd)
 
-board = pcbnew.LoadBoard(os.path.join(BOARD_DIR, "m50-pmu-rev-f-routed.kicad_pcb"))
-REV = "F"
+board = pcbnew.LoadBoard(os.path.join(BOARD_DIR, BC["pcb"] + "-routed.kicad_pcb"))
+REV = BC["rev"]
+TITLE = BC["title"]
 PKG = os.path.join(BOARD_DIR, "sendcutsend")             # everything to order, for this board revision
 REF = os.path.join(PKG, "reference")
 os.makedirs(REF, exist_ok=True)
@@ -104,8 +116,8 @@ T_PCB = 1.6
 Z_PCB = T_SPREAD + PAD + T_PCB  # board top surface
 XB0 = PANEL_TO_EDGE
 YB0 = 15.0                     # front strip: room for two spreader studs and nuts, clear of the floor bend
-G_RIGHT = 25.0                 # wire bending room at the right (outputs 1-8, battery, 40 A studs)
-G_BACK = 25.0                  # and at the back (outputs 9-16, H-bridges, ground)
+G_RIGHT = 25.0                 # wire bending room at the right (outputs 1-8, battery, 40 A studs); also the assembly slide
+G_BACK = 25.0 if BC["power"] else 18.0   # and at the back (outputs 9-16, H-bridges, ground); the module only needs stud room
 XIN = round(XB0 + BW + G_RIGHT, 2)
 YIN = round(YB0 + BH + G_BACK, 2)
 ZTF = 46.0                     # top of the lid flange above the floor top
@@ -124,25 +136,30 @@ U_L0, U_R0, V_F0, V_B0 = R_IN, XIN - R_IN, R_IN, YIN - R_IN   # floor's flat reg
 # Gland holes: metric ISO thread + 0.5 (M12 12.5, M16 16.5, M20 20.5). Keep-out = locknut / gland body across corners.
 GLAND = {"M12": (12.5, 18.0), "M16": (16.5, 24.0), "M20": (20.5, 30.0), "SMA": (6.5, 12.0)}
 Z_GLAND = 24.0
-WALL_FEATURES = [
-    # right wall (X = XIN), along-wall coord = Y
-    ("right", 36.0, Z_GLAND, "M20", "outputs 1-4 (4-hole seal insert, 12 AWG)"),
-    ("right", 70.0, Z_GLAND, "M20", "outputs 5-8 (4-hole seal insert, 12 AWG)"),
-    ("right", 104.0, Z_GLAND, "M20", "battery + (single, 6-12 mm cable)"),
-    ("right", 134.0, Z_GLAND, "M16", "OUT17 / HC1 40 A (single, 8 AWG)"),
-    ("right", 160.0, Z_GLAND, "M16", "OUT18 / HC2 40 A (single, 8 AWG)"),
-    # back wall (Y = YIN), along-wall coord = X
-    ("back", 60.0, Z_GLAND, "M20", "ground (single, 6-12 mm cable)"),
-    ("back", 100.0, Z_GLAND, "M20", "H-bridge 1A/1B/2A/2B (4-hole insert)"),
-    ("back", 145.0, Z_GLAND, "M20", "outputs 9-12 (4-hole insert)"),
-    ("back", 178.0, Z_GLAND, "M20", "outputs 13-16 (4-hole insert)"),
-    # front wall (Y = 0), along-wall coord = X
-    ("front", 30.0, 34.0, "SMA", "Wi-Fi antenna bulkhead (RP-SMA, IP67, 200 mm u.FL pigtail)"),
-    ("front", 52.0, 34.0, "SMA", "GPS antenna bulkhead (SMA, IP67, 200 mm u.FL pigtail)"),
-    ("front", 200.0, 30.0, "M12", "pressure-equalising vent (M12x1.5 membrane, IP67/IP68)"),
-]
+DYB = BC["dy"]                 # rev G: the board is rev F with a 64.5 mm band added at the top, so its right-edge parts sit lower
+if BC["power"]:
+    WALL_FEATURES = [
+        # right wall (X = XIN), along-wall coord = Y
+        ("right", 36.0 + DYB, Z_GLAND, "M20", "outputs 1-4 (4-hole seal insert, 12 AWG)"),
+        ("right", 70.0 + DYB, Z_GLAND, "M20", "outputs 5-8 (4-hole seal insert, 12 AWG)"),
+        ("right", 104.0 + DYB, Z_GLAND, "M20", "battery + (single, 6-12 mm cable)"),
+        ("right", 134.0 + DYB, Z_GLAND, "M16", "OUT17 / HC1 40 A (single, 8 AWG)"),
+        ("right", 160.0 + DYB, Z_GLAND, "M16", "OUT18 / HC2 40 A (single, 8 AWG)"),
+        # back wall (Y = YIN), along-wall coord = X
+        ("back", 60.0, Z_GLAND, "M20", "ground (single, 6-12 mm cable)"),
+        ("back", 100.0, Z_GLAND, "M20", "H-bridge 1A/1B/2A/2B (4-hole insert)"),
+        ("back", 145.0, Z_GLAND, "M20", "outputs 9-12 (4-hole insert)"),
+        ("back", 178.0, Z_GLAND, "M20", "outputs 13-16 (4-hole insert)"),
+        # front wall (Y = 0), along-wall coord = X
+        ("front", 30.0, 34.0, "SMA", "Wi-Fi antenna bulkhead (RP-SMA, IP67, 200 mm u.FL pigtail)"),
+        ("front", 52.0, 34.0, "SMA", "GPS antenna bulkhead (SMA, IP67, 200 mm u.FL pigtail)"),
+        ("front", 200.0, 30.0, "M12", "pressure-equalising vent (M12x1.5 membrane, IP67/IP68)"),
+    ]
+else:                          # input module: everything goes through its one sealed connector; only the vent
+    WALL_FEATURES = [("right", round(YB0 + BH / 2, 1), 24.0, "M12", "pressure-equalising vent (M12x1.5 membrane, IP67/IP68)")]
 # floor studs (PEM flush-head, press-fit): spreader hold-down M4 (pointing up), car mounting M5 (pointing down)
-STUD_UP = [(50.0, 9.0), (150.0, 9.0), (50.0, round(YB0 + BH + 7.0, 2)), (150.0, round(YB0 + BH + 7.0, 2))]
+_SX = (50.0, 150.0) if BC["power"] else (35.0, round(XIN - 30.0, 1))
+STUD_UP = [(_SX[0], 9.0), (_SX[1], 9.0), (_SX[0], round(YB0 + BH + 7.0, 2)), (_SX[1], round(YB0 + BH + 7.0, 2))]
 STUD_DOWN = [(15.0, 15.0), (XIN - 15.0, 15.0), (15.0, YIN - 15.0), (XIN - 15.0, YIN - 15.0)]
 # PEM hardware that SendCutSend stocks (sendcutsend.com/guidelines/hardware/catalog): hole H, minimum distance from the
 # hole centre to a cut edge or to the bend allowance area (K/N), minimum centre-to-centre for the same SKU (M), inches
@@ -153,7 +170,7 @@ PEM_MM = {k: tuple(round(v * IN, 3) for v in t) for k, t in PEM.items()}
 # ================================================================== geometry helpers
 def headers():
     out = []
-    for ref in ("J20", "J21", "J22"):
+    for ref in BC["headers"]:
         f = board.FindFootprintByReference(ref)
         ys = [mm(p.GetPosition().y) for p in f.Pads() if p.GetNumber() in ("1", "8")]
         out.append((ref, f.GetValue(), YB0 + sum(ys) / 2))
@@ -384,7 +401,7 @@ def check_inside():
         issues.append(f"slide: board/spreader reach X {right_at_lower:.1f} at the lowering position, wall at {XIN}")
     notes.append(f"slide {SLIDE:.1f} mm: at the lowering position the right edge is {XIN - right_at_lower:.1f} mm from the right wall")
     # antenna pigtails: u.FL position on the board -> bulkhead on the front wall
-    for ref, bulk in (("U1", 30.0), ("J17", 52.0)):
+    for ref, bulk in BC["antennas"]:
         f = board.FindFootprintByReference(ref)
         if ref == "U1":                                   # module u.FL sits at the antenna end (top edge) of the module
             bb = f.GetBoundingBox(False, False)
@@ -501,7 +518,7 @@ def write_gasket():
 
 # ---------------------------------------------------------------- spreader plate (6061-T6 0.250")
 STUD_WIN = 14.0
-STUDS_BOARD = ("J1", "J6", "J12", "J13")
+STUDS_BOARD = BC["studs"]
 CLEAR = 2.0
 MIN_BRIDGE = 3.5
 
@@ -612,14 +629,17 @@ def pad_areas():
             bb = c.BBox() if c.OutlineCount() else f.GetBoundingBox(False, False)
             xs += [mm(bb.GetLeft()), mm(bb.GetRight())]
             ys += [mm(bb.GetTop()), mm(bb.GetBottom())]
+        if not xs:
+            return None
         return [XB0 + min(xs) - grow, YB0 + min(ys) - grow, XB0 + max(xs) + grow, YB0 + max(ys) + grow]
-    return {
+    areas = {
         "outputs 1-8": bx([f"U2{k}" for k in range(1, 9)]),
         "outputs 9-16": bx([f"U3{k}" for k in range(1, 9)]),
         "HC switches + battery FETs": bx(["U41", "U42"] + [f"Q6{i}" for i in range(1, 7)]),
         "H-bridges": bx([f"U7{i}" for i in range(1, 5)]),
         "logic supply": bx(["U5"]),
     }
+    return {k: v for k, v in areas.items() if v}
 
 
 # ================================================================== drawings
@@ -797,7 +817,7 @@ def write_package(summary):
     tc = summary["spreader_tapped_hole_clearance_mm"]
     h = {k: v[0] for k, v in PEM.items()}
     lines = [
-        f"# SendCutSend order: M50 PMU rev {REV} sealed case",
+        f"# SendCutSend order: {TITLE} sealed case",
         "",
         "Upload the three DXF files in this folder; one of each makes one box. Each file has every line on one layer, as",
         "SendCutSend asks. `hw/enclosure/README.md` explains the design, the parts to buy and the assembly. Everything here",
@@ -874,7 +894,7 @@ def write_package(summary):
         "| `reference/lid_gasket.dxf` | Lid gasket outline |",
     ]
     open(os.path.join(PKG, "ORDER.md"), "w").write("\n".join(lines) + "\n")
-    zpath = os.path.join(PKG, f"M50-PMU-rev-{REV}-SendCutSend.zip")
+    zpath = os.path.join(PKG, TITLE.replace(" ", "-") + "-SendCutSend.zip")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
         for f in ("ORDER.md", "tub_flat.dxf", "lid.dxf", "spreader_plate.dxf"):
             z.write(os.path.join(PKG, f), f)
@@ -917,7 +937,7 @@ def main():
         "checks": {"tub": tub_issues, "inside": in_issues, "spreader": sp_issues},
         "notes": in_notes,
     }
-    json.dump(summary, open(os.path.join(HERE, "enclosure_summary.json"), "w"), indent=1)
+    json.dump(summary, open(os.path.join(HERE, "enclosure_summary.json" if BOARD_KEY == "pmu-rev-f" else f"enclosure_summary_{BOARD_KEY}.json"), "w"), indent=1)
     write_package(summary)
     print(json.dumps({k: v for k, v in summary.items() if k not in ("thermal_pad_areas_mm", "wall_features")}, indent=1))
 

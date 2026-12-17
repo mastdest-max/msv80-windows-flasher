@@ -21,6 +21,9 @@ for (const raw of fs.readFileSync(process.argv[2], 'utf8').split('\n')) {
   else if (c === 'kill') S.kill = !!v;
   else if (c === 'fanov') S.fanOverride = !!v;
   else if (c === 'in') S.in[+w[1]] = +w[2] ? 1 : 0;
+  else if (c === 'inx') S.inX[+w[1]] = !!+w[2];
+  else if (c === 'mod') S.mod[+w[1]] = !!+w[2];
+  else if (c === 'modon') S.modOnline = !!+w[1];
   else if (c === 'ain') S.ain[+w[1]] = +w[2];
   else if (c === 'req') ctl.request(+w[1], !!+w[2]);
   else if (c === 'lsreq') ctl.requestLowSide(+w[1], !!+w[2]);

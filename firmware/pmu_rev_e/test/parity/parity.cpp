@@ -18,7 +18,7 @@ void ioSetCutMask(uint8_t m) { S.cutMask = m; }
 void ioSetShiftLight(bool on) { S.shiftLight = on; }
 void ioSetLowSide(uint8_t m) { if (S.kill) m = 0; S.lsMask = m; }
 void ioPowerHold(bool) {}
-void ioSetPullups(uint16_t m) { S.pullups = m; }
+void ioSetPullups(uint64_t m) { S.pullups = m; }
 void ioHBridge(int b, bool en, int8_t sp) { S.hbEnabled[b] = en; S.hbSpeed[b] = en ? sp : 0; }
 void speedoOutput(float) {}
 uint32_t tachLastEdgeUs() { return S.rpm > 0 ? micros() : 0; }
@@ -76,6 +76,9 @@ int main(int argc, char **argv) {
     else if (c == "fanov") { sscanf(line, "%*s %lf", &v); S.fanOverride = v; }
     else if (c == "in") { sscanf(line, "%*s %d %lf", &i, &v); S.in[i] = v; }
     else if (c == "ain") { sscanf(line, "%*s %d %lf", &i, &v); S.ain[i] = v; }
+    else if (c == "inx") { sscanf(line, "%*s %d %lf", &i, &v); S.inX[i] = v; }
+    else if (c == "mod") { sscanf(line, "%*s %d %lf", &i, &v); S.mod[i] = v; }
+    else if (c == "modon") { sscanf(line, "%*s %lf", &v); S.modOnline = v; }
     else if (c == "req") { sscanf(line, "%*s %d %lf", &i, &v); controlRequest(i, v); }
     else if (c == "clutch") { sscanf(line, "%*s %lf", &v); S.clutch = v; }
     else if (c == "arm") { sscanf(line, "%*s %lf", &v); S.launchArm = v; }

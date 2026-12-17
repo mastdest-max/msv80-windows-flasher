@@ -1,0 +1,5 @@
+1. netlist: 469 pads compared, 0 mismatches
+2. min track 0.25 mm (JLCPCB 4-layer min 0.09)
+   min via 0.60/0.30 mm (JLCPCB min 0.25/0.15)
+   min annular ring 0.15 mm (JLCPCB min 0.13)
+   tracks 1906, vias 680

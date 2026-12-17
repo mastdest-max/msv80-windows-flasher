@@ -40,12 +40,14 @@ function draw(){document.getElementById('tabs').innerHTML=T.map(t=>`<button clas
   <label>Current limit (A)${num(oid(k,4),10,0.1)}</label><label>PWM duty % (0 = full)${num(oid(k,5),1,1)}</label>
   <label>Soft start (ms)${num(oid(k,6),1,10)}</label><label>Flash (Hz, 0 = steady)${num(oid(k,7),10,0.1)}</label>
   <label>Follow delay (ms)${num(oid(k,8),1,10)}</label><label>Temperature hysteresis (C)${num(oid(k,9),1,1)}</label></div>`});
-  h+=`<div class=c><small>Inputs are numbered 1-7 (IN1-IN7) and 8-15 (sensors 1-8). Set the number first, then the source. Fan stage 2 (40 A outputs only): on above the temperature, off below it minus the hysteresis; output 3 (stage 1) switches off while stage 2 runs, with a 200 ms gap.</small></div>`}
- if(tab=='Inputs'){C.in.forEach((n,i)=>{h+=`<div class=c><h3>${i<7?'IN'+(i+1):'Sensor '+(i-6)} ${txt('ni'+i,n,11)}</h3>
+  h+=`<div class=c><small>Inputs are numbered 1-7 (IN1-IN7), 8-15 (sensors 1-8), 16-30 (IN8-IN22, rev G boards) and 31-46 (CAN input module 1-16). Set the number first, then the source. Fan stage 2 (40 A outputs only): on above the temperature, off below it minus the hysteresis; output 3 (stage 1) switches off while stage 2 runs, with a 200 ms gap.</small></div>`}
+ if(tab=='Inputs'){C.in.forEach((n,i)=>{if(i>=15&&i<30&&!C.hx)return;
+  if(i==15||i==30)h+=`<div class=c><h3>${i==15?'IN8-IN22 (fourth connector)':'CAN input module'}</h3><small>${i==15?'Inputs 16-30 in output sources.':'Inputs 31-46 in output sources. '+(C.mo?'Module connected.':'Module not connected: these inputs read off.')}</small></div>`;
+  h+=`<div class=c><h3>${i<7?'IN'+(i+1):i<15?'Sensor '+(i-6):i<30?'IN'+(i-7):'Module '+(i-29)} ${txt('ni'+i,n,11)}</h3>
   <label>Type${sel(iid(i,0),ITY)}</label><label>5 V pull-up${chk(iid(i,1))}</label><label>Switch threshold (V)${num(iid(i,2),1000,0.01)}</label>
   <label>Point 1: volts${num(iid(i,3),1000,0.01)}</label><label>Point 1: value${num(iid(i,4),100,0.01)}</label>
   <label>Point 2: volts${num(iid(i,5),1000,0.01)}</label><label>Point 2: value${num(iid(i,6),100,0.01)}</label>
-  <label>Unit${txt('iu'+i,C.iu[i],5)}</label>${i<7?`<small>Now ${C.iv[i].toFixed(2)} V</small>`:`<small>Now ${C.av[i-7].toFixed(2)} V</small>`}</div>`})}
+  <label>Unit${txt('iu'+i,C.iu[i],5)}</label><small>Now ${(i<7?C.iv[i]:i<15?C.av[i-7]:i<30?C.xv[i-15]:C.mv[i-30]).toFixed(2)} V</small></div>`})}
  if(tab=='Settings'){const g=[[1,'Launch rpm'],[2,'Shift light rpm'],[3,'Fan on (C)'],[4,'Fan off (C)'],[5,'Sleep after (min)'],[6,'Board temp warning (C)'],[7,'Board temp cut-back (C)'],[11,'Tyre circumference (mm)'],[12,'Tach pulses per rev']];
   h+=`<div class=c><h3>Engine and car</h3>${g.map(([id,n])=>`<label>${n}${num(id,1,1)}</label>`).join('')}</div>
   <div class=c><h3>Motion sensor mounting</h3><small>Which sensor axis points forward, left and up (1 X, 2 Y, 3 Z, minus = reversed)</small>
@@ -144,7 +146,15 @@ static void cfgGetHandler() {
   for (int i = 0; i < 7; i++) { if (i) s += ','; s += String(S.inVolts[i], 2); }
   s += "],\"av\":[";
   for (int i = 0; i < 8; i++) { if (i) s += ','; s += String(S.ain[i], 2); }
-  s += "]}";
+  s += "],\"xv\":[";                          // rev G IN8-IN22 and the CAN input module, live volts
+  for (int i = 0; i < IN_X_COUNT; i++) { if (i) s += ','; s += String(S.inXVolts[i], 2); }
+  s += "],\"mv\":[";
+  for (int i = 0; i < IN_M_COUNT; i++) { if (i) s += ','; s += String(S.modVolts[i], 2); }
+  s += "],\"hx\":";
+  s += HAS_INPUT_MUX ? '1' : '0';
+  s += ",\"mo\":";
+  s += S.modOnline ? '1' : '0';
+  s += "}";
   server.send(200, "application/json", s);
 }
 

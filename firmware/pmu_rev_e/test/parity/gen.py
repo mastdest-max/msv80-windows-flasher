@@ -126,6 +126,14 @@ for k, opts in ((5, "p341=15&p336=2"), (6, "p357=40&p358=600&p352=2"), (8, "p385
     add(fine(40))
     add("ign 0")
     add(fine(6))
+# rev G / input module: output 6 on CAN input module input 1 (config input 31), output 7 on rev G IN8 (input 16,
+# never on a rev F board); the module's inputs only count while it is online
+add("defaults\nign 0\nrpm 0\nkill 0\ntemp 25\nclt 80\nstep 20")
+add("post p336=3&p337=31&p352=3&p353=16")
+add("ign 1\nstep 20\ndump\nmod 0 1\nstep 20\ndump\nmodon 1\nstep 20\ndump\ninx 0 1\nstep 20\ndump\nmod 0 0\nstep 20\ndump")
+add("mod 0 1\nstep 20\ndump\nmodon 0\nstep 20\ndump\nmodon 1\nmod 15 1\nstep 20\ndump")
+add("post p336=3&p337=46")
+add("step 20\ndump\nmodon 0\nmod 0 0\nmod 15 0\ninx 0 0\nign 0\nstep 20\ndump")
 # follow delay boundary at 5 ms resolution: output 10 follows output 7 (with ignition, steady) after 100 ms
 add("defaults\nign 0\nrpm 0\nkill 0\ntemp 25\nclt 80\nstep 20")
 add("post p352=2")                                       # output 7 (AUX2): with ignition
@@ -177,7 +185,7 @@ ev("start 1", n=50); ev("start 0", "rpm 0", n=4)
 add("step 600000\ndump\nstep 5000\ndump")
 ev("start 1", n=6); ev("start 0", n=4)
 # settings validation: random single and multi-field posts
-ids = list(range(1, 14)) + [0x0100 + k * 16 + f for k in range(18) for f in range(10)] + [0x0400 + i * 16 + f for i in range(15) for f in range(7)]
+ids = list(range(1, 14)) + [0x0100 + k * 16 + f for k in range(18) for f in range(10)] + [0x0400 + i * 16 + f for i in range(46) for f in range(7)]
 add("defaults")
 for n in range(1500):
     if n % 50 == 0: add("defaults")

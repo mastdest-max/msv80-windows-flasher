@@ -1,0 +1,94 @@
+{
+ "box_inside_mm": [
+  153.05,
+  108.0,
+  48.2
+ ],
+ "box_outside_mm": {
+  "with_flanges": [
+   193.1,
+   148.0
+  ],
+  "height_floor_bottom_to_lid_top": 52.3,
+  "connector_side_clearance_needed": "about 100 mm left of the box for the AMPSEAL plugs and wire bends"
+ },
+ "tub_flat_mm": [
+  281.4,
+  236.3
+ ],
+ "bend": {
+  "K": 0.48,
+  "inside_radius": 0.9652,
+  "bend_allowance": 3.048,
+  "flat_wall": 42.038,
+  "flat_flange": 17.003
+ },
+ "board_in_box": {
+  "x0": 3.05,
+  "y0": 15.0,
+  "z_top": 8.95,
+  "panel_to_pcb_edge": 3.05,
+  "slide": 20.3
+ },
+ "headers": [
+  {
+   "ref": "J20",
+   "use": "Inputs / CAN / power",
+   "cutout_centre_Y": 47.9,
+   "cutout_centre_Z": 20.75
+  }
+ ],
+ "te_screw_to_cutout_web_mm": 1.65,
+ "wall_features": [
+  {
+   "wall": "right",
+   "along": 52.5,
+   "Z": 24.0,
+   "type": "M12",
+   "hole_d": 12.5,
+   "use": "pressure-equalising vent (M12x1.5 membrane, IP67/IP68)"
+  }
+ ],
+ "lid_screws": 14,
+ "pem": {
+  "S-M3-0 (flanges)": 14,
+  "FH-M4-12 (spreader, up)": 4,
+  "FH-M5-12 (mounting, down)": 4
+ },
+ "spreader_mm": [
+  127.6,
+  102.5
+ ],
+ "spreader_tapped_hole_clearance_mm": {
+  "H2": 13.4,
+  "H4": 39.0,
+  "H1": 5.5,
+  "H3": 32.0
+ },
+ "tub_feature_min_distance_to_bend_line_mm": 7.54,
+ "sendcutsend_specs": {
+  "K": 0.48,
+  "bend_radius_in": 0.038,
+  "bend_deduction_in": 0.116,
+  "half_die_mm": 5.99
+ },
+ "thermal_pad_areas_mm": {
+  "logic supply": [
+   35.9,
+   67.4,
+   56.5,
+   82.6
+  ]
+ },
+ "checks": {
+  "tub": [],
+  "inside": [],
+  "spreader": []
+ },
+ "notes": [
+  "J20: flange Y 17.5-78.3, Z 4.7-36.8; cutout Z 8.53-32.98",
+  "slide 20.3 mm: at the lowering position the right edge is 1.7 mm from the right wall",
+  "inside height floor to lid 48.2 mm; header flange top 36.8 mm",
+  "board top at Z 8.95; M5 studs + ring terminal + nut need about 20 mm -> Z 28.9"
+ ]
+}

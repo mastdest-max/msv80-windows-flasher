@@ -56,7 +56,15 @@ struct State {
   int8_t hbSpeed[2] = {};          // -100..100 %, 0 = brake
   bool hbEnabled[2] = {}, hbFault[2] = {};
   uint8_t pwmPct[CH_COUNT] = {};   // 0 = plain on/off, 1-99 = PWM duty when on
-  uint16_t pullups = PULLUP_DEFAULT;
+  uint64_t pullups = PULLUP_DEFAULT;   // bit i = config input i+1
+  // rev G: IN8-IN22 (through the input mux) and the CAN input module's 16 inputs
+  bool inX[15] = {};
+  float inXVolts[15] = {}, inXUnits[15] = {};
+  bool mod[16] = {};
+  float modVolts[16] = {}, modUnits[16] = {};
+  bool modOnline = false;
+  uint32_t modLastMs = 0;
+  float modSupplyV = 0;
   bool thermalWarn = false, thermalCut = false;
   uint32_t lastActivityMs = 0;
   bool sleeping = false;

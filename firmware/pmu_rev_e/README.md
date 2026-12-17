@@ -63,6 +63,28 @@ Launch control can be armed by the **LAUNCH** switch input (IN2) **or** by a but
 - **Everything else is the same as with the switch:** launch only works with the clutch in, below 5 km/h, with a tach signal, and never for more than 15 s.
 - **Reporting:** `PMU_Inputs` (0x101) reports launch as armed whichever one armed it.
 
+## More inputs: rev G and the CAN input module
+
+The settings now hold **46 inputs**. Each input's number is what you type in an output's **Input** source.
+
+| Config inputs | What | Where |
+|---|---|---|
+| 1–7 | IN1–IN7 | J20, every board |
+| 8–15 | Sensors 1–8 | J21, every board |
+| 16–30 | IN8–IN22 | J23, **rev G boards only** |
+| 31–46 | CAN input module, inputs 1–16 | The separate module (`hw/input-module-rev-a`), on CAN1 |
+
+- **Rev G:** set `HAS_INPUT_MUX = true` in `config.h` before building. Rev G reads IN7 and IN8–IN22 through a 16:1 mux
+  on IO10, 4 channels every 5 ms (the whole set every 20 ms). It switches their pull-ups through a fifth expander at
+  0x24. On rev E/F boards leave it `false`: inputs 16–30 then always read off.
+- **CAN input module:** works with any board. The module sends its 16 input voltages on CAN; the PMU applies each
+  input's type, threshold and calibration, and sends the module its pull-up settings (`InMod_Config`, 5 Hz). If the
+  module's frames stop for 300 ms, all its inputs read off.
+- **Settings stored by older firmware:** the settings layout changed (version 2), so a board upgraded from older
+  firmware starts from the defaults. Back up your settings from the Backup tab first and re-enter them.
+- **Dashboard:** an **IN8–IN22** card (rev G) and an **Input module** card list every input with on/off and volts.
+  The module shows as "not connected" until its frames arrive.
+
 ## Seeing what's connected (rev F)
 
 The dashboard has a card for each input, a **Launch control** card and a card for each CAN bus, plus **CAN devices**.

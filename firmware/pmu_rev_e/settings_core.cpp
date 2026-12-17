@@ -1,3 +1,4 @@
+#include <stdio.h>
 // Configuration defaults, validation and the parameter table. No hardware access: the host simulation builds it too.
 #include "settings.h"
 #include "state.h"
@@ -35,18 +36,24 @@ void configDefaults(PmuConfig &c) {
   c.out[CH_HC1].hystC = 4;
   c.out[CH_HC1].orRequest = 0;
   setName(c.out[CH_HC1].name, "FAN 2", CFG_NAME_LEN);
-  const char *inName[CFG_INPUTS] = {"CLUTCH", "LAUNCH", "START", "TPS", "COOLANT", "FAN BTN", "SPARE",
-                                    "SENSOR1", "SENSOR2", "SENSOR3", "SENSOR4", "SENSOR5", "SENSOR6", "SENSOR7", "SENSOR8"};
+  const char *inName[15] = {"CLUTCH", "LAUNCH", "START", "TPS", "COOLANT", "FAN BTN", "SPARE",
+                            "SENSOR1", "SENSOR2", "SENSOR3", "SENSOR4", "SENSOR5", "SENSOR6", "SENSOR7", "SENSOR8"};
   for (int i = 0; i < CFG_INPUTS; i++) {
     InputCfg &n = c.in[i];
-    setName(n.name, inName[i], CFG_NAME_LEN);
-    n.pullup = (PULLUP_DEFAULT >> i) & 1;
+    char nm[CFG_NAME_LEN];
+    if (i < 15) snprintf(nm, sizeof nm, "%s", inName[i]);
+    else if (i < IN_M_FIRST) snprintf(nm, sizeof nm, "IN%d", i - IN_X_FIRST + 8);
+    else snprintf(nm, sizeof nm, "MOD%d", i - IN_M_FIRST + 1);
+    setName(n.name, nm, CFG_NAME_LEN);
+    n.pullup = i < 15 ? (PULLUP_DEFAULT >> i) & 1 : 1;   // the extra inputs default to switches to ground
     n.thresholdMv = (int16_t)(IN_THRESHOLD_V * 1000);
     n.v1Mv = 500; n.u1c = 0;                          // sensors: 0.5-4.5 V = 0-100 % until calibrated
     n.v2Mv = 4500; n.u2c = 10000;
-    setName(n.unit, i < 7 ? "V" : "%", sizeof n.unit);
-    if (i < 7) {
-      n.type = IN_TYPE[i] == IN_ACTIVE_LOW ? INT_SW_GND : IN_TYPE[i] == IN_ACTIVE_HIGH ? INT_SW_12V : INT_ANALOG;
+    bool sw = i < 7 || i >= IN_X_FIRST;                  // switch-type inputs (IN1-IN22, module inputs)
+    setName(n.unit, sw ? "V" : "%", sizeof n.unit);
+    if (sw) {
+      n.type = i >= IN_X_FIRST ? INT_SW_GND :
+               IN_TYPE[i] == IN_ACTIVE_LOW ? INT_SW_GND : IN_TYPE[i] == IN_ACTIVE_HIGH ? INT_SW_12V : INT_ANALOG;
       n.v1Mv = 0; n.u1c = 0; n.v2Mv = 5000; n.u2c = 500;   // analog IN: volts
     } else {
       n.type = INT_ANALOG;

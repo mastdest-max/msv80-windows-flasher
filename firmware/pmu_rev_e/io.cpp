@@ -81,7 +81,7 @@ void ioBegin() {
   expWrite(U3_ADDR, REG_CFG0, 0x00);        // P0 all outputs
   expWrite(U3_ADDR, REG_CFG1, 0x80);        // P1.0-6 outputs, P1.7 spare input
   expWrite(U4_ADDR, REG_OUT0, 0x01);        // rev E: P0.0 = PCA9685 OE, high = outputs disabled
-  expWrite(U4_ADDR, REG_CFG0, 0xFE);        // P0.0 output; P0.5 kill, P0.6 latch state inputs
+  expWrite(U4_ADDR, REG_CFG0, HAS_INPUT_MUX ? 0xE0 : 0xFE);   // P0.0 output (+ rev G: P0.1-4 mux select); P0.5-7 inputs
   expWrite(U4_ADDR, REG_OUT1, 0x00);        // P1 = pull-up enables 1-8: output low = on, input = off
   expWrite(U14_ADDR, REG_OUT0, 0x10);       // rev E: H-bridges off, PWR_HOLD (P0.4) high: stay awake
   expWrite(U14_ADDR, REG_OUT1, 0x00);       // DEN9-16 low
@@ -91,17 +91,40 @@ void ioBegin() {
   expWrite(U15_ADDR, REG_OUT0, 0x00);       // low-side outputs off
   expWrite(U15_ADDR, REG_OUT1, 0x00);       // P1.0-6 = pull-up enables 9-15
   expWrite(U15_ADDR, REG_CFG0, 0x00);
+  if (HAS_INPUT_MUX) {                      // rev G: U19 pins are pull-up enables (output low = on, input = off)
+    expWrite(U19_ADDR, REG_OUT0, 0x00);
+    expWrite(U19_ADDR, REG_OUT1, 0x00);
+  }
   ioSetPullups(S.pullups);
   pcaBegin();                               // all PWM outputs off, then enable them
   expWrite(U4_ADDR, REG_OUT0, 0x00);
   u4Out0 = 0x00;
 }
 
-void ioSetPullups(uint16_t mask) {
+void ioSetPullups(uint64_t mask) {
   // a pin set as an output (low) turns its pull-up on; as an input (board resistor pulls the gate up) it is off
   expWrite(U4_ADDR, REG_CFG1, (uint8_t)~(mask & 0xFF));
   expWrite(U15_ADDR, REG_CFG1, (uint8_t)(0x80 | (~(mask >> 8) & 0x7F)));
-  S.pullups = mask;
+  if (HAS_INPUT_MUX) {                      // rev G: inputs 16-30 (IN8-IN22) on U19
+    expWrite(U19_ADDR, REG_CFG0, (uint8_t)~((mask >> IN_X_FIRST) & 0xFF));
+    expWrite(U19_ADDR, REG_CFG1, (uint8_t)(0x80 | (~(mask >> (IN_X_FIRST + 8)) & 0x7F)));
+  }
+  S.pullups = mask;                         // module inputs (bits 30-45) are sent to the module on CAN
+}
+
+// rev G: read 4 of the 16 mux channels per call (channel 0 = IN7, 1-15 = IN8-IN22), so the whole set refreshes every
+// 4 calls (about 20 ms). Each channel has its own 10 nF at the mux input, so it is settled the moment it is selected.
+static void muxScan() {
+  static int ch = 0;
+  for (int n = 0; n < 4; n++) {
+    uint8_t v = (uint8_t)((u4Out0 & ~0x1E) | (ch << 1));
+    if (expWrite(U4_ADDR, REG_OUT0, v)) u4Out0 = v;
+    else return;                            // expander not answering: keep the old readings
+    float volts = analogReadMilliVolts(PIN_SEN[6]) / 1000.0f * IN_DIVIDER;
+    if (ch == 0) S.inVolts[6] = volts;
+    else S.inXVolts[ch - 1] = volts;
+    ch = (ch + 1) & 15;
+  }
 }
 
 void ioPowerHold(bool hold) {
@@ -137,11 +160,24 @@ static bool readDigital(int i, float pinVolts) {
 
 void ioReadInputs() {
   S.vbat = analogReadMilliVolts(PIN_VSENSE) / 1000.0f * (100.0f + 22.0f) / 22.0f;
+  if (HAS_INPUT_MUX) muxScan();
   for (int i = 0; i < 7; i++) {
-    S.inVolts[i] = analogReadMilliVolts(PIN_SEN[i]) / 1000.0f * IN_DIVIDER;
+    if (!(HAS_INPUT_MUX && i == 6))         // rev G: IN7 comes through the mux (muxScan)
+      S.inVolts[i] = analogReadMilliVolts(PIN_SEN[i]) / 1000.0f * IN_DIVIDER;
     S.in[i] = readDigital(i, S.inVolts[i]);
     const InputCfg &c = CFG.in[i];
     S.inUnits[i] = (c.u1c + (S.inVolts[i] * 1000.0f - c.v1Mv) * (c.u2c - c.u1c) / (float)(c.v2Mv - c.v1Mv)) / 100.0f;
+  }
+  for (int k = 0; k < IN_X_COUNT; k++) {    // rev G IN8-IN22
+    const InputCfg &c = CFG.in[IN_X_FIRST + k];
+    S.inX[k] = HAS_INPUT_MUX && readDigital(IN_X_FIRST + k, S.inXVolts[k]);
+    S.inXUnits[k] = (c.u1c + (S.inXVolts[k] * 1000.0f - c.v1Mv) * (c.u2c - c.u1c) / (float)(c.v2Mv - c.v1Mv)) / 100.0f;
+  }
+  S.modOnline = S.modLastMs && millis() - S.modLastMs < INMOD_TIMEOUT_MS;
+  for (int k = 0; k < IN_M_COUNT; k++) {    // CAN input module: volts arrive on CAN (can.cpp)
+    const InputCfg &c = CFG.in[IN_M_FIRST + k];
+    S.mod[k] = S.modOnline && readDigital(IN_M_FIRST + k, S.modVolts[k]);
+    S.modUnits[k] = (c.u1c + (S.modVolts[k] * 1000.0f - c.v1Mv) * (c.u2c - c.u1c) / (float)(c.v2Mv - c.v1Mv)) / 100.0f;
   }
   S.clutch = S.in[USE_CLUTCH];
   S.launchArm = S.in[USE_LAUNCH_ARM];

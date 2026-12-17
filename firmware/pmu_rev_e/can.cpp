@@ -234,6 +234,12 @@ static void handle(const CanFrame &f) {
     if (out >= 5 && out <= 18) controlSetPwm(out - 1, f.data[1]);
   }
   if (f.id == 0x305 && f.len >= 1) controlCanButtons(f.data[0]);   // rev F: Driver_Buttons
+  if (f.id >= 0x384 && f.id <= 0x387 && f.len >= 8) {   // CAN input module 1: InMod_Volts1-4, 4 inputs each, mV
+    int base = (f.id - 0x384) * 4;
+    for (int i = 0; i < 4; i++) S.modVolts[base + i] = (f.data[2 * i] | f.data[2 * i + 1] << 8) / 1000.0f;
+    S.modLastMs = millis() | 1;
+  }
+  if (f.id == 0x380 && f.len >= 8) S.modSupplyV = (f.data[5] | f.data[6] << 8) / 1000.0f;   // InMod_Status
   if (f.id == 0x302 && f.len >= 4) {          // Dash_Command3: high-current outputs 17-18, low-side outputs 1-8
     for (int i = 0; i < 2; i++)
       if (f.data[1] & (1 << i)) controlRequest(CH_HC1 + i, f.data[0] & (1 << i));
@@ -433,4 +439,11 @@ void canService() {
   }
   transmit();
   cfgStatus();
+  static uint32_t tMod = 0;                   // InMod_Config: the module's pull-ups follow the PMU's input settings
+  if (millis() - tMod >= 200) {
+    tMod = millis();
+    uint16_t pu = (uint16_t)(S.pullups >> IN_M_FIRST);
+    CanFrame m = {0x398, 3, {(uint8_t)(pu & 0xFF), (uint8_t)(pu >> 8), 1}};
+    sendBoth(m);
+  }
 }

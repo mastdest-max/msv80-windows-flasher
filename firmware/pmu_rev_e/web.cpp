@@ -65,7 +65,12 @@ function render(d){D=d;
  const ROLE=['clutch','launch arm','start button','throttle sensor','coolant sensor','fan button','spare'];
  d.in.forEach((on,i)=>{const an=i==3||i==4;card('in'+i,'IN'+(i+1)+' '+d.inn[i],an?d.iv[i].toFixed(2)+' V':on?'ON':'off',
   (an?'':'<span class="'+(on?'on':'')+'">'+d.iv[i].toFixed(1)+' V</span> · ')+'used as '+ROLE[i])});
- canCards(d);}
+ canCards(d);
+ // rev G IN8-IN22 and the CAN input module: one card per group, each input's name with on/off and its volts
+ const grp=(id,t,on,st,vs,off0,sub)=>card(id,t,on?st.filter(x=>x).length+' on':'off',(on?'':'<span class=flt>'+sub+'</span><br>')+
+  st.map((x,i)=>`<span class="${x?'on':''}">${d.xn[off0+i]} ${x?'ON':'off'} · ${vs[i].toFixed(1)} V</span>`).join('<br>'));
+ if(d.hx)grp('gx','IN8-IN22',1,d.xs,d.xv,0,'');
+ grp('gm','Input module',d.mo,d.ms,d.mv,15,'not connected (no CAN frames)');}
 // Launch: says exactly which condition is missing, so you can see it will work before you try it
 function launchCard(d){const why=[];
  if(!(d.arm||d.armc))why.push('arm it (IN2 switch or CAN button)');if(!d.cl)why.push('clutch in (IN1)');
@@ -79,7 +84,8 @@ const CANST=['not started','OK','errors','no reply','bus off'];
 const CANWHY=['CAN chip not found','another device is answering','some errors: check termination (one 120 Ω at each end)',
  'nothing else is answering: no device on this bus, or check CAN H/L wiring and termination','too many errors: wiring fault, recovering'];
 const KNOWN={0x300:'dash command',0x301:'dash command 2',0x302:'dash command 3',0x303:'H-bridge command',0x304:'PWM command',
- 0x305:'launch button',0x310:'dash display (setup)'};
+ 0x305:'launch button',0x310:'dash display (setup)',0x380:'input module status',0x384:'input module 1-4',
+ 0x385:'input module 5-8',0x386:'input module 9-12',0x387:'input module 13-16'};
 function canCards(d){d.can.forEach((c,b)=>card('can'+b,'CAN'+(b+1)+' bus',CANST[c[0]],
   `<span class="${c[0]==1?'on':c[0]>=3?'flt':''}">${CANWHY[c[0]]}</span><br>${c[3]} received · ${c[4]} sent · ${c[5]} not sent · errors ${c[1]}/${c[2]}`));
  const live=d.dev.filter(v=>v[3]<2000);
@@ -100,7 +106,7 @@ tick();
 
 static void api() {
   String s;
-  s.reserve(3800);
+  s.reserve(6000);
   char buf[160];
   snprintf(buf, sizeof buf, "{\"rpm\":%d,\"kmh\":%.2f,\"slip\":%.1f,\"tps\":%.0f,\"vbat\":%.2f,\"clt\":", S.rpm, S.vehicleKmh,
            S.slipPct, S.tpsPct, S.vbat);
@@ -152,6 +158,20 @@ static void api() {
              (unsigned long)S.canBus[b].rx, (unsigned long)S.canBus[b].tx, (unsigned long)S.canBus[b].txFail);
     s += buf;
   }
+  s += "],\"hx\":";                          // rev G IN8-IN22 and the CAN input module
+  s += HAS_INPUT_MUX ? '1' : '0';
+  s += ",\"xs\":[";
+  for (int i = 0; i < IN_X_COUNT; i++) { if (i) s += ','; s += S.inX[i] ? '1' : '0'; }
+  s += "],\"xv\":[";
+  for (int i = 0; i < IN_X_COUNT; i++) { if (i) s += ','; s += String(S.inXVolts[i], 1); }
+  s += "],\"mo\":";
+  s += S.modOnline ? '1' : '0';
+  s += ",\"ms\":[";
+  for (int i = 0; i < IN_M_COUNT; i++) { if (i) s += ','; s += S.mod[i] ? '1' : '0'; }
+  s += "],\"mv\":[";
+  for (int i = 0; i < IN_M_COUNT; i++) { if (i) s += ','; s += String(S.modVolts[i], 1); }
+  s += "],\"xn\":[";
+  for (int i = IN_X_FIRST; i < CFG_INPUTS; i++) { if (i > IN_X_FIRST) s += ','; jsonStr(s, CFG.in[i].name); }
   s += "],\"dev\":[";
   for (int i = 0; i < S.canSeenN; i++) {
     snprintf(buf, sizeof buf, "%s[%u,%u,%lu,%lu]", i ? "," : "", S.canSeen[i].id, S.canSeen[i].bus, (unsigned long)S.canSeen[i].count,

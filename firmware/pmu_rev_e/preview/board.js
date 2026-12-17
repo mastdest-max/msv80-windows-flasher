@@ -13,7 +13,7 @@ const fresh = () => ({p: Object.fromEntries(Object.entries(DEF.p).map(([k, v]) =
   iu: DEF.iu.slice(), pin: 1234});
 const cfg = store.get('pmu.cfg2', fresh());
 const st = store.get('pmu.sim3', {mode: 'parked', ign: 0, eng: 0, kill: 0, in: [0, 0, 0, 0, 0, 0, 0], launchSet: 0, clt: 85, fanov: 0,
-  hb: [[0, 0], [0, 0]], lrpm: cfg.p[1], cb: 0, cbp: 0, cd: 0,
+  hb: [[0, 0], [0, 0]], lrpm: cfg.p[1], cb: 0, cbp: 0, cd: 0, im: 0, imIn: new Array(16).fill(0),
   want: [], ls: 0, logs: [['LOG000.CSV', 18342], ['LOG001.CSV', 4921034], ['LOG002.CSV', 812233]]});
 const ctl = L.makeControl(cfg);
 st.want.forEach((w, k) => w && ctl.request(k, true));
@@ -70,10 +70,12 @@ function note(id, b) {
   e.n++; e.last = simMs;
 }
 function canTick(dt) {
-  const anyDev = [!!(st.cb || st.cd), false];
+  const anyDev = [!!(st.cb || st.cd || st.im), false];
   bus.forEach((x, b) => { x.acc += 330 * dt; const n = Math.floor(x.acc); x.acc -= n; anyDev[b] ? x.tx += n : x.txf += n; });
   if (st.cb && simMs % 100 === 0) { ctl.canButtonsFrame(st.cbp ? 1 : 0); note(0x305, 0); }   // CAN launch button, 10 Hz
   if (st.cd && simMs % 1000 === 0) note(0x310, 0);                                          // dash display asking for status
+  if (st.im && simMs % 20 === 0) for (let n = 0; n < 4; n++) note(0x384 + n, 0);              // CAN input module, 50 Hz
+  if (st.im && simMs % 100 === 0) note(0x380, 0);
 }
 
 function inputs() {
@@ -83,7 +85,16 @@ function inputs() {
   S.coolantC = st.clt;
   S.ain = [0.62, 2.48, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
   S.vehicleKmh = kmh; S.tpsPct = tps;
+  S.modOnline = !!st.im;                                                    // io.cpp: module inputs from its CAN volts
+  for (let k = 0; k < 16; k++) S.mod[k] = S.modOnline && readDigital(30 + k, modVolts()[k]);
 }
+// io.cpp readDigital(): the configured type and threshold decide what a voltage means
+function readDigital(i, v) {
+  const type = cfg.p[0x0400 + i * 16], th = cfg.p[0x0400 + i * 16 + 2] / 1000;
+  return type === 1 ? v > th : type === 0 ? v < th : false;
+}
+// simulated module wiring: a ticked input is a closed switch to ground; open, it sits on its pull-up (or at 0 V without)
+const modVolts = () => st.imIn.map((on, k) => !st.im ? 0 : on ? 0.1 : cfg.p[0x0400 + (30 + k) * 16 + 1] ? 4.6 : 0);
 function run(ms) {                                                          // the firmware's 5 ms loop
   for (let i = 0; i < ms; i += 5) {
     simMs += 5; t = (performance.now() - t0) / 1000;
@@ -106,7 +117,8 @@ function api() {
       r: accepts(k) ? 1 : 0, w: ctl.wanted(k) ? 1 : 0};
   });
   const ain = S.ain.map((v, i) => v + (run && i < 2 ? 0.15 * Math.sin(t + i) : 0));
-  const canSt = b => [!(st.cb || st.cd) || b ? 3 : 1, !(st.cb || st.cd) || b ? 128 : 0, 0, bus[b].rx, bus[b].tx, bus[b].txf];
+  const dev = !!(st.cb || st.cd || st.im);
+  const canSt = b => [!dev || b ? 3 : 1, !dev || b ? 128 : 0, 0, bus[b].rx, bus[b].tx, bus[b].txf];
   return {rpm: S.rpm, kmh, slip: st.mode === 'drive' && st.eng ? 2 + 2 * Math.abs(Math.sin(t)) : 0, tps, vbat: run ? 14.1 : ign ? 12.4 : 12.6,
     clt: S.coolantC, ign: ign ? 1 : 0, kill: S.kill ? 1 : 0, launch: S.launchActive ? 1 : 0, flat: S.flatShiftActive ? 1 : 0, cut: S.cutCount,
     lrpm: S.launchRpm, fanov: S.fanOverride ? 1 : 0, ch, ax, ay, yaw, imu: 1, gfix: ign ? 3 : 0, gsat: ign ? 9 : 0, gkmh: kmh * 0.99, s5: 5.02, ls: S.lsMask,
@@ -115,7 +127,9 @@ function api() {
     hbs: st.hb.map(h => h[0] ? h[1] : 0), hba: st.hb.map(h => h[0] && h[1] ? Math.abs(h[1]) / 12 : 0), hbf: [0, 0],
     in: S.in.map(v => v ? 1 : 0), iv: inVolts(), inn: cfg.in.slice(0, 7), cl: S.clutch ? 1 : 0, arm: S.launchArm ? 1 : 0,
     armc: S.launchArmCan ? 1 : 0, cm: S.cutMask, sl: S.shiftLight ? 1 : 0, crank: S.cranking ? 1 : 0,
-    can: [canSt(0), canSt(1)], dev: seen.map(e => [e.id, e.b, e.n, simMs - e.last])};
+    can: [canSt(0), canSt(1)], dev: seen.map(e => [e.id, e.b, e.n, simMs - e.last]),
+    hx: 0, xs: new Array(15).fill(0), xv: new Array(15).fill(0), mo: st.im ? 1 : 0, ms: S.mod.map(v => v ? 1 : 0),
+    mv: modVolts(), xn: cfg.in.slice(15)};
 }
 
 const allowed = () => S.rpm === 0 && kmh < 1;              // configChangeAllowed()
@@ -130,7 +144,7 @@ function pinOk(p) {                                       // webconfig.inc pinOk
 function cfgView() {
   return {version: 1, rev: 0, dirty: 0, allowed: allowed() ? 1 : 0, p: Object.fromEntries(Object.entries(cfg.p).filter(([k]) => +k !== 13)),
     on: cfg.on, lim: L.CH_LIMIT_A, in: cfg.in, iu: cfg.iu, iv: inVolts(),
-    av: S.ain};
+    av: S.ain, xv: new Array(15).fill(0), mv: modVolts(), hx: 0, mo: st.im ? 1 : 0};
 }
 
 function route(url, method, body) {
@@ -212,8 +226,11 @@ window.PMUBoard = {
   setCoolant(v) { st.clt = v; save(); },
   get kill() { return !!st.kill; },
   setKill(on) { st.kill = on ? 1 : 0; run(5); save(); },
-  get can() { return {button: !!st.cb, pressed: !!st.cbp, dash: !!st.cd}; },
-  setCan(k, on) { st[{button: 'cb', pressed: 'cbp', dash: 'cd'}[k]] = on ? 1 : 0; save(); },
+  get can() { return {button: !!st.cb, pressed: !!st.cbp, dash: !!st.cd, module: !!st.im}; },
+  setCan(k, on) { st[{button: 'cb', pressed: 'cbp', dash: 'cd', module: 'im'}[k]] = on ? 1 : 0; save(); },
+  get modInputs() { return st.imIn.slice(); },
+  setModInput(k, on) { st.imIn[k] = on ? 1 : 0; run(5); save(); },
+  modNames: () => cfg.in.slice(30, 46),
   status() { return {rpm: S.rpm, ign: S.ignLatched, crank: S.cranking, launch: S.launchActive, cut: S.cutCount, lrpm: S.launchRpm, kill: S.kill}; },
   inputNames: () => cfg.in.slice(0, 7),
 };

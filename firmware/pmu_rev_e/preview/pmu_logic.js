@@ -3,7 +3,8 @@
 // and webconfig.inc (cfgPostHandler). test/parity/run.sh runs the same scripted cases through the real C++ and
 // through this file and fails if a single output state or settings answer differs. Change both together.
 (function (root) {
-const CH_COUNT = 18, CH_LIGHTS = 4, CFG_INPUTS = 15, CH_FAN = 2;
+const CH_COUNT = 18, CH_LIGHTS = 4, CFG_INPUTS = 46, CH_FAN = 2;
+const IN_X_FIRST = 15, IN_M_FIRST = 30, HAS_INPUT_MUX = false;   // settings.h / config.h (the preview is a rev F board)
 const CH_LIMIT_A = [15, 12, 21, 5, 21, 21, 21, 10, 10, 2, 21, 21, 15, 15, 15, 15, 40, 40];
 const THERMAL_SHED = [5, 6, 9, 10, 11, 12, 13, 14, 15, 17];
 const SRC = {OFF: 0, ON: 1, IGN: 2, INPUT: 3, REQUEST: 4, TEMP: 5, RUNNING: 6, FOLLOW: 7, FAN2: 8, COUNT: 9};
@@ -128,6 +129,7 @@ function configPost(cfg, args, allowed) {
 // ---------------------------------------------------------------- control.cpp (the parts that drive outputs 3-18)
 function makeControl(cfg) {
   const S = {ignLatched: false, kill: false, rpm: 0, coolantC: 25, in: [0, 0, 0, 0, 0, 0, 0], ain: [0, 0, 0, 0, 0, 0, 0, 0],
+    inX: new Array(15).fill(false), mod: new Array(16).fill(false), modOnline: false,
     tempC: [25, 25], thermalWarn: false, thermalCut: false, fanOverride: false, chOn: new Array(CH_COUNT).fill(false),
     pwmPct: new Array(CH_COUNT).fill(0), lsMask: 0,
     clutch: false, launchArm: false, startBtn: false, fanBtn: false, launchArmCan: false, vehicleKmh: 0, tpsPct: 0,
@@ -157,6 +159,8 @@ function makeControl(cfg) {
   const inputActive = i => {
     if (i < 0 || i >= CFG_INPUTS) return false;
     if (i < 7) return !!S.in[i];
+    if (i >= IN_M_FIRST) return S.modOnline && !!S.mod[i - IN_M_FIRST];        // CAN input module
+    if (i >= IN_X_FIRST) return HAS_INPUT_MUX && !!S.inX[i - IN_X_FIRST];      // rev G IN8-IN22
     return S.ain[i - 7] * 1000 >= cfg.p[0x0400 + i * 16 + 2];
   };
   const engineRunning = () => S.rpm > 400;

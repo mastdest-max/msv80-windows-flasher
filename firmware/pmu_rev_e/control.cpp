@@ -25,8 +25,8 @@ static Debounce startBtn, fanBtn;
 void controlBegin() {}
 
 void controlConfigChanged() {
-  uint16_t mask = 0;
-  for (int i = 0; i < CFG_INPUTS; i++) mask |= (uint16_t)(CFG.in[i].pullup ? 1 : 0) << i;
+  uint64_t mask = 0;
+  for (int i = 0; i < CFG_INPUTS; i++) mask |= (uint64_t)(CFG.in[i].pullup ? 1 : 0) << i;
   ioSetPullups(mask);
   S.launchRpm = CFG.g.launchRpm;
 }
@@ -34,6 +34,8 @@ void controlConfigChanged() {
 bool controlInputActive(int i) {
   if (i < 0 || i >= CFG_INPUTS) return false;
   if (i < 7) return S.in[i];
+  if (i >= IN_M_FIRST) return S.modOnline && S.mod[i - IN_M_FIRST];   // CAN input module (off when it goes quiet)
+  if (i >= IN_X_FIRST) return HAS_INPUT_MUX && S.inX[i - IN_X_FIRST]; // rev G IN8-IN22
   return S.ain[i - 7] * 1000.0f >= CFG.in[i].thresholdMv;   // sensor inputs: at or above the threshold
 }
 
