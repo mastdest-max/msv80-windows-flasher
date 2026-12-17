@@ -7,6 +7,20 @@ outputs, H-bridges for motors, wheel speed, a motion sensor, GPS, logging, two C
 
 **Build revision F** ([hw/pmu-rev-f](../hw/pmu-rev-f/)). Revisions A-E are earlier steps, kept for reference.
 
+## More inputs (December 2026)
+
+Rev F has 28 switchable outputs but only 15 inputs you can assign. Two ways to even that out, which also work
+together:
+
+| Option | Inputs you can assign | Outputs | What it costs |
+|---|---|---|---|
+| Rev F as it is | 15 | 28 | nothing |
+| **Rev F + CAN input module** ([hw/input-module-rev-a](../hw/input-module-rev-a/)) | **31** | 28 | a second small board and sealed box near the switches; 4 wires back to the PMU |
+| **Rev G** ([hw/pmu-rev-g](../hw/pmu-rev-g/)) | **30** | 28 | a 33 % bigger board (198 x 260.5 mm) and case, one more connector |
+| Rev G + CAN input module | **46** | 28 | both of the above |
+
+The firmware handles all of them (`firmware/pmu_rev_e`; set `HAS_INPUT_MUX = true` for rev G).
+
 ## How it fits together
 
 ```mermaid

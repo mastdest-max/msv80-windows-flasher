@@ -64,6 +64,8 @@ board = pcbnew.LoadBoard(os.path.join(BOARD_DIR, BC["pcb"] + "-routed.kicad_pcb"
 REV = BC["rev"]
 TITLE = BC["title"]
 PKG = os.path.join(BOARD_DIR, "sendcutsend")             # everything to order, for this board revision
+# rev F keeps its images next to this script (older docs link them); other boards write straight into reference/
+IMG = HERE if BOARD_KEY == "pmu-rev-f" else os.path.join(PKG, "reference")
 REF = os.path.join(PKG, "reference")
 os.makedirs(REF, exist_ok=True)
 mh = json.load(open(os.path.join(BOARD_DIR, "mount_holes.json")))
@@ -673,7 +675,7 @@ def draw_flat(outline):
     ax.set_title(f"Tub flat pattern, 5052 0.080\" - {b[2] - b[0]:.0f} x {b[3] - b[1]:.0f} mm flat "
                  f"(red dashed = bend lines; view = inside face)", fontsize=10)
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "tub_flat_preview.png"), dpi=110)
+    fig.savefig(os.path.join(IMG, "tub_flat_preview.png"), dpi=110)
     plt.close(fig)
 
 
@@ -705,7 +707,7 @@ def draw_left_wall():
     ax.set_title("LEFT wall from OUTSIDE (Y measured from the front wall's inside face, Z from the floor's top). "
                  "Dotted = header flange (inside). Cutouts per TE C-776087 sheet 2.", fontsize=9)
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "left_wall_connectors.png"), dpi=130)
+    fig.savefig(os.path.join(IMG, "left_wall_connectors.png"), dpi=130)
     plt.close(fig)
 
 
@@ -755,7 +757,7 @@ def draw_map(plate, holes, areas):
                  "teal = spreader studs (up), purple = mounting studs (down), red = AMPSEAL shrouds through the left wall",
                  fontsize=8.5)
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "mounting_map.png"), dpi=110)
+    fig.savefig(os.path.join(IMG, "mounting_map.png"), dpi=110)
     plt.close(fig)
 
 
@@ -801,7 +803,7 @@ def draw_iso():
     ax.set_axis_off()
     ax.set_title("Sealed tub, lid off: red = AMPSEAL shrouds through the left wall, green = board on the grey heat spreader,\nblue = cable glands", fontsize=10)
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "assembly_view.png"), dpi=110)
+    fig.savefig(os.path.join(IMG, "assembly_view.png"), dpi=110)
     plt.close(fig)
 
 
@@ -811,7 +813,8 @@ def write_package(summary):
     import shutil
     import zipfile
     for f in ("tub_flat_preview.png", "left_wall_connectors.png", "mounting_map.png", "assembly_view.png"):
-        shutil.copy(os.path.join(HERE, f), os.path.join(REF, f))
+        if IMG != REF:
+            shutil.copy(os.path.join(IMG, f), os.path.join(REF, f))
     ins = summary["box_inside_mm"]
     out = summary["box_outside_mm"]
     tc = summary["spreader_tapped_hole_clearance_mm"]
@@ -857,7 +860,7 @@ def write_package(summary):
         "**Finish:** bare, or powder coat the **outside only**. The inside of the connector wall is a sealing face.",
         "",
         "**If the checker refuses** the 1.65 mm web between each AMPSEAL screw hole and its cutout (TE's own layout): delete",
-        "those 12 small holes (3.05 mm) from the file and drill them by hand at 3.0-3.2 mm using `reference/left_wall_connectors.png`.",
+        f"those {4 * len(HEADERS)} small holes (3.05 mm) from the file and drill them by hand at 3.0-3.2 mm using `reference/left_wall_connectors.png`.",
         "",
         "## spreader_plate.dxf",
         "",

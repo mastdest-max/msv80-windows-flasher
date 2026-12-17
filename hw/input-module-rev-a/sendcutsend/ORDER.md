@@ -38,7 +38,7 @@ small corner-relief gaps). Ask for the welds on top of the flange to be ground f
 **Finish:** bare, or powder coat the **outside only**. The inside of the connector wall is a sealing face.
 
 **If the checker refuses** the 1.65 mm web between each AMPSEAL screw hole and its cutout (TE's own layout): delete
-those 12 small holes (3.05 mm) from the file and drill them by hand at 3.0-3.2 mm using `reference/left_wall_connectors.png`.
+those 4 small holes (3.05 mm) from the file and drill them by hand at 3.0-3.2 mm using `reference/left_wall_connectors.png`.
 
 ## spreader_plate.dxf
 
